@@ -50,13 +50,14 @@ apply_configs() {
     local mode=${1:-minimal} stamp source dest conflicts=0
     stamp=$(date +%Y%m%d-%H%M%S)
     local font_source=font-fallback.conf
-    if command -v fc-match >/dev/null && fc-match -f '%{family}' 'JetBrainsMono Nerd Font' | grep -Fqi 'JetBrainsMono Nerd Font'; then
+    if command -v fc-match >/dev/null && fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fqi 'JetBrainsMono Nerd Font Mono'; then
         font_source=font-nerd.conf
     fi
     local files=(
         'kitty/kitty.conf' 'kitty/colors.conf' 'kitty/keybindings.conf' 'kitty/font.conf'
         'fish/config.fish' 'fish/conf.d/retro-abbr.fish'
         'fish/functions/c.fish' 'fish/functions/view.fish' 'fish/functions/findfile.fish'
+        'fish/functions/retro-help.fish' 'fish/functions/retro-info.fish' 'retro-terminal/VERSION' 'retro-terminal/theme'
         'starship/starship.toml'
     )
     if [[ $mode == full ]]; then
@@ -66,6 +67,7 @@ apply_configs() {
     for file in "${files[@]}"; do
         source=$ROOT/config/$file
         [[ $file == kitty/font.conf ]] && source=$ROOT/config/kitty/$font_source
+        [[ $file == retro-terminal/VERSION ]] && source=$ROOT/VERSION
         dest=$CONFIG_HOME/$file
         [[ $file == starship/starship.toml ]] && dest=$CONFIG_HOME/starship.toml
         if [[ -e $dest || -L $dest ]] && ! managed_target "$dest" && (( ! REPLACE )); then
@@ -78,6 +80,7 @@ apply_configs() {
     for file in "${files[@]}"; do
         source=$ROOT/config/$file
         [[ $file == kitty/font.conf ]] && source=$ROOT/config/kitty/$font_source
+        [[ $file == retro-terminal/VERSION ]] && source=$ROOT/VERSION
         dest=$CONFIG_HOME/$file
         [[ $file == starship/starship.toml ]] && dest=$CONFIG_HOME/starship.toml
         link_one "$source" "$dest" "$stamp" || conflicts=1

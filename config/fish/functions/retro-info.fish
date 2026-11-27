@@ -1,0 +1,46 @@
+function retro-info --description 'Versión, tema y herramientas de Retro Terminal'
+    set -l config_home "$HOME/.config"
+    if set -q XDG_CONFIG_HOME
+        set config_home "$XDG_CONFIG_HOME"
+    end
+    set -l project_version desconocida
+    if test -r "$config_home/retro-terminal/VERSION"
+        set project_version (string trim -- (cat "$config_home/retro-terminal/VERSION"))
+    end
+    set -l active_theme desconocido
+    if test -r "$config_home/retro-terminal/theme"
+        set active_theme (string trim -- (cat "$config_home/retro-terminal/theme"))
+    end
+    if test "$active_theme" = retro-dark
+        set active_theme 'Retro Dark'
+    end
+    printf 'Retro Terminal %s\nTema: %s\n' "$project_version" "$active_theme"
+    set -l core
+    set -l extra
+    for tool in kitty fish starship fzf zoxide eza rg
+        if command -q $tool
+            set -a core $tool
+        end
+    end
+    if command -q bat
+        set -a core bat
+    else if command -q batcat
+        set -a core batcat
+    end
+    if command -q fd
+        set -a core fd
+    else if command -q fdfind
+        set -a core fdfind
+    end
+    for tool in fastfetch btop lazygit yazi nvim tmux
+        if command -q $tool
+            set -a extra $tool
+        end
+    end
+    printf 'Principales: %s\n' (string join ', ' -- $core)
+    if test (count $extra) -gt 0
+        printf 'Opcionales: %s\n' (string join ', ' -- $extra)
+    else
+        printf '%s\n' 'Opcionales: ninguno'
+    end
+end
