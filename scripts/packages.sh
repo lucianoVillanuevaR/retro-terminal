@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# shellcheck source=common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+detect_pm() {
+    if command -v apt-get >/dev/null && [[ -f /etc/debian_version ]]; then echo apt;
+    elif command -v pacman >/dev/null && [[ -f /etc/arch-release ]]; then echo pacman;
+    else fail 'Solo Debian y Arch/CachyOS están soportados para paquetes.'; fi
+}
+package_map() {
+    case $1:$2 in
+        apt:fd) echo fd-find;; apt:bat) echo bat;;
+        *:*) echo "$2";;
+    esac
+}
+install_packages() {
+    local mode=$1 pm logical pkg candidate
+    pm=$(detect_pm)
+    local names=(kitty fish starship fzf zoxide eza bat ripgrep fd)
+    [[ $mode == full ]] && names+=(fastfetch btop lazygit yazi neovim tmux)
+    local missing=()
+    for logical in "${names[@]}"; do
+        case $logical in ripgrep) command -v rg >/dev/null && continue;; neovim) command -v nvim >/dev/null && continue;; bat) command -v bat >/dev/null || command -v batcat >/dev/null && continue;; fd) command -v fd >/dev/null || command -v fdfind >/dev/null && continue;; *) command -v "$logical" >/dev/null && continue;; esac
+        pkg=$(package_map "$pm" "$logical")
+        if [[ $pm == apt ]]; then
+            candidate=$(apt-cache policy "$pkg" | awk '/Candidate:/{print $2; exit}')
+            [[ -n $candidate && $candidate != '(none)' ]] || { log "No disponible en apt: $pkg"; continue; }
+        else
+            candidate=$(pacman -Si "$pkg" 2>/dev/null | awk '/^Version[[:space:]]*:/{print $3; exit}')
+            [[ -n $candidate ]] || { log "No disponible en pacman: $pkg"; continue; }
+        fi
+        log "Disponible: $pkg $candidate"
+        missing+=("$pkg")
+    done
+    ((${#missing[@]})) || { log 'Dependencias solicitadas ya instaladas.'; return; }
+    if (( DRY_RUN )); then log "DRY-RUN paquetes: ${missing[*]}"; return; fi
+    [[ ${INSTALL_PACKAGES:-0} == 1 ]] || { log "Faltan paquetes: ${missing[*]} (usa --packages)"; return; }
+    command -v sudo >/dev/null || fail 'sudo es necesario para paquetes; ejecuta solo ese paso con privilegios.'
+    if [[ $pm == apt ]]; then sudo apt-get install -- "${missing[@]}"; else sudo pacman -S --needed -- "${missing[@]}"; fi
+}
