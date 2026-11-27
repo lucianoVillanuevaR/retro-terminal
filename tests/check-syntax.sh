@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname -- "$0")/.."
 bash -n install.sh scripts/*.sh tests/*.sh
+./scripts/build-themes.py --check
 python3 - <<'PYCODE'
 import ast,pathlib
 for p in pathlib.Path('scripts').glob('*.py'):
@@ -17,16 +18,32 @@ for p in pathlib.Path('.').rglob('*.toml'):
 json.loads(pathlib.Path('config/fastfetch/config.jsonc').read_text())
 print('TOML y JSON: OK')
 PY
-if command -v starship >/dev/null; then STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship explain >/dev/null
+if command -v starship >/dev/null; then
+    for theme in dark amber forest midnight; do
+        STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship.toml" starship explain >/dev/null
+    done
     prompt=$(STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
     [[ $prompt != *'.ssh_symbol'* ]] || { echo 'Prompt Starship contiene módulo literal' >&2; exit 1; }
     ssh_prompt=$(SSH_CONNECTION='127.0.0.1 1 127.0.0.1 22' STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
     [[ $ssh_prompt == *ssh* ]] || { echo 'Falta indicador SSH' >&2; exit 1; }
+    python3 - <<'PYCODE'
+import os,re,subprocess
+from pathlib import Path
+for theme in ('dark','amber','forest','midnight'):
+    env={**os.environ,'STARSHIP_CONFIG':str((Path.cwd()/f'themes/retro-{theme}/starship.toml').resolve())}
+    output=subprocess.check_output(['starship','prompt'],env=env,text=True)
+    plain=re.sub(r'\x1b\[[0-9;]*[A-Za-z]','',output)
+    lines=plain.splitlines()
+    assert len(lines)==2 and lines[1].startswith('└─>'),(theme,repr(plain))
+print('Prompt de dos líneas: OK')
+PYCODE
 fi
 if command -v kitty >/dev/null; then
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
-    cp config/kitty/kitty.conf config/kitty/colors.conf config/kitty/keybindings.conf "$tmp/"
-    cp config/kitty/font-fallback.conf "$tmp/font.conf"
-    kitty +runpy "from kitty.config import load_config; b=[]; o=load_config('$tmp/kitty.conf',accumulate_bad_lines=b); print('Kitty OK:',o.background_opacity); assert not b" 
+    mkdir -p "$tmp/kitty" "$tmp/retro-terminal"
+    cp config/kitty/kitty.conf config/kitty/colors.conf config/kitty/keybindings.conf "$tmp/kitty/"
+    cp config/kitty/font-fallback.conf "$tmp/kitty/font.conf"
+    ln -s "$PWD/themes/retro-dark" "$tmp/retro-terminal/current"
+    kitty +runpy "from kitty.config import load_config; b=[]; o=load_config('$tmp/kitty/kitty.conf',accumulate_bad_lines=b); print('Kitty OK:',o.background_opacity,o.font_size,o.window_padding_width); assert not b; assert o.font_size == 13.0; assert o.background_opacity == 0.9"
 fi
