@@ -1,5 +1,5 @@
 add_newline = false
-format = "$custom.ssh_symbol$directory$git_branch$git_status$python$nodejs$cmd_duration$status$character"
+format = "${custom.ssh_symbol}$directory$git_branch$git_status$python$nodejs$cmd_duration$status$character"
 command_timeout = 500
 
 [custom.ssh_symbol]

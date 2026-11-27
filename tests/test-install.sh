@@ -31,4 +31,24 @@ first_count=$(wc -l < "$XDG_STATE_HOME/retro-terminal/managed.tsv")
 "$root/install.sh" --config-only --replace > "$test_home/reinstall.log"
 "$root/install.sh" --restore > "$test_home/restore.log"
 [[ $(cat "$XDG_CONFIG_HOME/kitty/kitty.conf") == 'original kitty' ]]
+if command -v kitty >/dev/null && command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null; then
+    export XDG_CURRENT_DESKTOP=KDE
+    "$root/install.sh" --dry-run --set-default-terminal > "$test_home/kde-dry.log"
+    [[ ! -e $XDG_CONFIG_HOME/kdeglobals ]]
+    "$root/install.sh" --set-default-terminal > "$test_home/kde-set.log"
+    [[ $(kreadconfig6 --file kdeglobals --group General --key TerminalApplication) == kitty ]]
+    kwriteconfig6 --file kdeglobals --group General --key RetroTest preserved
+    "$root/install.sh" --restore-default-terminal > "$test_home/kde-restore.log"
+    [[ -z $(kreadconfig6 --file kdeglobals --group General --key TerminalApplication) ]]
+    [[ $(kreadconfig6 --file kdeglobals --group General --key RetroTest) == preserved ]]
+fi
+if command -v kitty >/dev/null && [[ -f /usr/share/xfce4/helpers/kitty.desktop ]]; then
+    export XDG_CURRENT_DESKTOP=XFCE
+    mkdir -p "$XDG_CONFIG_HOME/xfce4"
+    printf '[Default Applications]\nTerminalEmulator=xterm\n' > "$XDG_CONFIG_HOME/xfce4/helpers.rc"
+    "$root/install.sh" --set-default-terminal > "$test_home/xfce-set.log"
+    grep -q 'TerminalEmulator = kitty' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
+    "$root/install.sh" --restore-default-terminal > "$test_home/xfce-restore.log"
+    grep -q 'TerminalEmulator=xterm' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
+fi
 printf 'Instalación, repetición, respaldo, restauración, dry-run y rutas con espacios: OK\n'

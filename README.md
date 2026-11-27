@@ -94,7 +94,7 @@ git pull --ff-only
 
 `--backup` copia las configuraciones actuales de Kitty, Fish y Starship a un directorio fechado. `--restore` o `--uninstall` retira únicamente los enlaces gestionados y recupera automáticamente los archivos originales que se respaldaron con `--replace`. Las copias manuales creadas por `--backup` quedan disponibles en el directorio de respaldos para recuperación manual. Las rutas modificadas después de instalar se conservan.
 
-En XFCE, `--set-default-terminal` establece Kitty como terminal preferida tras respaldar `xfce4/helpers.rc`; `--restore-default-terminal` restaura la preferencia previa. En KDE y Hyprland no hay una preferencia universal entre aplicaciones: configura el atajo del lanzador de terminal en los ajustes del escritorio. El instalador detecta el escritorio para informar, pero no toca atajos, compositor, drivers ni sesión.
+En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida tras guardar los valores previos; `--restore-default-terminal` los restaura. La operación es explícita y separada de la instalación. En Hyprland, configura el atajo del lanzador de terminal en los ajustes del compositor. El instalador detecta el escritorio para informar, pero no toca atajos, compositor, drivers ni sesión.
 
 ## Verificación y problemas frecuentes
 

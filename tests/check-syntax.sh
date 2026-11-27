@@ -11,7 +11,12 @@ for p in pathlib.Path('.').rglob('*.toml'):
 json.loads(pathlib.Path('config/fastfetch/config.jsonc').read_text())
 print('TOML y JSON: OK')
 PY
-if command -v starship >/dev/null; then STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship explain >/dev/null; fi
+if command -v starship >/dev/null; then STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship explain >/dev/null
+    prompt=$(STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
+    [[ $prompt != *'.ssh_symbol'* ]] || { echo 'Prompt Starship contiene módulo literal' >&2; exit 1; }
+    ssh_prompt=$(SSH_CONNECTION='127.0.0.1 1 127.0.0.1 22' STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
+    [[ $ssh_prompt == *ssh* ]] || { echo 'Falta indicador SSH' >&2; exit 1; }
+fi
 if command -v kitty >/dev/null; then
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
