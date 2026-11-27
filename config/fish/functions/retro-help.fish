@@ -9,6 +9,6 @@ function retro-help --description 'Atajos y comandos de Retro Terminal'
     abbr --query ll; and printf '%s\n' '  ll la                  listado con eza'
     abbr --query sysinfo; and printf '%s\n' '  sysinfo                Fastfetch'
     printf '%s\n' '' 'Funciones'
-    printf '%s\n' '  c [directorio]         cambiar o elegir directorio' '  view ARCHIVO           bat/batcat/cat' '  findfile PATRÓN        fd/fdfind/find' '  retro-help             esta ayuda' '  retro-info             versión y herramientas'
+    printf '%s\n' '  c [directorio]         cambiar o elegir directorio' '  view ARCHIVO           bat/batcat/cat' '  findfile PATRÓN        fd/fdfind/find' '  retro-help             esta ayuda' '  retro-info             versión y herramientas' '  retro-theme [TEMA]     seleccionar paleta (list, dark, amber, forest, midnight)'
     printf '%s\n' '' 'Escritorio KDE: Ctrl+Alt+T abre Kitty cuando el atajo está configurado.'
 end

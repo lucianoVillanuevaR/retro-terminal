@@ -8,11 +8,15 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
         set project_version (string trim -- (cat "$config_home/retro-terminal/VERSION"))
     end
     set -l active_theme desconocido
-    if test -r "$config_home/retro-terminal/theme"
-        set active_theme (string trim -- (cat "$config_home/retro-terminal/theme"))
-    end
-    if test "$active_theme" = retro-dark
-        set active_theme 'Retro Dark'
+    set -l current "$config_home/retro-terminal/current"
+    if test -L "$current"
+        set -l theme_name (basename (realpath "$current"))
+        switch $theme_name
+            case retro-dark; set active_theme 'Retro Dark'
+            case retro-amber; set active_theme 'Retro Amber'
+            case retro-forest; set active_theme 'Retro Forest'
+            case retro-midnight; set active_theme 'Retro Midnight'
+        end
     end
     printf 'Retro Terminal %s\nTema: %s\n' "$project_version" "$active_theme"
     set -l core

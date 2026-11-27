@@ -1,12 +1,1 @@
-gui:
-  showIcons: false
-  nerdFontsVersion: ""
-  theme:
-    activeBorderColor: ["#D8B45B", bold]
-    inactiveBorderColor: ["#665C54"]
-    searchingActiveBorderColor: ["#83A598", bold]
-    optionsTextColor: ["#83A598"]
-    selectedLineBgColor: ["#282C2D"]
-    cherryPickedCommitBgColor: ["#282C2D"]
-    cherryPickedCommitFgColor: ["#8EC07C"]
-    unstagedChangesColor: ["#CC7866"]
+../../themes/retro-dark/lazygit.yml

@@ -1,15 +1,1 @@
-[manager]
-cwd = { fg = "#83A598", bold = true }
-hovered = { fg = "#1D2021", bg = "#D8B45B" }
-preview_hovered = { underline = true }
-find_keyword = { fg = "#D8B45B", bold = true }
-marker_selected = { fg = "#8EC07C", bg = "#8EC07C" }
-marker_copied = { fg = "#83A598", bg = "#83A598" }
-marker_cut = { fg = "#CC7866", bg = "#CC7866" }
-
-[status]
-separator_open = ""
-separator_close = ""
-mode_normal = { fg = "#1D2021", bg = "#8EC07C", bold = true }
-mode_select = { fg = "#1D2021", bg = "#D8B45B", bold = true }
-mode_unset = { fg = "#1D2021", bg = "#CC7866", bold = true }
+../../themes/retro-dark/yazi.toml

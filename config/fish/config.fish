@@ -3,17 +3,13 @@ if not status is-interactive
     return
 end
 set -g fish_greeting
-set -g fish_color_normal D5C4A1
-set -g fish_color_command 8EC07C
-set -g fish_color_keyword D8B45B
-set -g fish_color_param D5C4A1
-set -g fish_color_error CC7866
-set -g fish_color_comment 928374
-set -g fish_color_autosuggestion 665C54
-set -g fish_color_valid_path 83A598
-set -g fish_color_cwd 83A598
-set -g fish_color_search_match --background=282C2D
-set -g fish_color_selection --background=665C54
+set -l retro_config_home "$HOME/.config"
+set -q XDG_CONFIG_HOME; and set retro_config_home "$XDG_CONFIG_HOME"
+set -l retro_current "$retro_config_home/retro-terminal/current"
+if test -r "$retro_current/fish.fish"
+    source "$retro_current/fish.fish"
+    set -gx STARSHIP_CONFIG "$retro_current/starship.toml"
+end
 
 if command -q starship
     starship init fish | source
@@ -23,7 +19,6 @@ if command -q zoxide
 end
 if command -q fzf
     fzf --fish | source
-    set -gx FZF_DEFAULT_OPTS '--color=bg:#1D2021,bg+:#282C2D,fg:#D5C4A1,fg+:#EBDBB2,hl:#D8B45B,hl+:#E5C574,pointer:#8EC07C,info:#83A598,border:#665C54'
     if command -q fdfind
         set -gx FZF_DEFAULT_COMMAND 'fdfind --type f --hidden --exclude .git'
     else if command -q fd

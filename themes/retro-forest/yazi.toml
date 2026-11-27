@@ -1,0 +1,15 @@
+[manager]
+cwd = { fg = "#94BDAA", bold = true }
+hovered = { fg = "#1C2520", bg = "#D2BA80" }
+preview_hovered = { underline = true }
+find_keyword = { fg = "#D2BA80", bold = true }
+marker_selected = { fg = "#A9C487", bg = "#A9C487" }
+marker_copied = { fg = "#94BDAA", bg = "#94BDAA" }
+marker_cut = { fg = "#C98778", bg = "#C98778" }
+
+[status]
+separator_open = ""
+separator_close = ""
+mode_normal = { fg = "#1C2520", bg = "#A9C487", bold = true }
+mode_select = { fg = "#1C2520", bg = "#D2BA80", bold = true }
+mode_unset = { fg = "#1C2520", bg = "#C98778", bold = true }

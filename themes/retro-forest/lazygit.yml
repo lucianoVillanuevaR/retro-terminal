@@ -1,0 +1,12 @@
+gui:
+  showIcons: false
+  nerdFontsVersion: ""
+  theme:
+    activeBorderColor: ["#D2BA80", bold]
+    inactiveBorderColor: ["#647368"]
+    searchingActiveBorderColor: ["#94BDAA", bold]
+    optionsTextColor: ["#94BDAA"]
+    selectedLineBgColor: ["#29342D"]
+    cherryPickedCommitBgColor: ["#29342D"]
+    cherryPickedCommitFgColor: ["#A9C487"]
+    unstagedChangesColor: ["#C98778"]
