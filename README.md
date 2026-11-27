@@ -1,16 +1,16 @@
 # Retro Terminal
 
-Entorno de terminal ligero para Debian 13 y Arch/CachyOS. El tema **Retro Dark** combina tonos cálidos, opacidad 0.90 y una interfaz compacta. El proyecto configura Kitty, Fish y Starship; las herramientas complementarias se aplican en instalación completa.
+Entorno de terminal ligero para Debian 13 y Arch/CachyOS. Cuatro temas retro combinan opacidad 0.90, colores suaves y una interfaz compacta. El proyecto configura Kitty, Fish y Starship; las herramientas complementarias se aplican en instalación completa.
 
 ## Características y tecnologías
 
 - Kitty: pestañas, paneles, atajos y tema. Usa el servidor gráfico detectado por Kitty (X11/Wayland) sin forzar GPU dedicada.
 - Fish: autocompletado, sugerencias e iluminación nativos; fzf para búsqueda interactiva y zoxide para directorios frecuentes.
-- Starship: directorio, Git, errores, comandos largos, Python virtual, Node en proyectos y SSH cuando corresponde.
+- Starship: prompt de dos líneas con usuario, hostname, directorio, Git y datos de proyecto solo cuando corresponden.
 - fzf, zoxide, eza, bat/batcat, ripgrep y fd/fdfind son las herramientas principales. Fastfetch, btop, Lazygit, Yazi, Neovim y Tmux son opcionales.
 - No hay procesos de fondo, consultas de red al iniciar ni programas pesados ejecutados automáticamente.
 
-## Paleta Retro Dark
+## Paletas
 
 | Uso | Color |
 | --- | --- |
@@ -25,7 +25,16 @@ Entorno de terminal ligero para Debian 13 y Arch/CachyOS. El tema **Retro Dark**
 | Morado | `#B16286` |
 | Naranja | `#D79921` |
 
-La paleta ANSI completa está en [`themes/retro-dark/palette.toml`](themes/retro-dark/palette.toml). Los formatos de Kitty, Fish, Starship y otras herramientas repiten esos valores cuando no aceptan importaciones de color. No se usan iconos por defecto.
+Cada tema conserva 16 colores ANSI y valores de fondo, texto y acento en `themes/retro-*/palette.toml`:
+
+| Tema | Fondo | Texto | Acento |
+| --- | --- | --- | --- |
+| Retro Dark | `#1D2021` | `#D5C4A1` | `#D8B45B` |
+| Retro Amber | `#1E1B17` | `#E0CAA0` | `#E2B86B` |
+| Retro Forest | `#1C2520` | `#D3D9C0` | `#A9C487` |
+| Retro Midnight | `#171D27` | `#CDD5DC` | `#91AEC6` |
+
+[`scripts/build-themes.py`](scripts/build-themes.py) genera desde esas paletas los formatos de Kitty, Fish, Starship, btop, Lazygit, Yazi, Neovim y Tmux. Fastfetch usa colores ANSI de la terminal. No hay iconos permanentes en el prompt.
 
 ## Requisitos
 
@@ -61,6 +70,17 @@ Para instalar la tipografía monoespaciada parcheada desde la [publicación ofic
 
 El script fija `v3.5.1` y su SHA-256, instala solo Regular, Bold, Italic y Bold Italic en `${XDG_DATA_HOME:-~/.local/share}/fonts/retro-terminal/JetBrainsMono` y actualiza Fontconfig. No instala paquetes ni ejecuta código descargado. Kitty desactiva las ligaduras. Si la fuente falta, se usa `monospace`.
 
+`--config-only` conserva el tema elegido si ya existe una selección gestionada. Para elegir otro tema desde Fish:
+
+```fish
+retro-theme list
+retro-theme amber   # dark, amber, forest o midnight
+retro-theme          # selector interactivo con fzf
+retro-info
+```
+
+La elección queda en el enlace `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/current` y persiste entre sesiones. Fish y Starship se actualizan en la shell actual; Kitty actualiza los colores básicos mediante secuencias OSC. Para aplicar también pestañas y bordes en una ventana abierta, pulsa `Ctrl+Shift+F5`; las ventanas nuevas cargan el tema completo. Las herramientas complementarias lo cargan al iniciarse. El instalador también acepta `./install.sh --theme forest` y la opción 5 del menú.
+
 Revisa el dry-run antes de ejecutar el segundo comando. El estado y los respaldos se guardan en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal`; los enlaces van a `${XDG_CONFIG_HOME:-~/.config}`. El instalador nunca cambia la shell de inicio de sesión.
 
 ## Atajos de Kitty
@@ -76,21 +96,21 @@ Revisa el dry-run antes de ejecutar el segundo comando. El estado y los respaldo
 | Ctrl+Shift+Arriba/Abajo | Desplazar historial |
 | Ctrl+Shift+F5 | Recargar configuración |
 
-Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. En KDE, el atajo global `Ctrl+Alt+T` se configura por separado para abrir Kitty.
+Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. El prompt muestra `usuario@hostname: directorio Git` en la primera línea y `└─>` en la segunda. Errores, duración, Python, Node y SSH aparecen solo cuando corresponden. En KDE, el atajo global `Ctrl+Alt+T` se configura por separado para abrir Kitty.
 
 ## Abreviaciones y funciones
 
-`gs`, `ga`, `gc`, `gp`, `gl` para Git; `dps`, `dimg`, `dc` para Docker cuando está presente; `..`, `...`, `mkd` para navegación y archivos; `ll`, `la` con eza; `sysinfo` con Fastfetch. `c` abre un directorio o lo elige con fzf; `view` usa bat/batcat o cat; `findfile` usa fd/fdfind o find. No se alteran `rm`, `cp` ni `mv`. `retro-help` muestra atajos, abreviaciones y funciones; `retro-info` muestra la versión de `VERSION`, el tema activo y las herramientas instaladas.
+`gs`, `ga`, `gc`, `gp`, `gl` para Git; `dps`, `dimg`, `dc` para Docker cuando está presente; `..`, `...`, `mkd` para navegación y archivos; `ll`, `la` con eza; `sysinfo` con Fastfetch. `c` abre un directorio o lo elige con fzf; `view` usa bat/batcat o cat; `findfile` usa fd/fdfind o find. No se alteran `rm`, `cp` ni `mv`. `retro-help` muestra atajos, abreviaciones, temas y funciones; `retro-info` muestra la versión de `VERSION`, el tema seleccionado y las herramientas instaladas.
 
 ## Personalización
 
-- Opacidad: `background_opacity` en `config/kitty/kitty.conf`; `1.0` desactiva transparencia. No se aplica blur.
-- Fuente: `font-nerd.conf` y `font-fallback.conf`; se elige al instalar según Fontconfig. Sin ligaduras.
-- Colores: edita primero `themes/retro-dark/palette.toml` y replica los valores en las configuraciones que no permiten importar paletas.
-- Prompt: `config/starship/starship.toml`.
+- Opacidad: `background_opacity` en `config/kitty/kitty.conf`; `1.0` desactiva transparencia. El valor inicial es 0.90 y no se aplica blur.
+- Fuente: JetBrainsMono Nerd Font Mono a 13 puntos, con fallback `monospace` y ligaduras desactivadas. Márgenes de 14 px y cursor de bloque.
+- Colores: edita `themes/retro-*/palette.toml`, ejecuta `./scripts/build-themes.py` y comprueba `./scripts/build-themes.py --check`. No edites directamente los archivos generados.
+- Prompt: `themes/retro-*/starship.toml`, generado desde cada paleta.
 - Pestañas, paneles y atajos: `config/kitty/keybindings.conf`.
 
-Los archivos instalados son enlaces simbólicos al repositorio: editar aquí actualiza la configuración. Tras instalar una fuente nueva, vuelve a ejecutar `--config-only --replace` para seleccionar JetBrains Mono Nerd Font.
+Los archivos instalados son enlaces simbólicos al repositorio o al enlace XDG del tema activo. Tras instalar una fuente nueva, vuelve a ejecutar `--config-only --replace` para seleccionarla.
 
 ## Actualización, respaldo y restauración
 
@@ -133,6 +153,6 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 
 ## Estructura
 
-`VERSION` indica la versión del proyecto; `config/retro-terminal/theme` identifica el tema activo. `config/` contiene configuraciones por programa; `themes/retro-dark/` es la paleta fuente; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones; `assets/screenshots/` queda vacío hasta disponer de capturas reales. `AGENTS.md` define convenciones de mantenimiento.
+`VERSION` indica la versión del proyecto; el enlace XDG `retro-terminal/current` identifica el tema activo. `config/` contiene configuraciones por programa; `themes/retro-*/` contiene las cuatro paletas fuente y sus formatos generados; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones; `assets/screenshots/` queda vacío hasta disponer de capturas reales. `AGENTS.md` define convenciones de mantenimiento.
 
 La compatibilidad Arch/CachyOS está prevista por el instalador y sus nombres de paquetes, pero esta sesión solo ha verificado Debian 13.
