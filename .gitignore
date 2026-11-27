@@ -1,0 +1,8 @@
+.DS_Store
+*.swp
+*.swo
+*.log
+__pycache__/
+.pytest_cache/
+assets/screenshots/*
+!assets/screenshots/.gitkeep
