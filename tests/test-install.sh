@@ -18,6 +18,13 @@ printf 'original prompt\n' > "$XDG_CONFIG_HOME/starship.toml"
 [[ -f $(find "$XDG_STATE_HOME/retro-terminal/backups" -name kitty.conf -print -quit) ]]
 "$root/install.sh" --config-only --replace > "$test_home/install.log"
 [[ -L $XDG_CONFIG_HOME/kitty/kitty.conf && -L $XDG_CONFIG_HOME/starship.toml ]]
+[[ -L $XDG_CONFIG_HOME/retro-terminal/VERSION && -L $XDG_CONFIG_HOME/retro-terminal/theme ]]
+if command -v fish >/dev/null; then
+    info=$(fish -ic retro-info)
+    [[ $info == *'Retro Terminal 0.2.0'* && $info == *'Tema: Retro Dark'* ]]
+    help=$(fish -ic retro-help)
+    [[ $help == *'Ctrl+Shift+Enter'* && $help == *'retro-info'* ]]
+fi
 [[ $(readlink "$XDG_CONFIG_HOME/kitty/font.conf") == "$root/config/kitty/font-"* ]]
 first_count=$(wc -l < "$XDG_STATE_HOME/retro-terminal/managed.tsv")
 "$root/install.sh" --config-only --replace > "$test_home/repeat.log"

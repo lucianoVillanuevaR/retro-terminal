@@ -29,7 +29,7 @@ La paleta ANSI completa está en [`themes/retro-dark/palette.toml`](themes/retro
 
 ## Requisitos
 
-Linux Debian 13 o Arch/CachyOS; Bash, Python 3 y Git para clonar. `fc-match` es opcional para detectar JetBrains Mono Nerd Font. Si falta, Kitty usa `monospace`. La fuente no se instala automáticamente. Se consultan las versiones disponibles en `apt-cache policy` o `pacman -Si` antes de instalar paquetes.
+Linux Debian 13 o Arch/CachyOS; Bash, Python 3 y Git para clonar. `fc-match` es opcional para detectar JetBrains Mono Nerd Font. Si falta, Kitty usa `monospace`. La fuente se instala por separado con un script que verifica el SHA-256 oficial; no se descarga al abrir la terminal. Se consultan las versiones disponibles en `apt-cache policy` o `pacman -Si` antes de instalar paquetes.
 
 ## Instalación
 
@@ -51,6 +51,16 @@ Las rutas ajenas existentes detienen la aplicación antes de hacer cambios. `--r
 ./install.sh --config-only --replace
 ```
 
+Para instalar la tipografía monoespaciada parcheada desde la [publicación oficial de Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1):
+
+```bash
+./scripts/install-font.sh
+./install.sh --config-only --replace
+./tests/test-font.sh
+```
+
+El script fija `v3.5.1` y su SHA-256, instala solo Regular, Bold, Italic y Bold Italic en `${XDG_DATA_HOME:-~/.local/share}/fonts/retro-terminal/JetBrainsMono` y actualiza Fontconfig. No instala paquetes ni ejecuta código descargado. Kitty desactiva las ligaduras. Si la fuente falta, se usa `monospace`.
+
 Revisa el dry-run antes de ejecutar el segundo comando. El estado y los respaldos se guardan en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal`; los enlaces van a `${XDG_CONFIG_HOME:-~/.config}`. El instalador nunca cambia la shell de inicio de sesión.
 
 ## Atajos de Kitty
@@ -66,11 +76,11 @@ Revisa el dry-run antes de ejecutar el segundo comando. El estado y los respaldo
 | Ctrl+Shift+Arriba/Abajo | Desplazar historial |
 | Ctrl+Shift+F5 | Recargar configuración |
 
-Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf.
+Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. En KDE, el atajo global `Ctrl+Alt+T` se configura por separado para abrir Kitty.
 
 ## Abreviaciones y funciones
 
-`gs`, `ga`, `gc`, `gp`, `gl` para Git; `dps`, `dimg`, `dc` para Docker cuando está presente; `..`, `...`, `mkd` para navegación y archivos; `ll`, `la` con eza; `sysinfo` con Fastfetch. `c` abre un directorio o lo elige con fzf; `view` usa bat/batcat o cat; `findfile` usa fd/fdfind o find. No se alteran `rm`, `cp` ni `mv`.
+`gs`, `ga`, `gc`, `gp`, `gl` para Git; `dps`, `dimg`, `dc` para Docker cuando está presente; `..`, `...`, `mkd` para navegación y archivos; `ll`, `la` con eza; `sysinfo` con Fastfetch. `c` abre un directorio o lo elige con fzf; `view` usa bat/batcat o cat; `findfile` usa fd/fdfind o find. No se alteran `rm`, `cp` ni `mv`. `retro-help` muestra atajos, abreviaciones y funciones; `retro-info` muestra la versión de `VERSION`, el tema activo y las herramientas instaladas.
 
 ## Personalización
 
@@ -94,7 +104,17 @@ git pull --ff-only
 
 `--backup` copia las configuraciones actuales de Kitty, Fish y Starship a un directorio fechado. `--restore` o `--uninstall` retira únicamente los enlaces gestionados y recupera automáticamente los archivos originales que se respaldaron con `--replace`. Las copias manuales creadas por `--backup` quedan disponibles en el directorio de respaldos para recuperación manual. Las rutas modificadas después de instalar se conservan.
 
-En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida tras guardar los valores previos; `--restore-default-terminal` los restaura. La operación es explícita y separada de la instalación. En Hyprland, configura el atajo del lanzador de terminal en los ajustes del compositor. El instalador detecta el escritorio para informar, pero no toca atajos, compositor, drivers ni sesión.
+En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida tras guardar los valores previos; `--restore-default-terminal` los restaura. En KDE, el atajo global de terminal se gestiona aparte:
+
+```bash
+./install.sh --set-default-terminal
+./scripts/terminal-shortcut.py set
+./scripts/terminal-shortcut.py check
+./scripts/terminal-shortcut.py restore
+./install.sh --restore-default-terminal
+```
+
+`terminal-shortcut.py` necesita el módulo Python `dbus` de la sesión KDE. Conserva la asignación anterior de `Ctrl+Alt+T` (por ejemplo, Konsole) en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/terminal-shortcut.json` y respalda `kglobalshortcutsrc`. Su operación `restore` devuelve la asignación previa. Solo modifica este atajo de terminal. En Hyprland, configura el atajo del terminal en los ajustes del compositor. No se alteran otros atajos, compositor, drivers ni sesión.
 
 ## Verificación y problemas frecuentes
 
@@ -102,6 +122,7 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 ./install.sh --check
 ./tests/check-syntax.sh
 ./tests/test-install.sh
+./tests/test-font.sh  # tras instalar la fuente
 ```
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
@@ -112,6 +133,6 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 
 ## Estructura
 
-`config/` contiene configuraciones por programa; `themes/retro-dark/` es la paleta fuente; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones; `assets/screenshots/` queda vacío hasta disponer de capturas reales. `AGENTS.md` define convenciones de mantenimiento.
+`VERSION` indica la versión del proyecto; `config/retro-terminal/theme` identifica el tema activo. `config/` contiene configuraciones por programa; `themes/retro-dark/` es la paleta fuente; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones; `assets/screenshots/` queda vacío hasta disponer de capturas reales. `AGENTS.md` define convenciones de mantenimiento.
 
 La compatibilidad Arch/CachyOS está prevista por el instalador y sus nombres de paquetes, pero esta sesión solo ha verificado Debian 13.
