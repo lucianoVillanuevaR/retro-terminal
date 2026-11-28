@@ -4,7 +4,7 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 work=$(mktemp -d -t retro-migration.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/v050"
-git -C "$root" archive c7dc71f | tar -x -C "$work/v050"
+git -c safe.directory="$root" -C "$root" archive c7dc71f | tar -x -C "$work/v050"
 export HOME=$work/home XDG_CONFIG_HOME=$work/home/config XDG_STATE_HOME=$work/home/state XDG_DATA_HOME=$work/home/data
 mkdir -p "$HOME"
 "$work/v050/install.sh" --config-only --minimal --emulator kitty > "$work/install-050.log"
