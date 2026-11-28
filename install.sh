@@ -2,46 +2,72 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/scripts/common.sh"
 source "$ROOT/scripts/packages.sh"
+source "$ROOT/scripts/emulators.sh"
 usage() {
 cat <<'HELP'
-Uso: ./install.sh [--minimal|--full|--config-only|--check|--backup|--restore|--uninstall] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-terminal|--restore-default-terminal]
+Uso: ./install.sh [--core|--minimal|--full|--config-only|--check|--doctor|--backup|--restore|--uninstall] [--emulator kitty|konsole|alacritty|ghostty|wezterm|xfce|none] [--detect-emulators] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-shell|--restore-default-shell] [--set-default-terminal|--restore-default-terminal]
 Sin argumentos: menú interactivo.
 --replace respalda y sustituye configuraciones existentes.
 --packages autoriza instalar paquetes disponibles mediante sudo (solo el gestor usa privilegios).
+--core instala solo el núcleo funcional. --minimal y --full recomiendan Kitty por defecto.
+--emulator selecciona una integración; none omite todas. --detect-emulators solo consulta PATH.
+--set-default-shell usa chsh de forma voluntaria; --restore-default-shell recupera la shell anterior.
 HELP
 }
-mode='' ; config_only=0; theme_choice=''
+mode='' ; config_only=0; theme_choice=''; emulator=''; emulator_explicit=0
 while (($#)); do
     case $1 in
         --help|-h) usage; exit;;
         --dry-run) DRY_RUN=1;;
         --minimal) mode=minimal;;
+        --core) mode=minimal; emulator=none; emulator_explicit=1;;
         --full) mode=full;;
         --config-only) mode=full; config_only=1;;
         --check) mode=check;;
+        --doctor) mode=doctor;;
         --backup) mode=backup;;
         --restore) mode=restore;;
         --uninstall) mode=uninstall;;
         --replace) REPLACE=1;;
         --packages) INSTALL_PACKAGES=1;;
+        --emulator) [[ $# -ge 2 ]] || fail 'Falta nombre de emulador'; emulator=$2; emulator_explicit=1; shift;;
+        --detect-emulators) mode=detect;;
         --theme) [[ $# -ge 2 ]] || fail 'Falta nombre de tema'; theme_choice=$2; mode=theme; shift;;
         --set-default-terminal) mode=terminal-set;;
         --restore-default-terminal) mode=terminal-restore;;
+        --set-default-shell) mode=shell-set;;
+        --restore-default-shell) mode=shell-restore;;
         *) fail "Argumento desconocido: $1";;
     esac
     shift
 done
 if [[ -z $mode ]]; then
-    printf '1 Completa  2 Mínima  3 Dependencias  4 Configuraciones  5 Tema\n6 Respaldo  7 Restaurar  8 Verificar  9 Desinstalar  0 Salir\nOpción: '
+    printf 'Emuladores detectados:\n'; list_emulators
+    printf '1 Completa  2 Mínima  3 Núcleo  4 Configuraciones  5 Tema\n6 Respaldo  7 Restaurar  8 Verificar  9 Desinstalar  0 Salir\nOpción: '
     read -r choice
     case $choice in
-        1) mode=full;; 2) mode=minimal;; 3) mode=packages;; 4) mode=full; config_only=1;;
+        1) mode=full;; 2) mode=minimal;; 3) mode=minimal; emulator=none; emulator_explicit=1;; 4) mode=full; config_only=1;;
         5) printf 'Tema (dark/amber/forest/midnight): '; read -r theme_choice; mode=theme;;
         6) mode=backup;; 7) mode=restore;; 8) mode=check;; 9) mode=uninstall;;
         0) exit;; *) fail 'Opción inválida';;
     esac
+    if [[ ( $mode == full || $mode == minimal ) && $choice != 3 ]]; then
+        printf 'Emulador (kitty recomendado, konsole, alacritty, ghostty, wezterm, xfce, none) [kitty]: '
+        read -r emulator_choice
+        emulator=${emulator_choice:-${emulator:-kitty}}
+        emulator_explicit=1
+    fi
+fi
+emulator=${emulator:-kitty}
+emulator_command "$emulator"
+if (( emulator_explicit )) && [[ -n $REPLY ]] && ! command -v "$REPLY" >/dev/null 2>&1; then
+    log "Emulador $emulator no instalado; se preparará su configuración. Usa --packages si deseas instalarlo."
 fi
 case $mode in
+    detect) list_emulators;;
+    doctor) "$ROOT/scripts/doctor.sh";;
+    shell-set) DRY_RUN=$DRY_RUN "$ROOT/scripts/default-shell.sh" set;;
+    shell-restore) DRY_RUN=$DRY_RUN "$ROOT/scripts/default-shell.sh" restore;;
     check) "$ROOT/scripts/check.sh";;
     theme)
         case $theme_choice in dark|amber|forest|midnight|list) ;; *) fail 'Tema inválido (dark, amber, forest, midnight o list)' ;; esac
@@ -53,9 +79,8 @@ case $mode in
     backup) backup_existing;;
     restore) restore_configs;;
     uninstall) remove_configs;;
-    packages) install_packages full;;
     minimal|full)
-        if (( ! config_only )); then install_packages "$mode"; fi
-        apply_configs "$mode"
+        if (( ! config_only )); then install_packages "$mode" "$emulator"; fi
+        apply_configs "$mode" "$emulator"
         ;;
 esac

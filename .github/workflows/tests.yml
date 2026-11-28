@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  debian-13:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Dependencias de prueba
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty
+      - uses: actions/checkout@v4
+      - name: Pruebas
+        run: |
+          ./tests/check-syntax.sh
+          ./tests/test-install.sh
+          ./tests/test-modularity.sh
+          ./tests/test-shell.sh
+
+  arch-linux:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Dependencias de prueba
+        run: |
+          pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty
+      - uses: actions/checkout@v4
+      - name: Pruebas
+        run: |
+          ./tests/check-syntax.sh
+          ./tests/test-install.sh
+          ./tests/test-modularity.sh
+          ./tests/test-shell.sh

@@ -21,7 +21,7 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
     printf 'Retro Terminal %s\nTema: %s\n' "$project_version" "$active_theme"
     set -l core
     set -l extra
-    for tool in kitty fish starship fzf zoxide eza rg
+    for tool in fish starship fzf zoxide eza rg
         if command -q $tool
             set -a core $tool
         end
@@ -42,6 +42,17 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
         end
     end
     printf 'Principales: %s\n' (string join ', ' -- $core)
+    set -l emulators
+    for tool in kitty konsole alacritty ghostty wezterm xfce4-terminal
+        if command -q $tool
+            set -a emulators $tool
+        end
+    end
+    if test (count $emulators) -gt 0
+        printf 'Emuladores disponibles: %s\n' (string join ', ' -- $emulators)
+    else
+        printf '%s\n' 'Emuladores disponibles: ninguno'
+    end
     if test (count $extra) -gt 0
         printf 'Opcionales: %s\n' (string join ', ' -- $extra)
     else

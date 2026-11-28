@@ -1,0 +1,28 @@
+# Generated from Retro Forest palette.toml
+[colors.primary]
+background = "#1C2520"
+foreground = "#D3D9C0"
+
+[colors.cursor]
+text = "#1C2520"
+cursor = "#D2BA80"
+
+[colors.normal]
+black = "#29342D"
+red = "#C98778"
+green = "#A9C487"
+yellow = "#D2BA80"
+blue = "#8FAFB1"
+magenta = "#B89EB5"
+cyan = "#94BDAA"
+white = "#D3D9C0"
+
+[colors.bright]
+black = "#647368"
+red = "#DDA090"
+green = "#BED5A1"
+yellow = "#E3CD98"
+blue = "#A8C6C5"
+magenta = "#CCB4C7"
+cyan = "#ADD2BE"
+white = "#E7EBD8"

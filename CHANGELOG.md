@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 - 2026-11-28
+
+- Diagnóstico `retro-doctor` de dependencias, versiones, fuente, shell, emuladores y enlaces.
+- Opción voluntaria `chsh` para Fish con restauración de la shell anterior.
+- Pruebas de independencia de Fish/Starship, conservación del historial, equivalencia de paletas y CI Debian 13/Arch Linux.
+- Guía para la terminal integrada de VS Code.
+- Núcleo funcional instalable sin emulador mediante `--core` o `--emulator none`.
+- Detección y selección de Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal; paquetes limitados al emulador elegido.
+- Configuraciones visuales generadas desde las cuatro paletas y enlazadas al tema activo.
+- Pruebas de instalación, respaldos y restauración para cada integración; Kitty conserva su configuración.
+
 ## 0.3.0 - 2026-11-27
 
 - Cuatro temas Retro con paletas centrales y archivos derivados para Kitty, Fish, Starship y herramientas compatibles.

@@ -21,7 +21,7 @@ printf 'original prompt\n' > "$XDG_CONFIG_HOME/starship.toml"
 [[ -L $XDG_CONFIG_HOME/retro-terminal/VERSION && -L $XDG_CONFIG_HOME/retro-terminal/theme ]]
 if command -v fish >/dev/null; then
     info=$(fish -ic retro-info)
-    [[ $info == *'Retro Terminal 0.3.0'* && $info == *'Tema: Retro Dark'* ]]
+    [[ $info == *"Retro Terminal $(cat "$root/VERSION")"* && $info == *'Tema: Retro Dark'* ]]
     help=$(fish -ic retro-help)
     [[ $help == *'Ctrl+Shift+Enter'* && $help == *'retro-info'* ]]
 fi
@@ -79,4 +79,41 @@ if command -v kitty >/dev/null && [[ -f /usr/share/xfce4/helpers/kitty.desktop ]
     "$root/install.sh" --restore-default-terminal > "$test_home/xfce-restore.log"
     grep -q 'TerminalEmulator=xterm' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
 fi
-printf 'Instalación, repetición, respaldo, restauración, dry-run y rutas con espacios: OK\n'
+export XDG_CONFIG_HOME="$test_home/core config" XDG_STATE_HOME="$test_home/core state" XDG_DATA_HOME="$test_home/core data"
+mkdir -p "$XDG_CONFIG_HOME/kitty"
+printf 'leave me\n' > "$XDG_CONFIG_HOME/kitty/kitty.conf"
+"$root/install.sh" --core --dry-run > "$test_home/core-dry.log"
+[[ ! -e $XDG_STATE_HOME/retro-terminal ]]
+"$root/install.sh" --core > "$test_home/core.log"
+[[ -L $XDG_CONFIG_HOME/fish/config.fish && -L $XDG_CONFIG_HOME/starship.toml ]]
+[[ $(cat "$XDG_CONFIG_HOME/kitty/kitty.conf") == 'leave me' ]]
+[[ ! -e $XDG_CONFIG_HOME/kitty/colors.conf ]]
+"$root/install.sh" --uninstall > "$test_home/core-uninstall.log"
+[[ $(cat "$XDG_CONFIG_HOME/kitty/kitty.conf") == 'leave me' ]]
+"$root/install.sh" --detect-emulators > "$test_home/detected.log"
+for emu in kitty konsole alacritty ghostty wezterm xfce; do
+    grep -q "^$emu " "$test_home/detected.log"
+done
+for emu in konsole alacritty ghostty wezterm xfce; do
+    export XDG_CONFIG_HOME="$test_home/$emu config" XDG_STATE_HOME="$test_home/$emu state" XDG_DATA_HOME="$test_home/$emu data"
+    case $emu in
+        konsole) path="$XDG_DATA_HOME/konsole/RetroTerminal.colorscheme";;
+        alacritty) path="$XDG_CONFIG_HOME/alacritty/alacritty.toml";;
+        ghostty) path="$XDG_CONFIG_HOME/ghostty/config";;
+        wezterm) path="$XDG_CONFIG_HOME/wezterm/wezterm.lua";;
+        xfce) path="$XDG_CONFIG_HOME/xfce4/terminal/terminalrc";;
+    esac
+    mkdir -p "$(dirname -- "$path")"
+    printf 'original %s\n' "$emu" > "$path"
+    "$root/install.sh" --config-only --emulator "$emu" --dry-run > "$test_home/$emu-conflict.log" 2>&1 && exit 1
+    "$root/install.sh" --config-only --emulator "$emu" --replace > "$test_home/$emu-install.log"
+    [[ -L $path ]]
+    [[ ! -e $XDG_CONFIG_HOME/kitty/kitty.conf ]]
+    python3 "$root/scripts/theme.py" amber > "$test_home/$emu-theme.log"
+    [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$root/themes/retro-amber" ]]
+    [[ -r $path ]]
+    "$root/install.sh" --config-only --emulator "$emu" --replace > "$test_home/$emu-repeat.log"
+    "$root/install.sh" --uninstall > "$test_home/$emu-uninstall.log"
+    [[ $(cat "$path") == "original $emu" ]]
+done
+printf 'Núcleo, emuladores, repetición, respaldos, restauración y dry-run: OK\n'

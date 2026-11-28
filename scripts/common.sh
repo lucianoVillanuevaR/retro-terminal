@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
 STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
 STATE_DIR=$STATE_HOME/retro-terminal
 MANIFEST=$STATE_DIR/managed.tsv
@@ -11,7 +13,15 @@ REPLACE=${REPLACE:-0}
 log() { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 run() { if (( DRY_RUN )); then printf 'DRY-RUN:'; printf ' %q' "$@"; printf '\n'; else "$@"; fi; }
-init_state() { run mkdir -p -- "$STATE_DIR" "$BACKUP_ROOT"; if (( ! DRY_RUN )); then touch "$MANIFEST"; chmod 600 "$MANIFEST"; fi; }
+init_state() {
+    [[ ! -L $STATE_DIR && ! -L $BACKUP_ROOT && ! -L $MANIFEST ]] || fail 'El estado gestionado contiene un enlace simbólico inesperado.'
+    run mkdir -p -- "$STATE_DIR" "$BACKUP_ROOT"
+    if (( ! DRY_RUN )); then
+        chmod 700 -- "$STATE_DIR" "$BACKUP_ROOT"
+        touch "$MANIFEST"
+        chmod 600 "$MANIFEST"
+    fi
+}
 managed_target() {
     local dest=$1 target
     [[ -f $MANIFEST && -L $dest ]] || return 1
@@ -23,11 +33,16 @@ backup_path() {
     local dest=$1 stamp=$2 rel
     rel=${dest#/}
     local backup=$BACKUP_ROOT/$stamp/$rel
+    [[ ! -e $backup && ! -L $backup ]] || fail "Respaldo existente: $backup"
     run mkdir -p -- "$(dirname -- "$backup")"
     run mv -- "$dest" "$backup"
     REPLY=$backup
 }
-record() { (( DRY_RUN )) || printf '%s\t%s\n' "$1" "$2" >> "$MANIFEST"; }
+record() {
+    (( DRY_RUN )) && return
+    if awk -F '\t' -v path="$1" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"; then return; fi
+    printf '%s\t%s\n' "$1" "$2" >> "$MANIFEST"
+}
 link_one() {
     local source=$1 dest=$2 stamp=$3 backup=''
     if [[ ! -e $source ]]; then
@@ -55,6 +70,12 @@ config_source() {
     REPLY=$ROOT/config/$file
     case $file in
         kitty/font.conf) REPLY=$ROOT/config/kitty/$font_source ;;
+        kitty/colors.conf) REPLY=$CONFIG_HOME/retro-terminal/current/kitty.conf ;;
+        konsole/RetroTerminal.colorscheme) REPLY=$CONFIG_HOME/retro-terminal/current/konsole.colorscheme ;;
+        alacritty/alacritty.toml) REPLY=$CONFIG_HOME/retro-terminal/current/alacritty.toml ;;
+        ghostty/config) REPLY=$CONFIG_HOME/retro-terminal/current/ghostty.conf ;;
+        wezterm/wezterm.lua) REPLY=$CONFIG_HOME/retro-terminal/current/wezterm.lua ;;
+        xfce4/terminal/terminalrc) REPLY=$CONFIG_HOME/retro-terminal/current/xfce-terminalrc ;;
         retro-terminal/VERSION) REPLY=$ROOT/VERSION ;;
         starship/starship.toml) REPLY=$CONFIG_HOME/retro-terminal/current/starship.toml ;;
         btop/themes/retro-terminal.theme) REPLY=$CONFIG_HOME/retro-terminal/current/btop.theme ;;
@@ -64,21 +85,46 @@ config_source() {
         tmux/tmux.conf) REPLY=$CONFIG_HOME/retro-terminal/current/tmux.conf ;;
     esac
 }
+config_dest() {
+    local file=$1
+    REPLY=$CONFIG_HOME/$file
+    case $file in
+        starship/starship.toml) REPLY=$CONFIG_HOME/starship.toml ;;
+        konsole/*) REPLY=$DATA_HOME/$file ;;
+    esac
+}
+emulator_files() {
+    case $1 in
+        none) REPLY='' ;;
+        kitty) REPLY='kitty/kitty.conf kitty/colors.conf kitty/keybindings.conf kitty/font.conf' ;;
+        konsole) REPLY='konsole/RetroTerminal.colorscheme konsole/RetroTerminal.profile' ;;
+        alacritty) REPLY='alacritty/alacritty.toml' ;;
+        ghostty) REPLY='ghostty/config' ;;
+        wezterm) REPLY='wezterm/wezterm.lua' ;;
+        xfce) REPLY='xfce4/terminal/terminalrc' ;;
+        *) fail "Emulador inválido: $1" ;;
+    esac
+}
 apply_configs() {
-    local mode=${1:-minimal} stamp source dest conflicts=0 current
-    stamp=$(date +%Y%m%d-%H%M%S)
+    local mode=${1:-minimal} emulator=${2:-kitty} stamp source dest conflicts=0 current emulator_list
+    stamp=$(date +%Y%m%d-%H%M%S-%N)
     current=$CONFIG_HOME/retro-terminal/current
     local font_source=font-fallback.conf
     if command -v fc-match >/dev/null && fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fqi 'JetBrainsMono Nerd Font Mono'; then
         font_source=font-nerd.conf
     fi
     local files=(
-        'kitty/kitty.conf' 'kitty/colors.conf' 'kitty/keybindings.conf' 'kitty/font.conf'
         'fish/config.fish' 'fish/conf.d/retro-abbr.fish'
         'fish/functions/c.fish' 'fish/functions/view.fish' 'fish/functions/findfile.fish'
-        'fish/functions/retro-help.fish' 'fish/functions/retro-info.fish' 'fish/functions/retro-theme.fish'
+        'fish/functions/retro-help.fish' 'fish/functions/retro-info.fish' 'fish/functions/retro-theme.fish' 'fish/functions/retro-doctor.fish'
         'retro-terminal/VERSION' 'retro-terminal/theme' 'starship/starship.toml'
     )
+    emulator_files "$emulator"; emulator_list=$REPLY
+    if [[ -n $emulator_list ]]; then
+        local -a selected_files
+        read -r -a selected_files <<< "$emulator_list"
+        files+=("${selected_files[@]}")
+    fi
     if [[ $mode == full ]]; then
         files+=('fastfetch/config.jsonc' 'btop/btop.conf' 'btop/themes/retro-dark.theme'
                 'btop/themes/retro-terminal.theme' 'lazygit/config.yml' 'yazi/theme.toml'
@@ -91,8 +137,7 @@ apply_configs() {
     local file
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
-        dest=$CONFIG_HOME/$file
-        [[ $file == starship/starship.toml ]] && dest=$CONFIG_HOME/starship.toml
+        config_dest "$file"; dest=$REPLY
         if [[ -e $dest || -L $dest ]] && ! managed_target "$dest" && (( ! REPLACE )); then
             log "Conflicto: $dest (usa --replace para respaldar y sustituir)"
             conflicts=1
@@ -107,8 +152,7 @@ apply_configs() {
     fi
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
-        dest=$CONFIG_HOME/$file
-        [[ $file == starship/starship.toml ]] && dest=$CONFIG_HOME/starship.toml
+        config_dest "$file"; dest=$REPLY
         link_one "$source" "$dest" "$stamp" || conflicts=1
     done
     if (( conflicts )); then log 'Algunas rutas no se aplicaron por conflictos.'; return 2; fi
@@ -141,8 +185,10 @@ check_configs() {
     log "Enlaces activos: $count"
 }
 backup_existing() {
-    local stamp; stamp=$(date +%Y%m%d-%H%M%S)
-    local paths=("$CONFIG_HOME/kitty" "$CONFIG_HOME/fish" "$CONFIG_HOME/starship.toml")
+    local stamp; stamp=$(date +%Y%m%d-%H%M%S-%N)
+    local paths=("$CONFIG_HOME/kitty" "$CONFIG_HOME/fish" "$CONFIG_HOME/starship.toml"
+                 "$CONFIG_HOME/alacritty" "$CONFIG_HOME/ghostty" "$CONFIG_HOME/wezterm"
+                 "$CONFIG_HOME/xfce4/terminal" "$DATA_HOME/konsole")
     local path
     for path in "${paths[@]}"; do
         if [[ -e $path || -L $path ]]; then

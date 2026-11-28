@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+source "$ROOT/scripts/emulators.sh"
+issues=0
+report() { printf '%-16s %s\n' "$1" "$2"; }
+missing() { report "$1" "$2"; ((issues+=1)); }
+version_of() {
+    case $1 in
+        fish|starship|fzf|zoxide|eza|bat|batcat|fd|fdfind|rg)
+            "$1" --version 2>/dev/null | head -n 1 || true ;;
+        *) printf 'instalado\n' ;;
+    esac
+}
+package_version() {
+    local package=$1
+    [[ $package == xfce ]] && package=xfce4-terminal
+    if command -v dpkg-query >/dev/null 2>&1; then
+        dpkg-query -W -f='${Version}' -- "$package" 2>/dev/null || true
+    elif command -v pacman >/dev/null 2>&1; then
+        pacman -Q -- "$package" 2>/dev/null | awk '{print $2}' || true
+    fi
+}
+report Proyecto "Retro Terminal $(cat "$ROOT/VERSION")"
+for tool in fish starship fzf zoxide eza rg; do
+    if command -v "$tool" >/dev/null 2>&1; then
+        report "$tool" "$(version_of "$tool")"
+    else
+        missing "$tool" 'no instalado'
+    fi
+done
+for alternatives in 'bat batcat' 'fd fdfind'; do
+    found=0
+    for tool in $alternatives; do
+        if command -v "$tool" >/dev/null 2>&1; then report "$tool" "$(version_of "$tool")"; found=1; break; fi
+    done
+    ((found)) || missing "$alternatives" 'no instalado'
+done
+for tool in fastfetch btop lazygit yazi nvim tmux; do
+    command -v "$tool" >/dev/null 2>&1 && report "$tool" 'opcional instalado' || report "$tool" 'opcional ausente'
+done
+if command -v fc-match >/dev/null 2>&1; then
+    family=$(fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono')
+    if [[ $family == *'JetBrainsMono Nerd Font Mono'* ]]; then report Fuente "$family"; else report Fuente "fallback: $family"; fi
+else
+    report Fuente 'fontconfig no disponible; usa monospace'
+fi
+login_shell=$(getent passwd "$(id -un)" | awk -F: '{print $7}' || true)
+report 'Shell login' "${login_shell:-desconocida}"
+report 'Shell entorno' "${SHELL:-desconocida}"
+[[ -f $STATE_DIR/login-shell-previous ]] && report 'Shell reversible' 'cambio gestionado' || report 'Shell reversible' 'sin cambio gestionado'
+list_emulators
+for emulator in kitty konsole alacritty ghostty wezterm xfce; do
+    emulator_command "$emulator"
+    if [[ -n $REPLY ]] && command -v "$REPLY" >/dev/null 2>&1; then
+        version=$(package_version "$emulator")
+        report "Versión $emulator" "${version:-no disponible en el gestor}"
+    fi
+done
+case ${TERM_PROGRAM:-} in
+    vscode) report 'Terminal actual' 'VS Code' ;;
+    *) if [[ -n ${KITTY_WINDOW_ID:-} ]]; then report 'Terminal actual' Kitty
+       elif [[ -n ${KONSOLE_VERSION:-} ]]; then report 'Terminal actual' Konsole
+       elif [[ -n ${GHOSTTY_RESOURCES_DIR:-} ]]; then report 'Terminal actual' Ghostty
+       else report 'Terminal actual' "${TERM_PROGRAM:-${TERM:-desconocida}}"; fi ;;
+esac
+current=$CONFIG_HOME/retro-terminal/current
+if [[ -L $current && -d $current ]] && managed_target "$current" && [[ $(readlink -f -- "$current") == "$ROOT/themes/retro-"* ]]; then
+    report 'Tema activo' "$(basename -- "$(readlink -f -- "$current")")"
+else
+    missing 'Tema activo' 'sin enlace gestionado válido'
+fi
+for path in "$CONFIG_HOME/fish/config.fish" "$CONFIG_HOME/starship.toml" "$CONFIG_HOME/retro-terminal/VERSION"; do
+    if managed_target "$path" && [[ -e $path ]]; then report Configuración "OK $path"
+    else missing Configuración "ausente o modificada: $path"; fi
+done
+if [[ -f $MANIFEST ]]; then
+    while IFS=$'\t' read -r path _; do
+        [[ -n $path ]] || continue
+        if [[ ! -L $path || ! -e $path ]]; then missing Enlace "roto o retirado: $path"
+        elif ! managed_target "$path"; then missing Enlace "no gestionado: $path"; fi
+    done < "$MANIFEST"
+else
+    missing Manifiesto 'sin instalación gestionada'
+fi
+report Historial "${XDG_DATA_HOME:-$HOME/.local/share}/fish/fish_history (no modificado)"
+report Resultado "$issues problema(s)"
+((issues == 0))

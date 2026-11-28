@@ -36,6 +36,36 @@ def render(p):
              f'active_tab_foreground {bg}', f'active_tab_background {yellow}',
              f'inactive_tab_foreground {fg}', f'inactive_tab_background {alt}']
     kitty += [f'color{i} {p[key]}' for i, key in enumerate(ANSI)]
+    konsole = [f'# Generated from {p["name"]} palette.toml', '[General]',
+               'Description=RetroTerminal', 'Opacity=0.9', '']
+    for section, color in (('Background', bg), ('Foreground', fg),
+                           ('BackgroundIntense', alt), ('ForegroundIntense', bright)):
+        konsole += [f'[{section}]', f'Color={",".join(str(int(color[i:i+2], 16)) for i in (1, 3, 5))}', '']
+    for i, key in enumerate(ANSI):
+        color = p[key]
+        section = f'Color{i}' if i < 8 else f'Color{i-8}Intense'
+        konsole += [f'[{section}]', f'Color={",".join(str(int(color[j:j+2], 16)) for j in (1, 3, 5))}', '']
+    alacritty = [f'# Generated from {p["name"]} palette.toml', '[colors.primary]',
+                 f'background = "{bg}"', f'foreground = "{fg}"', '', '[colors.cursor]',
+                 f'text = "{bg}"', f'cursor = "{yellow}"', '']
+    for section, keys in (('normal', ANSI[:8]), ('bright', ANSI[8:])):
+        alacritty.append(f'[colors.{section}]')
+        alacritty += [f'{key.removeprefix("bright_")} = "{p[key]}"' for key in keys]
+        alacritty.append('')
+    ghostty = [f'# Generated from {p["name"]} palette.toml', f'background = {bg}',
+               f'foreground = {fg}', f'cursor-color = {yellow}',
+               f'selection-background = {alt}', f'selection-foreground = {bright}']
+    ghostty += [f'palette = {i}={p[key]}' for i, key in enumerate(ANSI)]
+    wezterm = [f'-- Generated from {p["name"]} palette.toml', 'return {', '  colors = {',
+               f'    foreground = "{fg}",', f'    background = "{bg}",',
+               f'    cursor_bg = "{yellow}",', f'    cursor_fg = "{bg}",',
+               f'    selection_bg = "{alt}",', f'    selection_fg = "{bright}",',
+               '    ansi = {' + ', '.join(f'"{p[key]}"' for key in ANSI[:8]) + '},',
+               '    brights = {' + ', '.join(f'"{p[key]}"' for key in ANSI[8:]) + '},',
+               '  },', '}']
+    xfce = [f'# Generated from {p["name"]} palette.toml', '[Configuration]',
+            f'ColorForeground={fg}', f'ColorBackground={bg}', f'ColorCursor={yellow}',
+            'ColorPalette=' + ';'.join(p[key] for key in ANSI)]
     fish = [f'# Generated from {p["name"]} palette.toml']
     fish_colors = dict(normal=fg, command=green, keyword=yellow, param=fg,
                        error=red, comment=dim, autosuggestion=muted,
@@ -158,11 +188,17 @@ set -g status-right '#[fg={dim}]%H:%M '
 set -g window-status-current-style 'fg={green},bold'
 set -g pane-border-style 'fg={muted}'
 set -g pane-active-border-style 'fg={yellow}'
-bind r source-file ~/.config/tmux/tmux.conf \\; display-message '{p['name']} recargado'
+bind r run-shell 'tmux source-file "${{XDG_CONFIG_HOME:-$HOME/.config}}/tmux/tmux.conf"' \\; display-message '{p['name']} recargado'
 bind | split-window -h
 bind - split-window -v
 '''
-    return {'kitty.conf': '\n'.join(kitty) + '\n', 'fish.fish': '\n'.join(fish) + '\n',
+    return {'kitty.conf': '\n'.join(kitty) + '\n',
+            'konsole.colorscheme': '\n'.join(konsole).rstrip('\n') + '\n',
+            'alacritty.toml': '\n'.join(alacritty).rstrip('\n') + '\n',
+            'ghostty.conf': '\n'.join(ghostty) + '\n',
+            'wezterm.lua': '\n'.join(wezterm) + '\n',
+            'xfce-terminalrc': '\n'.join(xfce) + '\n',
+            'fish.fish': '\n'.join(fish) + '\n',
             'starship.toml': starship, 'btop.theme': btop, 'lazygit.yml': lazygit,
             'yazi.toml': yazi, 'nvim.lua': nvim, 'tmux.conf': tmux}
 

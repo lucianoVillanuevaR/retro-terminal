@@ -21,7 +21,10 @@ def managed():
         return False
     if not any(row.split('\t', 1)[0] == str(CURRENT) for row in MANIFEST.read_text().splitlines()):
         return False
-    target = CURRENT.resolve(strict=True)
+    try:
+        target = CURRENT.resolve(strict=True)
+    except (FileNotFoundError, RuntimeError):
+        return False
     return target.parent == ROOT / 'themes' and target.name in ('retro-' + x for x in CHOICES)
 
 

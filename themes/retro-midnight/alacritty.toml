@@ -1,0 +1,28 @@
+# Generated from Retro Midnight palette.toml
+[colors.primary]
+background = "#171D27"
+foreground = "#CDD5DC"
+
+[colors.cursor]
+text = "#171D27"
+cursor = "#CDBB8C"
+
+[colors.normal]
+black = "#242E3A"
+red = "#C88A86"
+green = "#9DBDAA"
+yellow = "#CDBB8C"
+blue = "#91AEC6"
+magenta = "#B3A0C3"
+cyan = "#93BBC4"
+white = "#CDD5DC"
+
+[colors.bright]
+black = "#657587"
+red = "#DEA39E"
+green = "#B4D1C0"
+yellow = "#E2CFA4"
+blue = "#ABC6DB"
+magenta = "#CDB9D7"
+cyan = "#ACD1D8"
+white = "#E5EBEE"

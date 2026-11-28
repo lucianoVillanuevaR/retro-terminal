@@ -14,9 +14,15 @@ package_map() {
     esac
 }
 install_packages() {
-    local mode=$1 pm logical pkg candidate
+    local mode=$1 emulator=${2:-kitty} pm logical pkg candidate
     pm=$(detect_pm)
-    local names=(kitty fish starship fzf zoxide eza bat ripgrep fd)
+    local names=(fish starship fzf zoxide eza bat ripgrep fd)
+    case $emulator in
+        none) ;;
+        kitty|konsole|alacritty|ghostty|wezterm) names+=("$emulator") ;;
+        xfce) names+=(xfce4-terminal) ;;
+        *) fail "Emulador inválido: $emulator" ;;
+    esac
     [[ $mode == full ]] && names+=(fastfetch btop lazygit yazi neovim tmux)
     local missing=()
     for logical in "${names[@]}"; do

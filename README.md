@@ -1,10 +1,10 @@
 # Retro Terminal
 
-Entorno de terminal ligero para Debian 13 y Arch/CachyOS. Cuatro temas retro combinan opacidad 0.90, colores suaves y una interfaz compacta. El proyecto configura Kitty, Fish y Starship; las herramientas complementarias se aplican en instalación completa.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal.
 
 ## Características y tecnologías
 
-- Kitty: pestañas, paneles, atajos y tema. Usa el servidor gráfico detectado por Kitty (X11/Wayland) sin forzar GPU dedicada.
+- Kitty: integración recomendada con pestañas, paneles y atajos. Usa el servidor gráfico detectado por Kitty (X11/Wayland) sin forzar GPU dedicada.
 - Fish: autocompletado, sugerencias e iluminación nativos; fzf para búsqueda interactiva y zoxide para directorios frecuentes.
 - Starship: prompt de dos líneas con usuario, hostname, directorio, Git y datos de proyecto solo cuando corresponden.
 - fzf, zoxide, eza, bat/batcat, ripgrep y fd/fdfind son las herramientas principales. Fastfetch, btop, Lazygit, Yazi, Neovim y Tmux son opcionales.
@@ -34,7 +34,7 @@ Cada tema conserva 16 colores ANSI y valores de fondo, texto y acento en `themes
 | Retro Forest | `#1C2520` | `#D3D9C0` | `#A9C487` |
 | Retro Midnight | `#171D27` | `#CDD5DC` | `#91AEC6` |
 
-[`scripts/build-themes.py`](scripts/build-themes.py) genera desde esas paletas los formatos de Kitty, Fish, Starship, btop, Lazygit, Yazi, Neovim y Tmux. Fastfetch usa colores ANSI de la terminal. No hay iconos permanentes en el prompt.
+[`scripts/build-themes.py`](scripts/build-themes.py) genera desde esas paletas los formatos de los seis emuladores, Fish, Starship, btop, Lazygit, Yazi, Neovim y Tmux. Fastfetch usa colores ANSI de la terminal. No hay iconos permanentes en el prompt.
 
 ## Requisitos
 
@@ -51,7 +51,46 @@ cd retro-terminal
 ./install.sh --minimal
 ```
 
-En Debian 13 se usa APT; en CachyOS/Arch se usa Pacman. `--minimal` aplica Kitty, Fish y Starship y verifica las herramientas principales. `--full` agrega configuraciones complementarias. Ambos modos **solo instalan paquetes** si se añade `--packages`; `sudo` se invoca exclusivamente para el gestor de paquetes. Los paquetes que el gestor local no ofrece se omiten con un aviso. `--config-only` aplica todas las configuraciones sin instalar paquetes. Sin argumentos se abre el menú.
+En Debian 13 se usa APT; en CachyOS/Arch se usa Pacman. `--core` aplica solo el núcleo funcional, sin configuración ni paquete de emulador. `--minimal` aplica el núcleo y Kitty por defecto; `--full` agrega las configuraciones complementarias. `--emulator NOMBRE` selecciona una integración (`kitty`, `konsole`, `alacritty`, `ghostty`, `wezterm`, `xfce` o `none`). `--config-only` aplica la configuración completa sin instalar paquetes y también acepta `--emulator`. El menú detecta los emuladores instalados. `--detect-emulators` solo muestra esa detección.
+
+```bash
+./install.sh --core
+./install.sh --minimal --emulator konsole
+./install.sh --config-only --emulator xfce
+./install.sh --detect-emulators
+```
+
+Los modos consultan el gestor local antes de proponer paquetes. **Solo instalan paquetes** con `--packages`; `sudo` se invoca exclusivamente para el gestor. Se solicita únicamente el emulador elegido y nunca se añaden herramientas opcionales en `--core` o `--minimal`. Si el gestor no ofrece un paquete, se omite con aviso. La configuración se puede preparar aunque el emulador aún no esté instalado.
+
+El núcleo y cada integración se instalan mediante enlaces independientes. En una instalación nueva se configura solo el emulador seleccionado; si más tarde eliges otro, los enlaces anteriores permanecen hasta `--uninstall`, lo que permite usar varios. El núcleo se usa al iniciar Fish, sin cambiar la shell de login. Configura Fish como shell de tu emulador o ejecútalo dentro de él.
+
+Para usar Fish como shell de login de forma voluntaria, ejecuta `./install.sh --set-default-shell`. El instalador comprueba que Fish esté en `/etc/shells`, usa `chsh` y guarda la shell anterior en el estado XDG. Puedes inspeccionar primero `./install.sh --dry-run --set-default-shell` y revertir con `./install.sh --restore-default-shell`. `--uninstall` no cambia la shell de login; usa la restauración explícita antes o después. `chsh` puede solicitar tu contraseña y el cambio se aplica al abrir una nueva sesión.
+
+| Emulador | Integración | Activación |
+| --- | --- | --- |
+| Kitty | `kitty/` | Abre Kitty; conserva su configuración actual |
+| Konsole | perfil y esquema en `${XDG_DATA_HOME:-~/.local/share}/konsole/` | `konsole --profile RetroTerminal` |
+| Alacritty | `alacritty/alacritty.toml` | Abre Alacritty |
+| Ghostty | `ghostty/config` | Abre Ghostty |
+| WezTerm | `wezterm/wezterm.lua` | Abre WezTerm |
+| XFCE Terminal | `xfce4/terminal/terminalrc` | Abre XFCE Terminal |
+
+Las rutas de la tabla, salvo Konsole, son relativas a `${XDG_CONFIG_HOME:-~/.config}`. Konsole requiere elegir el perfil `RetroTerminal`; no se modifica el perfil predeterminado del usuario. XFCE Terminal emplea un único archivo de configuración: si ya existe, usa `--replace` para respaldarlo antes de aplicar la integración.
+
+### Terminal integrada de VS Code
+
+La terminal integrada puede usar el mismo núcleo sin instalar una integración de emulador. Tras `./install.sh --core`, selecciona Fish con **Terminal: Select Default Profile** o agrega a tus ajustes de VS Code:
+
+```json
+{
+  "terminal.integrated.profiles.linux": {
+    "Retro Terminal (Fish)": { "path": "fish" }
+  },
+  "terminal.integrated.defaultProfile.linux": "Retro Terminal (Fish)"
+}
+```
+
+Fish carga el tema activo y Starship desde los mismos enlaces XDG, también dentro de VS Code. El historial sigue siendo el de Fish en `${XDG_DATA_HOME:-~/.local/share}/fish/`. Los colores de fondo y pestañas de VS Code pertenecen al tema del editor; Retro Terminal no modifica `settings.json`. VS Code admite la [integración automática de Fish](https://code.visualstudio.com/docs/terminal/shell-integration) y documenta los [perfiles de terminal Linux](https://code.visualstudio.com/docs/terminal/profiles). Si trabajas en un contenedor o por SSH, instala el núcleo en ese entorno para que allí existan los enlaces XDG.
 
 Las rutas ajenas existentes detienen la aplicación antes de hacer cambios. `--replace` autoriza respaldarlas y sustituirlas:
 
@@ -79,7 +118,7 @@ retro-theme          # selector interactivo con fzf
 retro-info
 ```
 
-La elección queda en el enlace `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/current` y persiste entre sesiones. Fish y Starship se actualizan en la shell actual; Kitty actualiza los colores básicos mediante secuencias OSC. Para aplicar también pestañas y bordes en una ventana abierta, pulsa `Ctrl+Shift+F5`; las ventanas nuevas cargan el tema completo. Las herramientas complementarias lo cargan al iniciarse. El instalador también acepta `./install.sh --theme forest` y la opción 5 del menú.
+La elección queda en el enlace `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/current` y persiste entre sesiones. Fish y Starship se actualizan en la shell actual; Kitty actualiza los colores básicos mediante secuencias OSC. Para aplicar también pestañas y bordes en una ventana abierta, pulsa `Ctrl+Shift+F5`; las ventanas nuevas cargan el tema completo. Los demás emuladores leen el tema elegido al abrir una nueva ventana o recargar su configuración. Las herramientas complementarias lo cargan al iniciarse. El instalador también acepta `./install.sh --theme forest` y la opción 5 del menú.
 
 Revisa el dry-run antes de ejecutar el segundo comando. El estado y los respaldos se guardan en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal`; los enlaces van a `${XDG_CONFIG_HOME:-~/.config}`. El instalador nunca cambia la shell de inicio de sesión.
 
@@ -122,7 +161,7 @@ git pull --ff-only
 ./install.sh --uninstall
 ```
 
-`--backup` copia las configuraciones actuales de Kitty, Fish y Starship a un directorio fechado. `--restore` o `--uninstall` retira únicamente los enlaces gestionados y recupera automáticamente los archivos originales que se respaldaron con `--replace`. Las copias manuales creadas por `--backup` quedan disponibles en el directorio de respaldos para recuperación manual. Las rutas modificadas después de instalar se conservan.
+`--backup` copia las configuraciones actuales de los emuladores, Fish y Starship a un directorio fechado. `--restore` o `--uninstall` retira únicamente los enlaces gestionados y recupera automáticamente los archivos originales que se respaldaron con `--replace`. Las copias manuales creadas por `--backup` quedan disponibles en el directorio de respaldos para recuperación manual. Las rutas modificadas después de instalar se conservan.
 
 En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida tras guardar los valores previos; `--restore-default-terminal` los restaura. En KDE, el atajo global de terminal se gestiona aparte:
 
@@ -140,16 +179,23 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 
 ```bash
 ./install.sh --check
+./install.sh --doctor
 ./tests/check-syntax.sh
 ./tests/test-install.sh
+./tests/test-modularity.sh
+./tests/test-shell.sh
 ./tests/test-font.sh  # tras instalar la fuente
 ```
+
+`retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
+
+GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad y la simulación de `chsh` en contenedores Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
 - Si falta JetBrains Mono Nerd Font, se usa la fuente monospace del sistema.
 - Si falta una herramienta opcional, su configuración queda lista para cuando la instales; el inicio de Fish no falla.
-- ShellCheck se ejecuta cuando existe. Kitty, Fish, TOML y Starship se validan con sus herramientas locales.
+- ShellCheck se ejecuta cuando existe. Kitty, Fish, TOML y Starship se validan con sus herramientas locales. Los formatos de Konsole y XFCE Terminal se comprueban con un lector INI y con el ciclo de instalación en XDG temporal. En esta sesión Kitty, Konsole y XFCE Terminal están instalados; la conexión gráfica no está disponible para abrir ventanas de Konsole o XFCE Terminal. Alacritty, Ghostty y WezTerm solo tienen verificación estática porque no están instalados.
 
 ## Estructura
 

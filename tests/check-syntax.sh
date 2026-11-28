@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname -- "$0")/.."
 bash -n install.sh scripts/*.sh tests/*.sh
 ./scripts/build-themes.py --check
+python3 tests/test-palettes.py
 python3 - <<'PYCODE'
 import ast,pathlib
 for p in pathlib.Path('scripts').glob('*.py'):
@@ -12,11 +13,19 @@ PYCODE
 if command -v shellcheck >/dev/null; then shellcheck install.sh scripts/*.sh tests/*.sh; else echo 'ShellCheck no disponible'; fi
 if command -v fish >/dev/null; then fish -n config/fish/config.fish config/fish/conf.d/*.fish config/fish/functions/*.fish; fi
 python3 - <<'PY'
-import pathlib,tomllib,json
+import pathlib,tomllib,json,configparser
 for p in pathlib.Path('.').rglob('*.toml'):
     with p.open('rb') as f: tomllib.load(f)
 json.loads(pathlib.Path('config/fastfetch/config.jsonc').read_text())
-print('TOML y JSON: OK')
+for theme in pathlib.Path('themes').glob('retro-*'):
+    for name in ('konsole.colorscheme', 'xfce-terminalrc'):
+        config = configparser.ConfigParser(interpolation=None)
+        config.read(theme / name)
+        assert config.sections(), theme / name
+    assert len(config['Configuration']['ColorPalette'].split(';')) == 16
+    assert len([line for line in (theme / 'ghostty.conf').read_text().splitlines() if line.startswith('palette = ')]) == 16
+    assert (theme / 'wezterm.lua').read_text().strip().endswith('}')
+print('TOML, JSON y configuraciones de emulador: OK')
 PY
 if command -v starship >/dev/null; then
     for theme in dark amber forest midnight; do

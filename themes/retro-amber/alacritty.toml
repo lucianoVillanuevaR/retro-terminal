@@ -1,0 +1,28 @@
+# Generated from Retro Amber palette.toml
+[colors.primary]
+background = "#1E1B17"
+foreground = "#E0CAA0"
+
+[colors.cursor]
+text = "#1E1B17"
+cursor = "#E2B86B"
+
+[colors.normal]
+black = "#2C261D"
+red = "#CC8975"
+green = "#B8C590"
+yellow = "#E2B86B"
+blue = "#B9A77E"
+magenta = "#C0A0A4"
+cyan = "#C1BA91"
+white = "#E0CAA0"
+
+[colors.bright]
+black = "#6E5E4B"
+red = "#E1A18A"
+green = "#CED9AA"
+yellow = "#F0CD88"
+blue = "#D3BF92"
+magenta = "#D6B6B8"
+cyan = "#D8D0A6"
+white = "#F1E0BD"
