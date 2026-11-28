@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 - 2026-11-28
+
+- Completado nativo de Fish para comandos, opciones, temas, perfiles, emuladores y respaldos Retro.
+- Perfiles de productividad independientes del tema visual, con abreviaciones condicionales y sin instalación de paquetes.
+- Exportación e importación de preferencias en JSON versionado, validado y sin rutas personales ni datos sensibles.
+- Temas personales XDG con creación, duplicación, edición de 16 colores ANSI, previsualización, contraste, intercambio y restauración; incluidos en respaldos.
+- Opacidad configurable en el esquema gestionado de Konsole y fuente/tamaño en XFCE Terminal.
+- Pruebas de regresión para portabilidad, perfiles, temas y completado.
+
 ## 0.5.0 - 2026-11-28
 
 - Añadido `retro-update` con consulta previa, protección de cambios locales, avance fast-forward, respaldo y reaplicación de nuevas configuraciones sin instalar paquetes.

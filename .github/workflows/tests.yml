@@ -24,6 +24,7 @@ jobs:
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh
+          ./tests/test-portable.sh
           ./tests/test-update.sh
 
   arch-linux:
@@ -44,4 +45,5 @@ jobs:
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh
+          ./tests/test-portable.sh
           ./tests/test-update.sh

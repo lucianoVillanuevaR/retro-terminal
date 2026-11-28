@@ -28,10 +28,9 @@ python3 "$root/scripts/settings.py" --set emulator konsole > "$test_home/emulato
 python3 "$root/scripts/settings.py" --set font-size 15 > "$test_home/konsole-size.log"
 grep -q '^Font=monospace,15,' "$XDG_CONFIG_HOME/retro-terminal/preferences/konsole.profile"
 [[ $(readlink "$XDG_DATA_HOME/konsole/RetroTerminal.profile") == "$XDG_CONFIG_HOME/retro-terminal/preferences/konsole.profile" ]]
-if python3 "$root/scripts/settings.py" --set opacity 0.9 > "$test_home/unsupported.log" 2>&1; then
-    echo 'Se aceptó opacidad no integrada en Konsole' >&2; exit 1
-fi
-[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/opacity") == 0.85 ]]
+python3 "$root/scripts/settings.py" --set opacity 0.9 > "$test_home/konsole-opacity.log"
+grep -q '^Opacity=0.9$' "$XDG_CONFIG_HOME/retro-terminal/preferences/konsole.colorscheme"
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/opacity") == 0.9 ]]
 output=$(env -u KITTY_WINDOW_ID KONSOLE_VERSION=240000 fish -ic retro-help)
 [[ $output == *Konsole* && $output != *'nuevo panel'* ]]
 for emulator in alacritty ghostty wezterm; do

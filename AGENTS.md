@@ -21,3 +21,7 @@
 - `retro-update --check` es de consulta. La aplicación exige Git limpio, `main`, avance fast-forward y respaldo previo; reaplica configuraciones con `--config-only`, sin paquetes ni `chsh`. Nunca consulta la red al iniciar Fish.
 - `retro-backup` guarda estado XDG y copias de configuraciones gestionadas. `retro-restore` valida el respaldo, hace otro respaldo antes de restaurar y recupera preferencias, tema e integraciones sin reescribir el repositorio.
 - `retro-settings` debe funcionar con fzf o con un menú numérico sin dependencias gráficas. `retro-benchmark` mide localmente y no altera la configuración.
+- Los perfiles `retro-profile` solo cambian abreviaciones condicionales de Fish; son independientes del tema y no instalan paquetes.
+- Los temas personales viven en `${XDG_CONFIG_HOME}/retro-terminal/themes/`. Sus formatos se generan desde `palette.toml` mediante `scripts/build-themes.py`; validar contraste antes de guardar y conservarlos en respaldos.
+- `retro-export` y `retro-import` usan JSON versionado con lista cerrada de preferencias. Rechazar campos desconocidos, enlaces y datos sensibles; no transportar rutas personales ni emulador entre equipos.
+- Mantener completado nativo Fish para cada comando `retro-*` y sus argumentos. Verificar las opciones visuales contra la implementación real del emulador; no equiparar sombreado con opacidad.

@@ -1,6 +1,6 @@
 # Retro Terminal
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.5.0 añade preferencias XDG, actualizaciones seguras, respaldos y ajustes desde la terminal.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.6.0 añade perfiles de productividad, preferencias portables, temas personales y completado nativo de Fish.
 
 ## Características y tecnologías
 
@@ -143,26 +143,52 @@ Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. El pr
 
 ## Personalización
 
-`retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14` y `--set emulator konsole`. El prompt compacto conserva dos líneas y módulos condicionales.
+`retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14` y `--set emulator konsole` y `--set profile system`. El menú también permite gestionar temas personales, perfiles y archivos portables. El prompt compacto conserva dos líneas y módulos condicionales.
 
 | Integración | Opacidad | Familia y tamaño de fuente |
 | --- | --- | --- |
 | Kitty | Sí | Sí |
-| Konsole | No | Sí, en el perfil RetroTerminal |
+| Konsole | Sí, en el esquema RetroTerminal | Sí, en el perfil RetroTerminal |
 | Alacritty | Sí | Sí |
 | Ghostty | Sí | Sí |
 | WezTerm | Sí | Sí |
-| XFCE Terminal o solo núcleo | No | No |
+| XFCE Terminal | No verificada como opacidad precisa | Sí |
+| Solo núcleo | No | No |
 
-Las opciones no admitidas se rechazan sin cambiar preferencias. Los ajustes visuales se aplican al abrir una nueva ventana o recargar el emulador; Konsole requiere usar el perfil RetroTerminal. En Kitty la opacidad inicial es 0.90 y no se aplica blur. La fuente inicial es JetBrainsMono Nerd Font Mono a 13 puntos, con fallback `monospace`; Kitty conserva márgenes de 14 px, cursor de bloque y ligaduras desactivadas. Los atajos de Kitty están en `config/kitty/keybindings.conf`. `retro-help` muestra los atajos del emulador detectado; dentro de VS Code muestra los de Fish.
+Las opciones no admitidas se rechazan sin cambiar preferencias. XFCE Terminal admite un ajuste de sombreado (`BackgroundDarkness`), pero este no se expone como opacidad porque no controla una transparencia precisa. Los ajustes visuales se aplican al abrir una nueva ventana o recargar el emulador; Konsole requiere usar el perfil RetroTerminal. En Kitty la opacidad inicial es 0.90 y no se aplica blur. La fuente inicial es JetBrainsMono Nerd Font Mono a 13 puntos, con fallback `monospace`; Kitty conserva márgenes de 14 px, cursor de bloque y ligaduras desactivadas. Los atajos de Kitty están en `config/kitty/keybindings.conf`. `retro-help` muestra los atajos del emulador detectado; dentro de VS Code muestra los de Fish.
+
+Konsole guarda perfiles en XDG y permite esquemas de color por perfil ([manual de Konsole](https://docs.kde.org/stable_kf6/en/konsole/konsole/profiles.html)); el esquema generado usa `Opacity`. XFCE Terminal define `FontName`, `FontUseSystem` y `BackgroundDarkness` en su [implementación de preferencias](https://github.com/xfce-mirror/xfce4-terminal/blob/master/terminal/terminal-preferences.c).
 
 Las paletas siguen en `themes/retro-*/palette.toml`: ejecuta `./scripts/build-themes.py` y `./scripts/build-themes.py --check` tras editarlas. Los archivos de tema de aplicaciones, incluido `starship-compact.toml`, son generados. Los ajustes personales se superponen a las paletas sin modificar los archivos generados. Fish y Starship usan el mismo estado XDG en todos los emuladores; cambiar de integración no toca el historial.
 
 Tras instalar una fuente nueva, vuelve a ejecutar `--config-only --replace` para seleccionarla.
 
+
+## Perfiles, temas personales y portabilidad
+
+`retro-profile list` muestra los perfiles y `retro-profile developer|minimal|system|classic` cambia las abreviaciones de la sesión y de las siguientes. Developer ofrece Git, Docker, Node.js y Python cuando están disponibles; minimal deja solo navegación y prompt; system ofrece comandos de diagnóstico; classic usa `ls` tradicional. El perfil no instala paquetes ni cambia el tema visual. Fish completa los comandos `retro-*`, sus opciones, temas, perfiles, emuladores e identificadores de respaldo.
+
+Los temas personales se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/themes/` y se generan desde su propia `palette.toml` con los mismos formatos que los temas integrados. Estos comandos también están disponibles desde `retro-settings --theme ...` y desde el menú:
+
+```fish
+retro-theme duplicate mi-tema forest
+retro-theme set mi-tema foreground '#F2E6C9'
+retro-theme set mi-tema bright_red '#DD8877'
+retro-theme preview mi-tema
+retro-theme validate mi-tema
+retro-theme mi-tema
+retro-theme export mi-tema ./mi-tema.toml
+retro-theme import copia ./mi-tema.toml
+retro-theme reset copia
+```
+
+`set` acepta `background`, `background_alt`, `foreground`, `foreground_dim` y los 16 nombres ANSI. Valida colores hexadecimales y contraste de texto y acentos de al menos 4.5:1 antes de escribir. `reset` elimina un tema personal y vuelve a Dark si estaba activo; los cuatro originales del repositorio son inmutables. Previsualizar imprime muestras ANSI en terminales que admiten color.
+
+`retro-export archivo.json` crea un JSON versionado con tema y preferencias portables (prompt, perfil, fuente, tamaño y opacidad). `retro-import archivo.json` valida la estructura y los valores antes de crear un respaldo y aplicar los cambios. No incluye historial, credenciales, tokens, rutas personales, modo de instalación ni emulador seleccionado: elige la integración en cada equipo con `retro-settings --set emulator NOMBRE`. Si ya existe un tema personal con ese nombre y otra paleta, la importación se rechaza. Los respaldos XDG incluyen también la paleta personal activa.
+
 ## Actualización, respaldo y restauración
 
-Tras pasar de una versión anterior a 0.5.0, incorpora los comandos nuevos una sola vez con `git pull --ff-only` y `./install.sh --config-only` (elige de nuevo las integraciones adicionales que uses). A partir de entonces:
+Tras pasar de una versión anterior a 0.6.0, incorpora los comandos nuevos una sola vez con `git pull --ff-only` y `./install.sh --config-only` (elige de nuevo las integraciones adicionales que uses). A partir de entonces:
 
 ```fish
 retro-update --check      # consulta origin/main sin aplicar nada
@@ -207,7 +233,7 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, respaldos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, perfiles, temas personales, completado, respaldos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
