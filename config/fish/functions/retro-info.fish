@@ -19,6 +19,11 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
         end
     end
     printf 'Retro Terminal %s\nTema: %s\n' "$project_version" "$active_theme"
+    set -l selected none
+    if test -r "$config_home/retro-terminal/preferences/emulator"
+        read selected < "$config_home/retro-terminal/preferences/emulator"
+    end
+    printf 'Emulador seleccionado: %s\n' "$selected"
     set -l core
     set -l extra
     for tool in fish starship fzf zoxide eza rg

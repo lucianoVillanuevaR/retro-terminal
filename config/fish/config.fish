@@ -8,7 +8,7 @@ set -q XDG_CONFIG_HOME; and set retro_config_home "$XDG_CONFIG_HOME"
 set -l retro_current "$retro_config_home/retro-terminal/current"
 if test -r "$retro_current/fish.fish"
     source "$retro_current/fish.fish"
-    set -gx STARSHIP_CONFIG "$retro_current/starship.toml"
+    __retro_starship_config
 end
 
 if command -q starship

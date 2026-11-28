@@ -26,7 +26,11 @@ managed_target() {
     local dest=$1 target
     [[ -f $MANIFEST && -L $dest ]] || return 1
     target=$(readlink -- "$dest")
-    [[ $target == "$ROOT"/* || $target == "$CONFIG_HOME/retro-terminal/current/"* ]] || return 1
+    [[ $target == "$ROOT"/* || $target == "$CONFIG_HOME/retro-terminal/current/"* ||
+       $target == "$CONFIG_HOME/retro-terminal/preferences/konsole.profile" ||
+       $target == "$CONFIG_HOME/retro-terminal/preferences/alacritty.wrapper.toml" ||
+       $target == "$CONFIG_HOME/retro-terminal/preferences/ghostty.wrapper" ||
+       $target == "$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua" ]] || return 1
     awk -F '\t' -v path="$dest" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"
 }
 backup_path() {
@@ -46,7 +50,8 @@ record() {
 link_one() {
     local source=$1 dest=$2 stamp=$3 backup=''
     if [[ ! -e $source ]]; then
-        if (( ! DRY_RUN )) || [[ $source != "$CONFIG_HOME/retro-terminal/current/"* ]]; then
+        if (( ! DRY_RUN )) || [[ $source != "$CONFIG_HOME/retro-terminal/current/"* &&
+                                 $source != "$CONFIG_HOME/retro-terminal/preferences/"* ]]; then
             fail "Falta fuente: $source"
         fi
     fi
@@ -72,9 +77,13 @@ config_source() {
         kitty/font.conf) REPLY=$ROOT/config/kitty/$font_source ;;
         kitty/colors.conf) REPLY=$CONFIG_HOME/retro-terminal/current/kitty.conf ;;
         konsole/RetroTerminal.colorscheme) REPLY=$CONFIG_HOME/retro-terminal/current/konsole.colorscheme ;;
-        alacritty/alacritty.toml) REPLY=$CONFIG_HOME/retro-terminal/current/alacritty.toml ;;
-        ghostty/config) REPLY=$CONFIG_HOME/retro-terminal/current/ghostty.conf ;;
-        wezterm/wezterm.lua) REPLY=$CONFIG_HOME/retro-terminal/current/wezterm.lua ;;
+        konsole/RetroTerminal.profile)
+            if [[ -f $CONFIG_HOME/retro-terminal/preferences/konsole.profile ]]; then
+                REPLY=$CONFIG_HOME/retro-terminal/preferences/konsole.profile
+            fi ;;
+        alacritty/alacritty.toml) REPLY=$CONFIG_HOME/retro-terminal/preferences/alacritty.wrapper.toml ;;
+        ghostty/config|ghostty/config.ghostty) REPLY=$CONFIG_HOME/retro-terminal/preferences/ghostty.wrapper ;;
+        wezterm/wezterm.lua) REPLY=$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua ;;
         xfce4/terminal/terminalrc) REPLY=$CONFIG_HOME/retro-terminal/current/xfce-terminalrc ;;
         retro-terminal/VERSION) REPLY=$ROOT/VERSION ;;
         starship/starship.toml) REPLY=$CONFIG_HOME/retro-terminal/current/starship.toml ;;
@@ -99,7 +108,7 @@ emulator_files() {
         kitty) REPLY='kitty/kitty.conf kitty/colors.conf kitty/keybindings.conf kitty/font.conf' ;;
         konsole) REPLY='konsole/RetroTerminal.colorscheme konsole/RetroTerminal.profile' ;;
         alacritty) REPLY='alacritty/alacritty.toml' ;;
-        ghostty) REPLY='ghostty/config' ;;
+        ghostty) REPLY='ghostty/config ghostty/config.ghostty' ;;
         wezterm) REPLY='wezterm/wezterm.lua' ;;
         xfce) REPLY='xfce4/terminal/terminalrc' ;;
         *) fail "Emulador inválido: $1" ;;
@@ -113,12 +122,11 @@ apply_configs() {
     if command -v fc-match >/dev/null && fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fqi 'JetBrainsMono Nerd Font Mono'; then
         font_source=font-nerd.conf
     fi
-    local files=(
-        'fish/config.fish' 'fish/conf.d/retro-abbr.fish'
-        'fish/functions/c.fish' 'fish/functions/view.fish' 'fish/functions/findfile.fish'
-        'fish/functions/retro-help.fish' 'fish/functions/retro-info.fish' 'fish/functions/retro-theme.fish' 'fish/functions/retro-doctor.fish'
-        'retro-terminal/VERSION' 'retro-terminal/theme' 'starship/starship.toml'
-    )
+    local files=('fish/config.fish' 'retro-terminal/VERSION' 'retro-terminal/theme' 'starship/starship.toml')
+    local path
+    for path in "$ROOT"/config/fish/conf.d/*.fish "$ROOT"/config/fish/functions/*.fish; do
+        [[ -f $path ]] && files+=("fish/${path#"$ROOT/config/fish/"}")
+    done
     emulator_files "$emulator"; emulator_list=$REPLY
     if [[ -n $emulator_list ]]; then
         local -a selected_files
@@ -144,6 +152,9 @@ apply_configs() {
         fi
     done
     (( conflicts == 0 )) || return 2
+    if (( ! DRY_RUN )); then
+        python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"
+    fi
     init_state
     if managed_target "$current" && [[ $(readlink -- "$current") == "$ROOT/themes/retro-"* ]]; then
         log "Tema conservado: $current"
@@ -156,6 +167,10 @@ apply_configs() {
         link_one "$source" "$dest" "$stamp" || conflicts=1
     done
     if (( conflicts )); then log 'Algunas rutas no se aplicaron por conflictos.'; return 2; fi
+    if (( ! DRY_RUN )) && [[ ${RETRO_PRESERVE_SELECTION:-0} != 1 ]]; then
+        python3 "$ROOT/scripts/preferences.py" set mode "$mode"
+        python3 "$ROOT/scripts/preferences.py" set emulator "$emulator"
+    fi
 }
 remove_configs() {
     [[ -f $MANIFEST ]] || { log 'No hay enlaces gestionados.'; return; }

@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Small, local XDG preferences for Retro Terminal."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+
+CONFIG_HOME = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
+DIR = CONFIG_HOME / 'retro-terminal/preferences'
+PREF_MARKER = DIR / '.managed'
+VALID = {
+    'mode': lambda v: v in ('minimal', 'full'),
+    'emulator': lambda v: v in ('none', 'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm', 'xfce'),
+    'prompt': lambda v: v in ('standard', 'compact'),
+    'opacity': lambda v: bool(re.fullmatch(r'(?:0\.[5-9][0-9]?|1(?:\.0+)?)', v)) and .5 <= float(v) <= 1,
+    'font_size': lambda v: bool(re.fullmatch(r'(?:[6-9]|[12][0-9]|3[0-2])(?:\.\d)?', v)),
+    'font': lambda v: bool(re.fullmatch(r'[\w .+\-]{1,80}', v, re.UNICODE)) and ',' not in v,
+}
+MARKER = '# Managed by Retro Terminal preferences\n'
+LUA_MARKER = '-- Managed by Retro Terminal preferences\n'
+
+
+def validate(key, value):
+    if key not in VALID or not VALID[key](value):
+        raise ValueError(f'Valor inválido para {key}: {value!r}')
+
+
+def read(key, default=''):
+    path = DIR / key
+    if not path.is_file():
+        return default
+    value = path.read_text().strip()
+    validate(key, value)
+    return value
+
+
+def prepare():
+    if DIR.parent.is_symlink() or DIR.is_symlink():
+        raise ValueError(f'Directorio de preferencias ajeno: {DIR}')
+    if DIR.exists():
+        if not PREF_MARKER.is_file() or PREF_MARKER.is_symlink() or PREF_MARKER.read_text() != 'Retro Terminal preferences\n':
+            raise ValueError(f'Directorio de preferencias no gestionado: {DIR}')
+    else:
+        DIR.mkdir(parents=True, exist_ok=False, mode=0o700)
+        PREF_MARKER.write_text('Retro Terminal preferences\n')
+        PREF_MARKER.chmod(0o600)
+    DIR.chmod(0o700)
+
+
+def atomic(path, content, managed=False, marker=MARKER):
+    if path.is_symlink():
+        raise ValueError(f'No se sustituye un enlace ajeno: {path}')
+    if managed and path.exists() and not path.read_text().startswith(marker):
+        raise ValueError(f'No se sustituye un archivo ajeno: {path}')
+    prepare()
+    with tempfile.NamedTemporaryFile('w', dir=DIR, prefix='.new-', delete=False) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+    tmp_path.chmod(0o600)
+    tmp_path.replace(path)
+
+
+def write(key, value):
+    validate(key, value)
+    atomic(DIR / key, value + '\n')
+
+
+def render_kitty():
+    lines = [MARKER.rstrip()]
+    for key, directive in (('opacity', 'background_opacity'), ('font', 'font_family'), ('font_size', 'font_size')):
+        value = read(key)
+        if value:
+            lines.append(f'{directive} {value}')
+    atomic(DIR / 'kitty.conf', '\n'.join(lines) + '\n', managed=True)
+
+
+def render_konsole():
+    font = read('font')
+    size = read('font_size')
+    lines = [MARKER.rstrip(), '[General]', 'Name=RetroTerminal', 'Parent=FALLBACK/', '',
+             '[Appearance]', 'ColorScheme=RetroTerminal']
+    if font or size:
+        lines.append(f'Font={font or "Monospace"},{size or "13"},-1,5,50,0,0,0,0,0')
+    atomic(DIR / 'konsole.profile', '\n'.join(lines) + '\n', managed=True)
+
+
+def render_alacritty():
+    lines = [MARKER.rstrip()]
+    if read('opacity'):
+        lines += ['[window]', f'opacity = {read("opacity")}', '']
+    if read('font') or read('font_size'):
+        lines.append('[font]')
+        if read('font'):
+            lines.append(f'normal = {{ family = {json.dumps(read("font"))} }}')
+        if read('font_size'):
+            lines.append(f'size = {read("font_size")}')
+    atomic(DIR / 'alacritty.toml', '\n'.join(lines).rstrip() + '\n', managed=True)
+    imports = [CONFIG_HOME / 'retro-terminal/current/alacritty.toml', DIR / 'alacritty.toml']
+    wrapper = MARKER + '[general]\nimport = ' + json.dumps([str(path) for path in imports]) + '\n'
+    atomic(DIR / 'alacritty.wrapper.toml', wrapper, managed=True)
+
+
+def render_ghostty():
+    lines = [MARKER.rstrip()]
+    for key, directive in (('opacity', 'background-opacity'), ('font', 'font-family'), ('font_size', 'font-size')):
+        value = read(key)
+        if value:
+            lines.append(f'{directive} = {value}')
+    atomic(DIR / 'ghostty.conf', '\n'.join(lines) + '\n', managed=True)
+    theme = CONFIG_HOME / 'retro-terminal/current/ghostty.conf'
+    overlay = DIR / 'ghostty.conf'
+    wrapper = MARKER + f'config-file = {json.dumps(str(theme))}\nconfig-file = {json.dumps(str(overlay))}\n'
+    atomic(DIR / 'ghostty.wrapper', wrapper, managed=True)
+
+
+def render_wezterm():
+    lines = [LUA_MARKER.rstrip()]
+    if read('font'):
+        lines.append("local wezterm = require 'wezterm'")
+    lines.append('return {')
+    if read('opacity'):
+        lines.append(f'  window_background_opacity = {read("opacity")},')
+    if read('font_size'):
+        lines.append(f'  font_size = {read("font_size")},')
+    if read('font'):
+        lines.append(f'  font = wezterm.font({json.dumps(read("font"))}),')
+    lines.append('}')
+    atomic(DIR / 'wezterm.lua', '\n'.join(lines) + '\n', managed=True, marker=LUA_MARKER)
+    wrapper = LUA_MARKER + '''local home = os.getenv('XDG_CONFIG_HOME') or (os.getenv('HOME') .. '/.config')
+local theme = dofile(home .. '/retro-terminal/current/wezterm.lua')
+local overrides = dofile(home .. '/retro-terminal/preferences/wezterm.lua')
+for key, value in pairs(overrides) do theme[key] = value end
+return theme
+'''
+    atomic(DIR / 'wezterm.wrapper.lua', wrapper, managed=True, marker=LUA_MARKER)
+
+
+def render_existing():
+    for name, renderer in (('kitty.conf', render_kitty), ('konsole.profile', render_konsole),
+                           ('alacritty.wrapper.toml', render_alacritty),
+                           ('ghostty.wrapper', render_ghostty), ('wezterm.wrapper.lua', render_wezterm)):
+        if (DIR / name).exists():
+            renderer()
+
+
+def ensure(mode, emulator):
+    prepare()
+    for key in ('mode', 'emulator'):
+        if (DIR / key).is_symlink():
+            raise ValueError(f'Preferencia ajena: {DIR / key}')
+    if not (DIR / 'mode').exists():
+        write('mode', mode)
+    if not (DIR / 'emulator').exists():
+        write('emulator', emulator)
+    if emulator == 'kitty' and not (DIR / 'kitty.conf').exists():
+        render_kitty()
+    if emulator == 'konsole' and not (DIR / 'konsole.profile').exists():
+        render_konsole()
+    if emulator == 'alacritty' and not (DIR / 'alacritty.wrapper.toml').exists():
+        render_alacritty()
+    if emulator == 'ghostty' and not (DIR / 'ghostty.wrapper').exists():
+        render_ghostty()
+    if emulator == 'wezterm' and not (DIR / 'wezterm.wrapper.lua').exists():
+        render_wezterm()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest='action', required=True)
+    p = sub.add_parser('ensure')
+    p.add_argument('mode', choices=('minimal', 'full'))
+    p.add_argument('emulator', choices=('none', 'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm', 'xfce'))
+    p = sub.add_parser('set')
+    p.add_argument('key', choices=tuple(VALID))
+    p.add_argument('value')
+    p = sub.add_parser('get')
+    p.add_argument('key', choices=tuple(VALID))
+    sub.add_parser('render')
+    args = parser.parse_args()
+    try:
+        if args.action == 'ensure':
+            ensure(args.mode, args.emulator)
+        elif args.action == 'set':
+            write(args.key, args.value)
+            if args.key in ('font', 'font_size', 'opacity'):
+                render_existing()
+        elif args.action == 'get':
+            print(read(args.key))
+        else:
+            render_existing()
+    except ValueError as exc:
+        parser.exit(2, f'Error: {exc}\n')
+
+
+if __name__ == '__main__':
+    main()

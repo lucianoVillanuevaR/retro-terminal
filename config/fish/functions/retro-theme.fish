@@ -36,7 +36,7 @@ function retro-theme --description 'Seleccionar paleta Retro Terminal'
     set -q XDG_CONFIG_HOME; and set config_home "$XDG_CONFIG_HOME"
     set -l current "$config_home/retro-terminal/current"
     source "$current/fish.fish"
-    set -gx STARSHIP_CONFIG "$current/starship.toml"
+    __retro_starship_config
     if set -q TMUX; and command -q tmux
         tmux source-file "$config_home/tmux/tmux.conf" 2>/dev/null
     end

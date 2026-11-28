@@ -67,9 +67,9 @@ for emulator in kitty konsole alacritty ghostty wezterm xfce; do
 done
 case ${TERM_PROGRAM:-} in
     vscode) report 'Terminal actual' 'VS Code' ;;
-    *) if [[ -n ${KITTY_WINDOW_ID:-} ]]; then report 'Terminal actual' Kitty
-       elif [[ -n ${KONSOLE_VERSION:-} ]]; then report 'Terminal actual' Konsole
+    *) if [[ -n ${KONSOLE_VERSION:-} ]]; then report 'Terminal actual' Konsole
        elif [[ -n ${GHOSTTY_RESOURCES_DIR:-} ]]; then report 'Terminal actual' Ghostty
+       elif [[ -n ${KITTY_WINDOW_ID:-} ]]; then report 'Terminal actual' Kitty
        else report 'Terminal actual' "${TERM_PROGRAM:-${TERM:-desconocida}}"; fi ;;
 esac
 current=$CONFIG_HOME/retro-terminal/current
@@ -92,5 +92,34 @@ else
     missing Manifiesto 'sin instalación gestionada'
 fi
 report Historial "${XDG_DATA_HOME:-$HOME/.local/share}/fish/fish_history (no modificado)"
+preferences=$CONFIG_HOME/retro-terminal/preferences
+if [[ -d $preferences && -f $preferences/.managed && ! -L $preferences ]]; then
+    for setting in mode emulator prompt opacity font font_size; do
+        if [[ -f $preferences/$setting && ! -L $preferences/$setting ]]; then
+            report "Ajuste $setting" "$(< "$preferences/$setting")"
+        fi
+    done
+    for overlay in kitty.conf konsole.profile alacritty.wrapper.toml ghostty.wrapper wezterm.wrapper.lua; do
+        if [[ -f $preferences/$overlay ]]; then
+            header=$(head -n 1 "$preferences/$overlay")
+            if [[ $header == '# Managed by Retro Terminal preferences' || $header == '-- Managed by Retro Terminal preferences' ]]; then
+                report Preferencias "OK $overlay"
+            else
+                missing Preferencias "archivo modificado: $overlay"
+            fi
+        fi
+    done
+else
+    report Preferencias 'sin preferencias XDG gestionadas'
+fi
+if [[ -d $ROOT/.git ]]; then
+    if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        report Repositorio 'Git no puede leer el clon'
+    elif [[ -n $(git -C "$ROOT" status --porcelain --untracked-files=all) ]]; then
+        report Repositorio 'cambios locales; retro-update no los sobrescribirá'
+    else
+        report Repositorio 'limpio; retro-update --check disponible'
+    fi
+fi
 report Resultado "$issues problema(s)"
 ((issues == 0))

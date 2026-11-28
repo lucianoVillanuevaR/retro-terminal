@@ -126,6 +126,8 @@ format = '[exit:$status]({red}) '
 success_symbol = '[>]({green} bold) '
 error_symbol = '[>]({red} bold) '
 '''
+    compact_format = f'format = "$directory$git_branch$git_status$python$nodejs$cmd_duration$status\\n[└─]({dim})$character"'
+    compact = re.sub(r'^format = ".*"$', lambda _: compact_format, starship, count=1, flags=re.M)
     btop_map = dict(main_bg=bg, main_fg=fg, title=yellow, hi_fg=green,
                     selected_bg=alt, selected_fg=bright, inactive_fg=dim,
                     graph_text=cyan, meter_bg=alt, proc_misc=magenta,
@@ -199,7 +201,8 @@ bind - split-window -v
             'wezterm.lua': '\n'.join(wezterm) + '\n',
             'xfce-terminalrc': '\n'.join(xfce) + '\n',
             'fish.fish': '\n'.join(fish) + '\n',
-            'starship.toml': starship, 'btop.theme': btop, 'lazygit.yml': lazygit,
+            'starship.toml': starship, 'starship-compact.toml': compact,
+            'btop.theme': btop, 'lazygit.yml': lazygit,
             'yazi.toml': yazi, 'nvim.lua': nvim, 'tmux.conf': tmux}
 
 

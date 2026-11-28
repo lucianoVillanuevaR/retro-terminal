@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+action=${1:---apply}
+[[ $action == --apply || $action == --check || $action == --dry-run ]] || fail 'Uso: retro-update [--check|--apply]'
+command -v git >/dev/null || fail 'Git es necesario para actualizar.'
+[[ -d $ROOT/.git ]] || fail 'El repositorio no es un clon Git.'
+[[ $(git -C "$ROOT" branch --show-current) == main ]] || fail 'Actualiza desde la rama main.'
+dirty=$(git -C "$ROOT" status --porcelain --untracked-files=all)
+if [[ -n $dirty ]]; then
+    if [[ $action == --apply ]]; then
+        fail 'Hay cambios locales; no se sobrescriben. Revísalos antes de actualizar.'
+    fi
+    log 'Hay cambios locales; se comprobarán actualizaciones sin aplicarlas.'
+fi
+[[ -f $MANIFEST ]] || fail 'No hay instalación gestionada para actualizar.'
+git -C "$ROOT" remote get-url origin >/dev/null || fail 'Falta el remoto origin.'
+git -C "$ROOT" fetch --no-tags origin main
+remote=$(git -C "$ROOT" rev-parse FETCH_HEAD)
+local_head=$(git -C "$ROOT" rev-parse HEAD)
+if [[ $remote == "$local_head" ]]; then
+    log 'Retro Terminal ya está actualizado.'
+    exit
+fi
+git -C "$ROOT" merge-base --is-ancestor HEAD FETCH_HEAD || fail 'La rama remota ha divergido; se requiere revisión manual.'
+count=$(git -C "$ROOT" rev-list --count HEAD..FETCH_HEAD)
+log "Actualización fast-forward disponible: $count commit(s)."
+if [[ $action == --check || $action == --dry-run ]]; then
+    log 'No se aplicaron cambios.'
+    exit
+fi
+mode=$(python3 "$ROOT/scripts/preferences.py" get mode)
+if [[ -z $mode ]]; then
+    if [[ -L $CONFIG_HOME/fastfetch/config.jsonc ]]; then mode=full; else mode=minimal; fi
+fi
+emulators=()
+for name in kitty konsole alacritty ghostty wezterm xfce; do
+    emulator_files "$name"
+    read -r -a files <<< "$REPLY"
+    for file in "${files[@]}"; do
+        config_dest "$file"
+        if managed_target "$REPLY"; then emulators+=("$name"); break; fi
+    done
+done
+((${#emulators[@]})) || emulators=(none)
+snapshot=$(python3 "$ROOT/scripts/snapshot.py" create --label pre-update)
+log "$snapshot"
+git -C "$ROOT" merge --ff-only FETCH_HEAD
+args=(--config-only)
+[[ $mode == minimal ]] && args+=(--minimal)
+for name in "${emulators[@]}"; do
+    RETRO_PRESERVE_SELECTION=1 "$ROOT/install.sh" "${args[@]}" --emulator "$name"
+done
+log "Retro Terminal actualizado a $(cat "$ROOT/VERSION"). Tema, emulador y preferencias conservados."
