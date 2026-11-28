@@ -1,6 +1,6 @@
 # Retro Terminal
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.5.0 añade preferencias XDG, actualizaciones seguras, respaldos y ajustes desde la terminal.
 
 ## Características y tecnologías
 
@@ -71,7 +71,7 @@ Para usar Fish como shell de login de forma voluntaria, ejecuta `./install.sh --
 | Kitty | `kitty/` | Abre Kitty; conserva su configuración actual |
 | Konsole | perfil y esquema en `${XDG_DATA_HOME:-~/.local/share}/konsole/` | `konsole --profile RetroTerminal` |
 | Alacritty | `alacritty/alacritty.toml` | Abre Alacritty |
-| Ghostty | `ghostty/config` | Abre Ghostty |
+| Ghostty | `ghostty/config` y `ghostty/config.ghostty` | Abre Ghostty |
 | WezTerm | `wezterm/wezterm.lua` | Abre WezTerm |
 | XFCE Terminal | `xfce4/terminal/terminalrc` | Abre XFCE Terminal |
 
@@ -143,25 +143,41 @@ Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. El pr
 
 ## Personalización
 
-- Opacidad: `background_opacity` en `config/kitty/kitty.conf`; `1.0` desactiva transparencia. El valor inicial es 0.90 y no se aplica blur.
-- Fuente: JetBrainsMono Nerd Font Mono a 13 puntos, con fallback `monospace` y ligaduras desactivadas. Márgenes de 14 px y cursor de bloque.
-- Colores: edita `themes/retro-*/palette.toml`, ejecuta `./scripts/build-themes.py` y comprueba `./scripts/build-themes.py --check`. No edites directamente los archivos generados.
-- Prompt: `themes/retro-*/starship.toml`, generado desde cada paleta.
-- Pestañas, paneles y atajos: `config/kitty/keybindings.conf`.
+`retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14` y `--set emulator konsole`. El prompt compacto conserva dos líneas y módulos condicionales.
 
-Los archivos instalados son enlaces simbólicos al repositorio o al enlace XDG del tema activo. Tras instalar una fuente nueva, vuelve a ejecutar `--config-only --replace` para seleccionarla.
+| Integración | Opacidad | Familia y tamaño de fuente |
+| --- | --- | --- |
+| Kitty | Sí | Sí |
+| Konsole | No | Sí, en el perfil RetroTerminal |
+| Alacritty | Sí | Sí |
+| Ghostty | Sí | Sí |
+| WezTerm | Sí | Sí |
+| XFCE Terminal o solo núcleo | No | No |
+
+Las opciones no admitidas se rechazan sin cambiar preferencias. Los ajustes visuales se aplican al abrir una nueva ventana o recargar el emulador; Konsole requiere usar el perfil RetroTerminal. En Kitty la opacidad inicial es 0.90 y no se aplica blur. La fuente inicial es JetBrainsMono Nerd Font Mono a 13 puntos, con fallback `monospace`; Kitty conserva márgenes de 14 px, cursor de bloque y ligaduras desactivadas. Los atajos de Kitty están en `config/kitty/keybindings.conf`. `retro-help` muestra los atajos del emulador detectado; dentro de VS Code muestra los de Fish.
+
+Las paletas siguen en `themes/retro-*/palette.toml`: ejecuta `./scripts/build-themes.py` y `./scripts/build-themes.py --check` tras editarlas. Los archivos de tema de aplicaciones, incluido `starship-compact.toml`, son generados. Los ajustes personales se superponen a las paletas sin modificar los archivos generados. Fish y Starship usan el mismo estado XDG en todos los emuladores; cambiar de integración no toca el historial.
+
+Tras instalar una fuente nueva, vuelve a ejecutar `--config-only --replace` para seleccionarla.
 
 ## Actualización, respaldo y restauración
 
-```bash
-git pull --ff-only
-./install.sh --config-only
-./install.sh --backup
-./install.sh --restore
-./install.sh --uninstall
+Tras pasar de una versión anterior a 0.5.0, incorpora los comandos nuevos una sola vez con `git pull --ff-only` y `./install.sh --config-only` (elige de nuevo las integraciones adicionales que uses). A partir de entonces:
+
+```fish
+retro-update --check      # consulta origin/main sin aplicar nada
+retro-update              # crea respaldo y actualiza con fast-forward
+retro-backup              # guarda selección, preferencias y copias de configuraciones
+retro-backup list         # enumera respaldos disponibles
+retro-restore ID          # recupera preferencias, tema e integraciones
+retro-benchmark 5         # mide inicio de Fish e inicializaciones
 ```
 
-`--backup` copia las configuraciones actuales de los emuladores, Fish y Starship a un directorio fechado. `--restore` o `--uninstall` retira únicamente los enlaces gestionados y recupera automáticamente los archivos originales que se respaldaron con `--replace`. Las copias manuales creadas por `--backup` quedan disponibles en el directorio de respaldos para recuperación manual. Las rutas modificadas después de instalar se conservan.
+`retro-update` requiere un clon Git en `main`, remoto `origin`, instalación gestionada y árbol de trabajo limpio para aplicar. Consulta el remoto solo al ejecutarlo, comprueba que el avance sea fast-forward, crea un respaldo, actualiza y vuelve a enlazar funciones y configuraciones con `--config-only`. No instala paquetes nuevos. Conserva tema, emulador seleccionado, prompt, preferencias y demás integraciones gestionadas. `--check` informa incluso si hay cambios locales, sin modificarlos; la aplicación los rechaza.
+
+`retro-restore` crea primero un respaldo del estado actual, verifica el respaldo elegido y restaura el tema, las preferencias y las integraciones sobre la versión actual del repositorio. Las copias de archivos gestionados dentro del respaldo quedan disponibles para recuperación manual; no revierte commits Git ni sobrescribe archivos del repositorio. Los respaldos se guardan en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/snapshots/`. `retro-benchmark` ejecuta muestras locales de Fish, Starship, zoxide y fzf; no consulta la red.
+
+`./install.sh --backup` conserva su función anterior de copiar configuraciones; `./install.sh --restore` o `--uninstall` retira únicamente enlaces gestionados y recupera los archivos originales respaldados con `--replace`. Las rutas modificadas después de instalar se conservan.
 
 En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida tras guardar los valores previos; `--restore-default-terminal` los restaura. En KDE, el atajo global de terminal se gestiona aparte:
 
@@ -184,18 +200,20 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 ./tests/test-install.sh
 ./tests/test-modularity.sh
 ./tests/test-shell.sh
+./tests/test-settings.sh
+./tests/test-update.sh
 ./tests/test-font.sh  # tras instalar la fuente
 ```
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad y la simulación de `chsh` en contenedores Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, respaldos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
 - Si falta JetBrains Mono Nerd Font, se usa la fuente monospace del sistema.
 - Si falta una herramienta opcional, su configuración queda lista para cuando la instales; el inicio de Fish no falla.
-- ShellCheck se ejecuta cuando existe. Kitty, Fish, TOML y Starship se validan con sus herramientas locales. Los formatos de Konsole y XFCE Terminal se comprueban con un lector INI y con el ciclo de instalación en XDG temporal. En esta sesión Kitty, Konsole y XFCE Terminal están instalados; la conexión gráfica no está disponible para abrir ventanas de Konsole o XFCE Terminal. Alacritty, Ghostty y WezTerm solo tienen verificación estática porque no están instalados.
+- ShellCheck se instala en el CI. Kitty, Fish, TOML y Starship se validan con sus herramientas locales. Los formatos de Konsole y XFCE Terminal se comprueban con un lector INI y con el ciclo de instalación en XDG temporal. En esta sesión Kitty, Konsole y XFCE Terminal están instalados; la conexión gráfica no está disponible para abrir ventanas de Konsole o XFCE Terminal. Alacritty, Ghostty y WezTerm solo tienen verificación estática porque no están instalados.
 
 ## Estructura
 

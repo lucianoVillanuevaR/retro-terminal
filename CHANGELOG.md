@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-11-28
 
+- Añadido `retro-update` con consulta previa, protección de cambios locales, avance fast-forward, respaldo y reaplicación de nuevas configuraciones sin instalar paquetes.
+- Añadido `retro-settings` con menú de fzf o numérico, preferencias XDG, selección de tema y emulador, prompt compacto y ajustes visuales según capacidades.
+- Añadidos `retro-backup`, `retro-restore` y `retro-benchmark`; mejorados `retro-doctor` y `retro-help` para preferencias, enlaces y emulador activo.
+- Los ajustes visuales se superponen a las paletas sin alterar archivos generados; Fish, Starship y el historial permanecen independientes del emulador.
+- Pruebas de regresión para actualización, preferencias, respaldos y menú; CI Debian 13 y Arch Linux ampliado.
 - Corregida la selección de Fish para `chsh`: acepta únicamente rutas registradas en `/etc/shells` que resuelven al mismo ejecutable, incluso con enlaces simbólicos o diferencias entre `/usr/bin` y `/usr/sbin`.
 - La restauración valida de nuevo la shell anterior y rechaza shells no registradas o cambiadas externamente.
 - Añadidas pruebas de regresión de rutas equivalentes y ShellCheck como dependencia del CI Debian/Arch.

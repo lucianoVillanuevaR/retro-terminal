@@ -17,3 +17,7 @@
 - Cambiar la shell de login solo mediante una opción explícita `chsh` con restauración; nunca hacerlo durante instalación, actualización o desinstalación ordinaria.
 - `retro-doctor` es de solo lectura y debe diagnosticar enlaces XDG, dependencias, fuente, shell y emuladores sin crear estado.
 - El CI usa Debian 13 y Arch Linux; sus resultados no deben presentarse como validación completa de CachyOS. No publicar ni hacer push sin autorización.
+- Las preferencias personales viven en `${XDG_CONFIG_HOME}/retro-terminal/preferences/`; no editarlas en el repositorio ni incorporarlas a Git. Las integraciones solo superponen opciones admitidas por el emulador elegido.
+- `retro-update --check` es de consulta. La aplicación exige Git limpio, `main`, avance fast-forward y respaldo previo; reaplica configuraciones con `--config-only`, sin paquetes ni `chsh`. Nunca consulta la red al iniciar Fish.
+- `retro-backup` guarda estado XDG y copias de configuraciones gestionadas. `retro-restore` valida el respaldo, hace otro respaldo antes de restaurar y recupera preferencias, tema e integraciones sin reescribir el repositorio.
+- `retro-settings` debe funcionar con fzf o con un menú numérico sin dependencias gráficas. `retro-benchmark` mide localmente y no altera la configuración.
