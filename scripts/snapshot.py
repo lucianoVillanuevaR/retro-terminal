@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 import preferences
+import theme as themes
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_HOME = preferences.CONFIG_HOME
@@ -42,13 +43,10 @@ def managed_paths():
 
 
 def theme_name():
-    current = CONFIG_HOME / 'retro-terminal/current'
-    if not current.is_symlink():
+    name = themes.active()
+    if name is None or not themes.managed():
         raise ValueError('No hay tema activo gestionado')
-    target = current.resolve(strict=True)
-    if target.parent != ROOT / 'themes' or target.name not in ('retro-dark', 'retro-amber', 'retro-forest', 'retro-midnight'):
-        raise ValueError('El tema activo no pertenece al proyecto')
-    return target.name.removeprefix('retro-')
+    return name
 
 
 def ensure_snapshots():
@@ -94,6 +92,10 @@ def create(label='manual'):
         selected = preferences.read('emulator', emulators[0] if emulators else 'none')
         metadata = {'version': 1, 'label': label, 'theme': theme, 'mode': mode,
                     'emulators': emulators, 'selected_emulator': selected, 'managed_files': inventory}
+        if theme not in ('dark', 'amber', 'forest', 'midnight'):
+            personal = destination / 'personal-theme.toml'
+            shutil.copyfile(CONFIG_HOME / 'retro-terminal/themes' / theme / 'palette.toml', personal)
+            personal.chmod(0o600)
         (destination / 'snapshot.json').write_text(json.dumps(metadata, indent=2) + '\n')
         (destination / 'snapshot.json').chmod(0o600)
     except Exception:
@@ -110,8 +112,13 @@ def load(identifier):
     if source.is_symlink() or (source / 'snapshot.json').is_symlink() or not (source / 'snapshot.json').is_file():
         raise ValueError('Respaldo no encontrado')
     data = json.loads((source / 'snapshot.json').read_text())
-    if data.get('version') != 1 or data.get('theme') not in ('dark', 'amber', 'forest', 'midnight'):
+    if data.get('version') != 1 or data.get('theme') not in themes.CHOICES and not themes.NAME.fullmatch(str(data.get('theme', ''))):
         raise ValueError('Formato de respaldo inválido')
+    if data['theme'] not in themes.CHOICES:
+        source_palette = source / 'personal-theme.toml'
+        if source_palette.is_symlink() or not source_palette.is_file():
+            raise ValueError('Falta paleta personal en respaldo')
+        themes.import_palette(source_palette)
     if data.get('mode') not in ('minimal', 'full') or data.get('selected_emulator') not in ('none', *EMULATOR_PATHS):
         raise ValueError('Preferencias de respaldo inválidas')
     if not isinstance(data.get('emulators'), list) or any(x not in EMULATOR_PATHS for x in data['emulators']):
@@ -140,6 +147,9 @@ def restore(identifier):
         subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator, '--dry-run'], env=env, check=True)
     safety = create('pre-restore')
     print(f'Estado anterior respaldado: {safety}')
+    if data['theme'] not in themes.CHOICES:
+        palette = themes.import_palette(source / 'personal-theme.toml')
+        themes.save(data['theme'], palette, replace=themes.path(data['theme']).exists())
     preferences.prepare()
     prefs = source / 'preferences'
     if prefs.is_dir():

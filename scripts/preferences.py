@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import importlib.util
 
 CONFIG_HOME = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 DIR = CONFIG_HOME / 'retro-terminal/preferences'
@@ -14,6 +15,7 @@ VALID = {
     'mode': lambda v: v in ('minimal', 'full'),
     'emulator': lambda v: v in ('none', 'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm', 'xfce'),
     'prompt': lambda v: v in ('standard', 'compact'),
+    'profile': lambda v: v in ('developer', 'minimal', 'system', 'classic'),
     'opacity': lambda v: bool(re.fullmatch(r'(?:0\.[5-9][0-9]?|1(?:\.0+)?)', v)) and .5 <= float(v) <= 1,
     'font_size': lambda v: bool(re.fullmatch(r'(?:[6-9]|[12][0-9]|3[0-2])(?:\.\d)?', v)),
     'font': lambda v: bool(re.fullmatch(r'[\w .+\-]{1,80}', v, re.UNICODE)) and ',' not in v,
@@ -86,6 +88,30 @@ def render_konsole():
     atomic(DIR / 'konsole.profile', '\n'.join(lines) + '\n', managed=True)
 
 
+def render_palette_overlay(emulator):
+    current = CONFIG_HOME / 'retro-terminal/current'
+    if not current.is_symlink() or not (current / 'palette.toml').is_file():
+        return
+    spec = importlib.util.spec_from_file_location('theme_builder', Path(__file__).resolve().parent / 'build-themes.py')
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    import tomllib
+    palette = tomllib.loads((current / 'palette.toml').read_text())
+    builder.validate_palette(palette)
+    if emulator == 'konsole':
+        content = builder.render(palette)['konsole.colorscheme']
+        content = content.replace('Opacity=0.9', f'Opacity={read("opacity", "0.9")}')
+        atomic(DIR / 'konsole.colorscheme', MARKER + content, managed=True)
+    elif emulator == 'xfce':
+        content = builder.render(palette)['xfce-terminalrc']
+        font = read('font')
+        size = read('font_size')
+        if font or size:
+            content += f'FontName={font or "Monospace"} {size or "13"}\n'
+            content += 'FontUseSystem=FALSE\n'
+        atomic(DIR / 'xfce-terminalrc', MARKER + content, managed=True)
+
+
 def render_alacritty():
     lines = [MARKER.rstrip()]
     if read('opacity'):
@@ -143,6 +169,9 @@ def render_existing():
                            ('ghostty.wrapper', render_ghostty), ('wezterm.wrapper.lua', render_wezterm)):
         if (DIR / name).exists():
             renderer()
+    for emulator, filename in (('konsole', 'konsole.colorscheme'), ('xfce', 'xfce-terminalrc')):
+        if (DIR / filename).exists():
+            render_palette_overlay(emulator)
 
 
 def ensure(mode, emulator):
@@ -158,6 +187,8 @@ def ensure(mode, emulator):
         render_kitty()
     if emulator == 'konsole' and not (DIR / 'konsole.profile').exists():
         render_konsole()
+    if emulator in ('konsole', 'xfce'):
+        render_palette_overlay(emulator)
     if emulator == 'alacritty' and not (DIR / 'alacritty.wrapper.toml').exists():
         render_alacritty()
     if emulator == 'ghostty' and not (DIR / 'ghostty.wrapper').exists():

@@ -12,7 +12,7 @@ function retro-theme --description 'Seleccionar paleta Retro Terminal'
             return 0
         end
         if command -q fzf
-            set choice (printf '%s\n' dark amber forest midnight | fzf --prompt='Retro theme > ' --height=10 --reverse)
+            set choice (python3 "$repo_root/scripts/theme.py" list | string replace -r '^[* ] ([^ ]+).*' '$1' | fzf --prompt='Retro theme > ' --height=10 --reverse)
         else
             printf '%s\n' '1 dark  2 amber  3 forest  4 midnight'
             read -l --prompt-str='Tema: ' choice
@@ -27,8 +27,8 @@ function retro-theme --description 'Seleccionar paleta Retro Terminal'
     else
         set choice $argv[1]
     end
-    if test "$choice" = list
-        python3 "$repo_root/scripts/theme.py" list
+    if contains -- "$choice" list preview validate create duplicate set export import reset
+        python3 "$repo_root/scripts/theme.py" $argv
         return $status
     end
     python3 "$repo_root/scripts/theme.py" "$choice"; or return $status

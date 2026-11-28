@@ -27,7 +27,10 @@ managed_target() {
     [[ -f $MANIFEST && -L $dest ]] || return 1
     target=$(readlink -- "$dest")
     [[ $target == "$ROOT"/* || $target == "$CONFIG_HOME/retro-terminal/current/"* ||
+       $target == "$CONFIG_HOME/retro-terminal/themes/"* ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/konsole.profile" ||
+       $target == "$CONFIG_HOME/retro-terminal/preferences/konsole.colorscheme" ||
+       $target == "$CONFIG_HOME/retro-terminal/preferences/xfce-terminalrc" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/alacritty.wrapper.toml" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/ghostty.wrapper" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua" ]] || return 1
@@ -76,7 +79,7 @@ config_source() {
     case $file in
         kitty/font.conf) REPLY=$ROOT/config/kitty/$font_source ;;
         kitty/colors.conf) REPLY=$CONFIG_HOME/retro-terminal/current/kitty.conf ;;
-        konsole/RetroTerminal.colorscheme) REPLY=$CONFIG_HOME/retro-terminal/current/konsole.colorscheme ;;
+        konsole/RetroTerminal.colorscheme) REPLY=$CONFIG_HOME/retro-terminal/preferences/konsole.colorscheme ;;
         konsole/RetroTerminal.profile)
             if [[ -f $CONFIG_HOME/retro-terminal/preferences/konsole.profile ]]; then
                 REPLY=$CONFIG_HOME/retro-terminal/preferences/konsole.profile
@@ -84,7 +87,7 @@ config_source() {
         alacritty/alacritty.toml) REPLY=$CONFIG_HOME/retro-terminal/preferences/alacritty.wrapper.toml ;;
         ghostty/config|ghostty/config.ghostty) REPLY=$CONFIG_HOME/retro-terminal/preferences/ghostty.wrapper ;;
         wezterm/wezterm.lua) REPLY=$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua ;;
-        xfce4/terminal/terminalrc) REPLY=$CONFIG_HOME/retro-terminal/current/xfce-terminalrc ;;
+        xfce4/terminal/terminalrc) REPLY=$CONFIG_HOME/retro-terminal/preferences/xfce-terminalrc ;;
         retro-terminal/VERSION) REPLY=$ROOT/VERSION ;;
         starship/starship.toml) REPLY=$CONFIG_HOME/retro-terminal/current/starship.toml ;;
         btop/themes/retro-terminal.theme) REPLY=$CONFIG_HOME/retro-terminal/current/btop.theme ;;
@@ -156,11 +159,13 @@ apply_configs() {
         python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"
     fi
     init_state
-    if managed_target "$current" && [[ $(readlink -- "$current") == "$ROOT/themes/retro-"* ]]; then
+    if managed_target "$current" && { [[ $(readlink -- "$current") == "$ROOT/themes/retro-"* ]] ||
+       [[ $(readlink -- "$current") == "$CONFIG_HOME/retro-terminal/themes/"* ]]; }; then
         log "Tema conservado: $current"
     else
         link_one "$ROOT/themes/retro-dark" "$current" "$stamp"
     fi
+    if (( ! DRY_RUN )); then python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"; fi
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
         config_dest "$file"; dest=$REPLY

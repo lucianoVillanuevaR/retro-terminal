@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import sys
 import tomllib
+import json
 
 ROOT = Path(__file__).resolve().parent.parent
 THEMES = ROOT / 'themes'
@@ -23,6 +24,22 @@ def contrast(a, b):
         return sum(x * w for x, w in zip(linear, (.2126, .7152, .0722)))
     x, y = sorted((light(a), light(b)), reverse=True)
     return (x + .05) / (y + .05)
+
+
+def validate_palette(p):
+    if set(p) != set(COLORS) | {'name'} or not isinstance(p['name'], str) or not re.fullmatch(r'[\w .+()-]{1,60}', p['name'], re.UNICODE):
+        raise ValueError('Campos de paleta inválidos')
+    for key in COLORS:
+        if not isinstance(p[key], str) or not re.fullmatch(r'#[0-9A-Fa-f]{6}', p[key]):
+            raise ValueError(f'Color inválido: {key}')
+    if contrast(p['foreground'], p['background']) < 4.5:
+        raise ValueError('Contraste de texto insuficiente (mínimo 4.5:1)')
+    if contrast(p['background'], p['yellow']) < 4.5 or contrast(p['foreground'], p['background_alt']) < 4.5:
+        raise ValueError('Contraste de acento o fondo secundario insuficiente (mínimo 4.5:1)')
+
+
+def palette_toml(p):
+    return ''.join(f'{key} = {json.dumps(p[key])}\n' for key in ('name', *COLORS))
 
 
 def render(p):

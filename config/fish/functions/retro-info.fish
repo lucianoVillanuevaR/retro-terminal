@@ -16,6 +16,7 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
             case retro-amber; set active_theme 'Retro Amber'
             case retro-forest; set active_theme 'Retro Forest'
             case retro-midnight; set active_theme 'Retro Midnight'
+            case '*'; set active_theme $theme_name
         end
     end
     printf 'Retro Terminal %s\nTema: %s\n' "$project_version" "$active_theme"
@@ -24,6 +25,11 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
         read selected < "$config_home/retro-terminal/preferences/emulator"
     end
     printf 'Emulador seleccionado: %s\n' "$selected"
+    if test -r "$config_home/retro-terminal/preferences/profile"
+        printf 'Perfil: %s\n' (string trim -- (cat "$config_home/retro-terminal/preferences/profile"))
+    else
+        printf 'Perfil: developer\n'
+    end
     set -l core
     set -l extra
     for tool in fish starship fzf zoxide eza rg

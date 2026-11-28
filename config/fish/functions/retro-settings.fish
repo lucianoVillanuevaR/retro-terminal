@@ -10,6 +10,7 @@ function retro-settings --description 'Preferencias Retro Terminal'
         if test -r "$current/fish.fish"
             source "$current/fish.fish"
             __retro_starship_config
+            __retro_profile_abbr
         end
     end
     return $result

@@ -12,14 +12,16 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / 'scripts'
 EMULATORS = {'none': '', 'kitty': 'kitty', 'konsole': 'konsole', 'alacritty': 'alacritty',
              'ghostty': 'ghostty', 'wezterm': 'wezterm', 'xfce': 'xfce4-terminal'}
-FONT_SUPPORT = {'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm'}
-OPACITY_SUPPORT = {'kitty', 'alacritty', 'ghostty', 'wezterm'}
+FONT_SUPPORT = {'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm', 'xfce'}
+OPACITY_SUPPORT = {'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm'}
 MENU = (
     ('1', 'Cambiar tema'), ('2', 'Ajustar opacidad'), ('3', 'Cambiar tipografía'),
     ('4', 'Ajustar tamaño de fuente'), ('5', 'Personalizar prompt'),
     ('6', 'Herramientas opcionales'), ('7', 'Seleccionar emulador'),
     ('8', 'Actualizar proyecto'), ('9', 'Ejecutar diagnósticos'),
-    ('10', 'Crear respaldo'), ('11', 'Restaurar respaldo'), ('0', 'Salir'),
+    ('10', 'Crear respaldo'), ('11', 'Restaurar respaldo'),
+    ('12', 'Perfil de productividad'), ('13', 'Temas personales'),
+    ('14', 'Exportar preferencias'), ('15', 'Importar preferencias'), ('0', 'Salir'),
 )
 
 
@@ -43,6 +45,8 @@ def set_value(key, value):
         run(ROOT / 'install.sh', *args, '--emulator', value)
     elif key == 'prompt':
         preferences.write('prompt', value)
+    elif key == 'profile':
+        run(sys.executable, SCRIPTS / 'profile.py', value)
     elif key in ('font', 'font-size', 'opacity'):
         if key == 'opacity' and emulator not in OPACITY_SUPPORT:
             raise ValueError(f'Opacidad no disponible en la integración {emulator}')
@@ -59,7 +63,7 @@ def show():
     current = preferences.CONFIG_HOME / 'retro-terminal/current'
     theme = current.resolve().name.removeprefix('retro-') if current.is_symlink() and current.exists() else 'sin instalar'
     emulator = active_emulator()
-    print(f'Tema: {theme}\nEmulador: {emulator}\nPrompt: {preferences.read("prompt", "standard")}')
+    print(f'Tema: {theme}\nEmulador: {emulator}\nPrompt: {preferences.read("prompt", "standard")}\nPerfil: {preferences.read("profile", "developer")}')
     print(f'Opacidad: {preferences.read("opacity", "predeterminada")}')
     print(f'Tipografía: {preferences.read("font", "predeterminada")}')
     print(f'Tamaño: {preferences.read("font_size", "predeterminado")}')
@@ -115,6 +119,23 @@ def menu():
                 identifier = input('Identificador del respaldo (Enter para volver): ').strip()
                 if identifier:
                     run(sys.executable, SCRIPTS / 'snapshot.py', 'restore', identifier)
+            elif choice == '12':
+                run(sys.executable, SCRIPTS / 'profile.py', 'list')
+                set_value('profile', input('Perfil [developer/minimal/system/classic]: ').strip())
+            elif choice == '13':
+                run(sys.executable, SCRIPTS / 'theme.py', 'list')
+                action = input('Acción [create/duplicate/set/preview/validate/import/export/reset]: ').strip()
+                fields = {'create': ('Nombre',), 'duplicate': ('Nombre', 'Origen'),
+                          'set': ('Nombre', 'Color', 'Valor'), 'preview': ('Nombre',),
+                          'validate': ('Nombre',), 'import': ('Nombre', 'Archivo'),
+                          'export': ('Nombre', 'Archivo'), 'reset': ('Nombre',)}
+                if action in fields:
+                    run(sys.executable, SCRIPTS / 'theme.py', action,
+                        *(input(f'{label}: ').strip() for label in fields[action]))
+            elif choice == '14':
+                run(sys.executable, SCRIPTS / 'portable.py', 'export', input('Archivo de destino: ').strip())
+            elif choice == '15':
+                run(sys.executable, SCRIPTS / 'portable.py', 'import', input('Archivo de origen: ').strip())
             else:
                 print('Opción inválida')
         except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
@@ -128,6 +149,7 @@ def main():
     parser.add_argument('--show', action='store_true')
     parser.add_argument('--set', nargs=2, metavar=('AJUSTE', 'VALOR'))
     parser.add_argument('--optional', nargs='+', metavar='ACCIÓN')
+    parser.add_argument('--theme', nargs='+', metavar='ARGUMENTO')
     args = parser.parse_args()
     try:
         if args.show:
@@ -136,6 +158,8 @@ def main():
             set_value(*args.set)
         elif args.optional:
             run(SCRIPTS / 'optional-tools.sh', *args.optional)
+        elif args.theme:
+            run(sys.executable, SCRIPTS / 'theme.py', *args.theme)
         else:
             menu()
     except (ValueError, subprocess.CalledProcessError) as exc:

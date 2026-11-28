@@ -1,71 +1,209 @@
 #!/usr/bin/env python3
-"""Select a managed Retro Terminal theme without changing repository files."""
+"""Manage built-in and XDG personal palettes."""
+import argparse
+import importlib.util
 import os
 from pathlib import Path
+import re
+import shutil
 import sys
+import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location('theme_builder', ROOT / 'scripts/build-themes.py')
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
 CONFIG_HOME = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 STATE_HOME = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state')))
 CURRENT = CONFIG_HOME / 'retro-terminal/current'
+PERSONAL = CONFIG_HOME / 'retro-terminal/themes'
 MANIFEST = STATE_HOME / 'retro-terminal/managed.tsv'
 CHOICES = ('dark', 'amber', 'forest', 'midnight')
-ANSI = ('black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
-        'bright_black', 'bright_red', 'bright_green', 'bright_yellow',
-        'bright_blue', 'bright_magenta', 'bright_cyan', 'bright_white')
+NAME = re.compile(r'[a-z][a-z0-9-]{0,31}\Z')
 
 
-def managed():
-    if not CURRENT.is_symlink() or not MANIFEST.is_file():
-        return False
-    if not any(row.split('\t', 1)[0] == str(CURRENT) for row in MANIFEST.read_text().splitlines()):
-        return False
+def path(name):
+    if not NAME.fullmatch(name):
+        raise ValueError('Nombre de tema inválido')
+    if name in CHOICES:
+        return ROOT / 'themes' / ('retro-' + name)
+    return PERSONAL / name
+
+
+def names():
+    personal = [] if not PERSONAL.is_dir() or PERSONAL.is_symlink() else [p.name for p in PERSONAL.iterdir() if p.is_dir() and not p.is_symlink() and NAME.fullmatch(p.name) and (p / '.managed').is_file() and not (p / '.managed').is_symlink()]
+    return [*CHOICES, *sorted(personal)]
+
+
+def palette(name):
+    directory = path(name)
+    if name not in CHOICES and (PERSONAL.is_symlink() or PERSONAL.parent.is_symlink()):
+        raise ValueError('Directorio de temas ajeno')
+    marker = directory / '.managed'
+    if name not in CHOICES:
+        if marker.is_symlink() or not marker.is_file() or marker.read_text() != 'Retro Terminal personal theme\n':
+            raise ValueError('Tema personal no gestionado')
+    if directory.is_symlink() or not (directory / 'palette.toml').is_file() or (directory / 'palette.toml').is_symlink():
+        raise ValueError(f'Tema inexistente: {name}')
+    data = tomllib.loads((directory / 'palette.toml').read_text())
+    builder.validate_palette(data)
+    return data
+
+
+def active():
+    if not CURRENT.is_symlink():
+        return None
     try:
         target = CURRENT.resolve(strict=True)
     except (FileNotFoundError, RuntimeError):
-        return False
-    return target.parent == ROOT / 'themes' and target.name in ('retro-' + x for x in CHOICES)
+        return None
+    for name in names():
+        if target == path(name):
+            return name
+    return None
 
 
-def emit_kitty_colors(palette):
-    if not (sys.stdout.isatty() and os.environ.get('KITTY_WINDOW_ID')):
-        return
-    out = sys.stdout
-    for index, key in enumerate(ANSI):
-        out.write(f'\x1b]4;{index};{palette[key]}\x07')
-    for code, key in ((10, 'foreground'), (11, 'background'), (12, 'yellow')):
-        out.write(f'\x1b]{code};{palette[key]}\x07')
-    out.flush()
+def managed():
+    return CURRENT.is_symlink() and MANIFEST.is_file() and not MANIFEST.is_symlink() and any(
+        row.split('\t', 1)[0] == str(CURRENT) for row in MANIFEST.read_text().splitlines()) and active() is not None
 
 
 def select(name):
-    if name not in CHOICES:
-        raise SystemExit('Tema desconocido. Usa: retro-theme list')
+    data = palette(name)
     if not managed():
-        raise SystemExit('La selección de tema no está gestionada por Retro Terminal')
-    destination = ROOT / 'themes' / ('retro-' + name)
-    if CURRENT.resolve() != destination:
+        raise ValueError('La selección de tema no está gestionada por Retro Terminal')
+    if active() != name:
         temporary = CURRENT.with_name('current.new')
         if temporary.exists() or temporary.is_symlink():
-            raise SystemExit(f'Ruta temporal ocupada: {temporary}')
-        temporary.symlink_to(destination, target_is_directory=True)
+            raise ValueError(f'Ruta temporal ocupada: {temporary}')
+        temporary.symlink_to(path(name), target_is_directory=True)
         temporary.replace(CURRENT)
-    palette = tomllib.loads((destination / 'palette.toml').read_text())
-    emit_kitty_colors(palette)
-    print(f'Tema activo: {palette["name"]}')
+    import preferences
+    preferences.render_existing()
+    if sys.stdout.isatty() and os.environ.get('KITTY_WINDOW_ID'):
+        for index, key in enumerate(builder.ANSI):
+            sys.stdout.write(f'\x1b]4;{index};{data[key]}\x07')
+        for code, key in ((10, 'foreground'), (11, 'background'), (12, 'yellow')):
+            sys.stdout.write(f'\x1b]{code};{data[key]}\x07')
+    print(f'Tema activo: {data["name"]}')
+
+
+def ensure_personal():
+    if PERSONAL.is_symlink() or PERSONAL.parent.is_symlink():
+        raise ValueError('Directorio de temas ajeno')
+    PERSONAL.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+
+def save(name, data, replace=False):
+    if name in CHOICES or not NAME.fullmatch(name):
+        raise ValueError('Elige un nombre personal válido')
+    builder.validate_palette(data)
+    ensure_personal()
+    destination = PERSONAL / name
+    if destination.exists() or destination.is_symlink():
+        if not replace or destination.is_symlink() or not destination.is_dir():
+            raise ValueError('El tema ya existe o no está gestionado')
+        if (destination / '.managed').is_symlink() or (destination / '.managed').read_text() != 'Retro Terminal personal theme\n':
+            raise ValueError('El tema no está gestionado')
+        if set(p.name for p in destination.iterdir()) != {'.managed', 'palette.toml', *builder.render(data)}:
+            raise ValueError('El tema contiene archivos ajenos')
+        if any(p.is_symlink() or not p.is_file() for p in destination.iterdir()):
+            raise ValueError('El tema contiene enlaces o archivos inesperados')
+    else:
+        destination.mkdir(mode=0o700)
+        (destination / '.managed').write_text('Retro Terminal personal theme\n')
+    outputs = {'palette.toml': builder.palette_toml(data), **builder.render(data)}
+    for filename, content in outputs.items():
+        target = destination / filename
+        if target.is_symlink():
+            raise ValueError('Enlace inesperado en tema personal')
+        with tempfile.NamedTemporaryFile('w', dir=destination, delete=False) as tmp:
+            tmp.write(content)
+            temp = Path(tmp.name)
+        temp.replace(target)
+    print(f'Tema guardado: {name}')
+
+
+def preview(name):
+    p = palette(name)
+    print(f'{name}: {p["name"]} | contraste texto {builder.contrast(p["foreground"], p["background"]):.2f}:1 | acento {builder.contrast(p["yellow"], p["background"]):.2f}:1')
+    for key in builder.COLORS:
+        value = p[key]
+        rgb = tuple(int(value[i:i+2], 16) for i in (1, 3, 5))
+        print(f'{key:18} {value}  \x1b[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m    \x1b[0m')
+
+
+def import_palette(file):
+    source = Path(file)
+    if source.is_symlink() or not source.is_file() or source.stat().st_size > 8192:
+        raise ValueError('Archivo de tema inválido')
+    data = tomllib.loads(source.read_text())
+    builder.validate_palette(data)
+    return data
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit('Uso: theme.py list|dark|amber|forest|midnight')
-    if sys.argv[1] == 'list':
-        for name in CHOICES:
-            palette = tomllib.loads((ROOT / 'themes' / ('retro-' + name) / 'palette.toml').read_text())
-            marker = '*' if CURRENT.is_symlink() and CURRENT.resolve() == ROOT / 'themes' / ('retro-' + name) else ' '
-            print(f'{marker} {name:<9} {palette["name"]}')
-    else:
-        select(sys.argv[1])
+    if len(sys.argv) == 2 and sys.argv[1] not in ('list', '-h', '--help') and sys.argv[1] not in ('preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
+        try:
+            select(sys.argv[1])
+        except (ValueError, OSError, tomllib.TOMLDecodeError) as exc:
+            raise SystemExit(f'Error: {exc}') from exc
+        return
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='action')
+    for action in ('list', 'preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
+        p = sub.add_parser(action)
+        if action in ('preview', 'validate', 'create', 'export', 'reset'):
+            p.add_argument('name')
+        elif action in ('duplicate', 'import'):
+            p.add_argument('name')
+            p.add_argument('source')
+        elif action == 'set':
+            p.add_argument('name'); p.add_argument('color'); p.add_argument('value')
+        elif action == 'export':
+            pass
+        if action == 'export':
+            p.add_argument('file')
+    args = parser.parse_args()
+    try:
+        if args.action == 'list':
+            for name in names():
+                print(f'{"*" if active() == name else " "} {name:<32} {palette(name)["name"]}')
+        elif args.action == 'preview':
+            preview(args.name)
+        elif args.action == 'validate':
+            palette(args.name); print('Paleta válida')
+        elif args.action == 'create':
+            save(args.name, {**palette('dark'), 'name': args.name})
+        elif args.action == 'duplicate':
+            save(args.name, {**palette(args.source), 'name': args.name})
+        elif args.action == 'set':
+            if args.name in CHOICES or args.color not in builder.COLORS:
+                raise ValueError('Tema o campo no editable')
+            data = palette(args.name)
+            data[args.color] = args.value
+            save(args.name, data, replace=True)
+        elif args.action == 'export':
+            data = palette(args.name)
+            target = Path(args.file)
+            if target.exists() or target.is_symlink():
+                raise ValueError('El destino ya existe')
+            target.write_text(builder.palette_toml(data))
+        elif args.action == 'import':
+            save(args.name, import_palette(args.source))
+        elif args.action == 'reset':
+            if args.name in CHOICES:
+                raise ValueError('Los temas originales ya son inmutables')
+            if active() == args.name:
+                select('dark')
+            directory = path(args.name)
+            palette(args.name)
+            shutil.rmtree(directory)
+        else:
+            parser.print_help(); return
+    except (ValueError, OSError, tomllib.TOMLDecodeError) as exc:
+        parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':

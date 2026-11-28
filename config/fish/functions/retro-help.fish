@@ -8,6 +8,7 @@ function retro-help --description 'Atajos y comandos de Retro Terminal'
         case retro-amber; set display_theme 'Retro Amber'
         case retro-forest; set display_theme 'Retro Forest'
         case retro-midnight; set display_theme 'Retro Midnight'
+        case '*'; set display_theme $theme
     end
     printf 'Retro Terminal · %s\n' "$display_theme"
     set -l emulator none
@@ -41,10 +42,11 @@ function retro-help --description 'Atajos y comandos de Retro Terminal'
     printf '%s\n' '  Ctrl+R                 buscar en historial con fzf' '  Ctrl+T                 buscar archivo con fzf' '  Alt+C                  buscar directorio con fzf' '  .. ... mkd             navegación y archivos'
     abbr --query gs; and printf '%s\n' '  gs ga gc gp gl         Git'
     abbr --query dps; and printf '%s\n' '  dps dimg dc            Docker'
-    abbr --query ll; and printf '%s\n' '  ll la                  listado con eza'
+    abbr --query ll; and printf '%s\n' '  ll la                  listado'
     abbr --query sysinfo; and printf '%s\n' '  sysinfo                Fastfetch'
     printf '%s\n' '' 'Funciones'
     printf '%s\n' '  c [directorio]         cambiar o elegir directorio' '  view ARCHIVO           bat/batcat/cat' '  findfile PATRÓN        fd/fdfind/find' '  retro-help             esta ayuda' '  retro-info             versión, tema y herramientas' '  retro-doctor           diagnóstico de dependencias y enlaces' '  retro-theme [TEMA]     seleccionar paleta' '  retro-settings         menú de preferencias' '  retro-update --check   buscar actualizaciones' '  retro-update           actualizar con respaldo' '  retro-backup           crear respaldo' '  retro-backup list      listar respaldos' '  retro-restore ID       restaurar respaldo' '  retro-benchmark [N]    medir Fish y Starship'
+    printf '%s\n' '  retro-profile          perfil de productividad' '  retro-export ARCHIVO   exportar preferencias' '  retro-import ARCHIVO   importar preferencias'
     if test "$emulator" = kitty
         printf '%s\n' '' 'Escritorio KDE: Ctrl+Alt+T abre Kitty si el atajo está configurado.'
     end
