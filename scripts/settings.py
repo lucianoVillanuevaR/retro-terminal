@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import preferences
+import ui
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / 'scripts'
@@ -15,14 +16,22 @@ EMULATORS = {'none': '', 'kitty': 'kitty', 'konsole': 'konsole', 'alacritty': 'a
 FONT_SUPPORT = {'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm', 'xfce'}
 OPACITY_SUPPORT = {'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm'}
 MENU = (
-    ('1', 'Cambiar tema'), ('2', 'Ajustar opacidad'), ('3', 'Cambiar tipografía'),
-    ('4', 'Ajustar tamaño de fuente'), ('5', 'Personalizar prompt'),
-    ('6', 'Herramientas opcionales'), ('7', 'Seleccionar emulador'),
-    ('8', 'Actualizar proyecto'), ('9', 'Ejecutar diagnósticos'),
-    ('10', 'Crear respaldo'), ('11', 'Restaurar respaldo'),
-    ('12', 'Perfil de productividad'), ('13', 'Temas personales'),
-    ('14', 'Exportar preferencias'), ('15', 'Importar preferencias'),
-    ('16', 'Módulos opcionales'), ('0', 'Salir'),
+    ('1', 'Cambiar tema', 'Elegir paleta activa'),
+    ('2', 'Ajustar opacidad', 'Solo emuladores compatibles'),
+    ('3', 'Cambiar tipografía', 'Familia de fuente'),
+    ('4', 'Ajustar tamaño de fuente', 'Puntos de fuente'),
+    ('5', 'Personalizar prompt', 'Estándar o compacto'),
+    ('6', 'Herramientas opcionales', 'Consultar o instalar bajo demanda'),
+    ('7', 'Seleccionar emulador', 'Aplicar integración visual'),
+    ('8', 'Actualizar proyecto', 'Consultar antes de aplicar'),
+    ('9', 'Ejecutar diagnósticos', 'Solo lectura'),
+    ('10', 'Crear respaldo', 'Guardar estado XDG'),
+    ('11', 'Restaurar respaldo', 'Recuperar estado guardado'),
+    ('12', 'Perfil de productividad', 'Cambiar abreviaciones'),
+    ('13', 'Temas personales', 'Crear, editar o importar'),
+    ('14', 'Exportar preferencias', 'Crear archivo portable'),
+    ('15', 'Importar preferencias', 'Validar y aplicar archivo'),
+    ('16', 'Módulos opcionales', 'Consultar y habilitar integraciones'),
 )
 
 
@@ -72,44 +81,53 @@ def show():
 
 
 def choose():
-    if sys.stdin.isatty() and shutil.which('fzf'):
-        choices = '\n'.join(f'{number} {label}' for number, label in MENU) + '\n'
-        result = subprocess.run(['fzf', '--height=80%', '--reverse', '--border', '--prompt=Retro settings > '],
-                                input=choices, text=True, capture_output=True, check=False)
-        return result.stdout.split(' ', 1)[0] if result.returncode == 0 else '0'
-    for number, label in MENU:
-        print(f'{number:>2} {label}')
-    return input('Opción: ').strip()
+    return ui.select(MENU, 'Retro Terminal / Preferencias', stream=sys.stdout)
+
+
+def confirm(message):
+    return input(f'{message} [s/N]: ').strip().casefold() == 's'
 
 
 def menu():
     while True:
         try:
             choice = choose()
-            if choice == '0':
+            if choice is None:
                 return
             if choice == '1':
-                set_value('theme', input('Tema [dark/amber/forest/midnight]: ').strip())
+                value = input('Tema [dark/amber/forest/midnight, Enter para cancelar]: ').strip()
+                if value:
+                    set_value('theme', value)
             elif choice == '2':
-                set_value('opacity', input('Opacidad [0.50-1.0]: ').strip())
+                value = input('Opacidad [0.50-1.0, Enter para cancelar]: ').strip()
+                if value:
+                    set_value('opacity', value)
             elif choice == '3':
-                set_value('font', input('Familia tipográfica: ').strip())
+                value = input('Familia tipográfica (Enter para cancelar): ').strip()
+                if value:
+                    set_value('font', value)
             elif choice == '4':
-                set_value('font-size', input('Tamaño [6-32]: ').strip())
+                value = input('Tamaño [6-32, Enter para cancelar]: ').strip()
+                if value:
+                    set_value('font-size', value)
             elif choice == '5':
-                set_value('prompt', input('Prompt [standard/compact]: ').strip())
+                value = input('Prompt [standard/compact, Enter para cancelar]: ').strip()
+                if value:
+                    set_value('prompt', value)
             elif choice == '6':
                 run(SCRIPTS / 'optional-tools.sh', 'list')
                 name = input('Instalar herramienta opcional (Enter para volver): ').strip()
-                if name and input(f'Instalar {name} con el gestor local y sudo? [s/N]: ').strip().lower() == 's':
+                if name and confirm(f'Instalar {name} con el gestor local y sudo?'):
                     run(SCRIPTS / 'optional-tools.sh', 'install', name)
             elif choice == '7':
                 for name, command in EMULATORS.items():
                     print(f'{name}: {"instalado" if command and shutil.which(command) else "sin emulador" if name == "none" else "no instalado"}')
-                set_value('emulator', input('Emulador: ').strip())
+                value = input('Emulador (Enter para cancelar): ').strip()
+                if value:
+                    set_value('emulator', value)
             elif choice == '8':
                 run(SCRIPTS / 'update.sh', '--check')
-                if input('Aplicar actualización fast-forward? [s/N]: ').strip().lower() == 's':
+                if confirm('Aplicar actualización fast-forward con respaldo?'):
                     run(SCRIPTS / 'update.sh', '--apply')
             elif choice == '9':
                 run(SCRIPTS / 'doctor.sh')
@@ -118,11 +136,13 @@ def menu():
             elif choice == '11':
                 run(sys.executable, SCRIPTS / 'snapshot.py', 'list')
                 identifier = input('Identificador del respaldo (Enter para volver): ').strip()
-                if identifier:
+                if identifier and confirm(f'Restaurar {identifier} después de crear un respaldo?'):
                     run(sys.executable, SCRIPTS / 'snapshot.py', 'restore', identifier)
             elif choice == '12':
                 run(sys.executable, SCRIPTS / 'profile.py', 'list')
-                set_value('profile', input('Perfil [developer/minimal/system/classic]: ').strip())
+                value = input('Perfil [developer/minimal/system/classic, Enter para cancelar]: ').strip()
+                if value:
+                    set_value('profile', value)
             elif choice == '13':
                 run(sys.executable, SCRIPTS / 'theme.py', 'list')
                 action = input('Acción [create/duplicate/set/preview/validate/import/export/reset]: ').strip()
@@ -131,12 +151,17 @@ def menu():
                           'validate': ('Nombre',), 'import': ('Nombre', 'Archivo'),
                           'export': ('Nombre', 'Archivo'), 'reset': ('Nombre',)}
                 if action in fields:
-                    run(sys.executable, SCRIPTS / 'theme.py', action,
-                        *(input(f'{label}: ').strip() for label in fields[action]))
+                    values = [input(f'{label} (Enter para cancelar): ').strip() for label in fields[action]]
+                    if all(values) and (action != 'reset' or confirm(f'Eliminar el tema personal {values[0]}?')):
+                        run(sys.executable, SCRIPTS / 'theme.py', action, *values)
             elif choice == '14':
-                run(sys.executable, SCRIPTS / 'portable.py', 'export', input('Archivo de destino: ').strip())
+                value = input('Archivo de destino (Enter para cancelar): ').strip()
+                if value:
+                    run(sys.executable, SCRIPTS / 'portable.py', 'export', value)
             elif choice == '15':
-                run(sys.executable, SCRIPTS / 'portable.py', 'import', input('Archivo de origen: ').strip())
+                value = input('Archivo de origen (Enter para cancelar): ').strip()
+                if value and confirm(f'Importar preferencias desde {value} después de crear un respaldo?'):
+                    run(sys.executable, SCRIPTS / 'portable.py', 'import', value)
             elif choice == '16':
                 run(sys.executable, SCRIPTS / 'modules.py', 'list')
                 action = input('Acción [status/deps/enable/disable/install, Enter para volver]: ').strip()
@@ -144,7 +169,7 @@ def menu():
                     name = input('Módulo: ').strip()
                     if action == 'install':
                         run(sys.executable, SCRIPTS / 'modules.py', 'deps', name)
-                        if input('Instalar con el gestor local y sudo? [s/N]: ').strip().lower() != 's':
+                        if not confirm('Instalar con el gestor local y sudo?'):
                             continue
                         run(sys.executable, SCRIPTS / 'modules.py', 'install', name, '--yes')
                     else:

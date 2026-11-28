@@ -16,7 +16,7 @@ function __retro_snapshot_ids
         test -f "$entry"; and basename (dirname "$entry")
     end
 end
-complete -c retro-theme -f -n 'not __fish_seen_subcommand_from list preview validate create duplicate set export import reset' -a 'list preview validate create duplicate set export import reset (__retro_theme_names)'
+complete -c retro-theme -f -n 'not __fish_seen_subcommand_from list choose preview validate create duplicate set export import reset' -a 'list preview validate create duplicate set export import reset (__retro_theme_names)'
 complete -c retro-theme -f -n '__fish_seen_subcommand_from preview validate reset export' -a '(__retro_theme_names)'
 complete -c retro-theme -f -n '__fish_seen_subcommand_from duplicate' -a '(__retro_theme_names)'
 complete -c retro-theme -f -n '__fish_seen_subcommand_from set' -a '(__retro_theme_names) background background_alt foreground foreground_dim black red green yellow blue magenta cyan white bright_black bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan bright_white'
@@ -35,11 +35,17 @@ complete -c retro-settings -f -n '__fish_seen_subcommand_from opacity' -a '0.50 
 complete -c retro-backup -f -a 'create list'
 complete -c retro-restore -f -a '(__retro_snapshot_ids)'
 complete -c retro-update -l check -d 'Consultar actualizaciones'
+complete -c retro-update -l apply -d 'Aplicar actualización con respaldo'
+complete -c retro-update -l dry-run -d 'Consultar sin aplicar'
 complete -c retro-update -l recover -d 'Recuperar configuraciones tras interrupción'
 complete -c retro-benchmark -f -a '1 2 3 5 10 20'
 complete -c retro-export -F
 complete -c retro-import -F
 complete -c retro -f -a 'list search run settings theme profile module info doctor backup restore export import update benchmark help'
+complete -c retro -f -n '__fish_seen_subcommand_from run theme' -a '(__retro_theme_names) list preview validate create duplicate set export import reset'
+complete -c retro -f -n '__fish_seen_subcommand_from run profile' -a 'list show developer minimal system classic'
+complete -c retro -f -n '__fish_seen_subcommand_from run module' -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
+complete -c retro -f -n '__fish_seen_subcommand_from run update' -a '--check --apply --dry-run --recover'
 complete -c retro-module -f -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
 complete -c retro-module -l yes -d 'Autorizar instalación con el gestor local'
 for command in retro-help retro-info retro-doctor

@@ -15,8 +15,8 @@ function retro --description 'Paleta de comandos Retro Terminal'
                 set choice $argv[2]
                 set arguments $argv[3..-1]
             case '*'
-                echo 'Uso: retro [list|search TEXTO|run COMANDO [ARGUMENTOS]]' >&2
-                return 2
+                set choice $argv[1]
+                set arguments $argv[2..-1]
         end
     else
         set choice (python3 "$root/scripts/palette.py" choose)
@@ -29,7 +29,7 @@ function retro --description 'Paleta de comandos Retro Terminal'
     else if contains -- $choice atuin delta lazydocker tldr dust duf procs jq yq hyperfine
         retro-module run $choice $arguments
     else
-        echo "Comando desconocido: $choice" >&2
+        echo "Comando desconocido: $choice. Usa 'retro list' para ver las opciones." >&2
         return 2
     end
 end

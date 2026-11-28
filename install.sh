@@ -42,18 +42,59 @@ while (($#)); do
     shift
 done
 if [[ -z $mode ]]; then
-    printf 'Emuladores detectados:\n'; list_emulators
-    printf '1 Completa  2 Mínima  3 Núcleo  4 Configuraciones  5 Tema\n6 Respaldo  7 Restaurar  8 Verificar  9 Desinstalar  0 Salir\nOpción: '
-    read -r choice
+    menu_width=${COLUMNS:-80}
+    [[ $menu_width =~ ^[0-9]+$ ]] || menu_width=80
+    (( menu_width > 60 )) && menu_width=60
+    (( menu_width < 24 )) && menu_width=24
+    printf -v menu_rule '%*s' "$menu_width" ''
+    if (( menu_width < 30 )); then
+        printf 'Retro / Instalación\n'
+    else
+        printf 'Retro Terminal / Instalación\n'
+    fi
+    printf '%s\n' "${menu_rule// /-}"
+    printf 'Emuladores detectados:\n'
+    if (( menu_width < 32 )); then
+        for detected in kitty konsole alacritty ghostty wezterm xfce; do
+            emulator_command "$detected"
+            if command -v "$REPLY" >/dev/null 2>&1; then
+                printf '%s: sí\n' "$detected"
+            else
+                printf '%s: no\n' "$detected"
+            fi
+        done
+    else
+        list_emulators
+    fi
+    if (( menu_width < 52 )); then
+        printf '%s\n' \
+        '1. Completa' '2. Mínima' '3. Núcleo' '4. Configuraciones' \
+        '5. Tema' '6. Respaldo' '7. Restaurar' '8. Verificar' \
+        '9. Desinstalar' '0. Cancelar'
+    else
+        printf '%s\n' \
+        '1. Completa          Núcleo e integraciones opcionales' \
+        '2. Mínima            Núcleo y emulador seleccionado' \
+        '3. Núcleo            Fish y Starship sin emulador' \
+        '4. Configuraciones   Aplicar sin instalar paquetes' \
+        '5. Tema              Elegir paleta integrada' \
+        '6. Respaldo          Guardar configuraciones gestionadas' \
+        '7. Restaurar         Recuperar configuraciones' \
+        '8. Verificar         Diagnosticar instalación' \
+        '9. Desinstalar       Retirar enlaces gestionados' \
+        '0. Cancelar'
+    fi
+    printf 'Opción: '
+    read -r choice || exit 0
     case $choice in
         1) mode=full;; 2) mode=minimal;; 3) mode=minimal; emulator=none; emulator_explicit=1;; 4) mode=full; config_only=1;;
-        5) printf 'Tema (dark/amber/forest/midnight): '; read -r theme_choice; mode=theme;;
+        5) printf 'Tema (dark/amber/forest/midnight, Enter para cancelar): '; read -r theme_choice || exit 0; [[ -n $theme_choice ]] || exit 0; mode=theme;;
         6) mode=backup;; 7) mode=restore;; 8) mode=check;; 9) mode=uninstall;;
         0) exit;; *) fail 'Opción inválida';;
     esac
     if [[ ( $mode == full || $mode == minimal ) && $choice != 3 ]]; then
         printf 'Emulador (kitty recomendado, konsole, alacritty, ghostty, wezterm, xfce, none) [kitty]: '
-        read -r emulator_choice
+        read -r emulator_choice || exit 0
         emulator=${emulator_choice:-${emulator:-kitty}}
         emulator_explicit=1
     fi

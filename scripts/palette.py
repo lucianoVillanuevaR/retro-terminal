@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Searchable command catalog for the Fish retro entry point."""
 import argparse
-import os
-import shutil
-import subprocess
 import sys
 
 import modules
 import preferences
+import ui
 
 COMMANDS = (
     ('settings', 'Preferencias', 'Tema, emulador, fuente y prompt'),
@@ -42,35 +40,14 @@ def search(term):
 
 
 def display(items, stream):
-    for index, (key, title, description) in enumerate(items, 1):
-        print(f'{index:>2}. {key:<12} {title} — {description}', file=stream)
+    ui.display([(key, f'retro {key}', f'{title}: {description}') for key, title, description in items],
+               'Retro Terminal / Comandos', stream)
 
 
 def choose(items):
     if not items:
         raise ValueError('No hay comandos que coincidan con la búsqueda')
-    if sys.stdin.isatty() and shutil.which('fzf'):
-        lines = '\n'.join(f'{key}\t{title} — {description}' for key, title, description in items) + '\n'
-        result = subprocess.run(['fzf', '--height=80%', '--reverse', '--border', '--delimiter=\t',
-                                 '--with-nth=2', '--prompt=Retro > '], input=lines, text=True,
-                                capture_output=True, check=False)
-        return result.stdout.split('\t', 1)[0] if result.returncode == 0 else None
-    current = items
-    while True:
-        display(current, sys.stderr)
-        print('Número, /texto para buscar, 0 para salir: ', end='', file=sys.stderr, flush=True)
-        answer = sys.stdin.readline().strip()
-        if answer in ('', '0'):
-            return None
-        if answer.startswith('/'):
-            current = search(answer[1:])
-            if not current:
-                print('Sin coincidencias; se muestra el catálogo completo.', file=sys.stderr)
-                current = items
-            continue
-        if answer.isdigit() and 1 <= int(answer) <= len(current):
-            return current[int(answer) - 1][0]
-        print('Opción inválida. Escribe un número de la lista.', file=sys.stderr)
+    return ui.select(items, 'Retro Terminal / Comandos')
 
 
 def main():

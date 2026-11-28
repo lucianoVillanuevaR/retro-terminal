@@ -150,7 +150,7 @@ def import_palette(file):
 
 
 def main():
-    if len(sys.argv) == 2 and sys.argv[1] not in ('list', '-h', '--help') and sys.argv[1] not in ('preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
+    if len(sys.argv) == 2 and sys.argv[1] not in ('list', '-h', '--help') and sys.argv[1] not in ('choose', 'preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
         try:
             select(sys.argv[1])
         except (ValueError, OSError, tomllib.TOMLDecodeError) as exc:
@@ -158,7 +158,7 @@ def main():
         return
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action')
-    for action in ('list', 'preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
+    for action in ('list', 'choose', 'preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
         p = sub.add_parser(action)
         if action in ('preview', 'validate', 'create', 'export', 'reset'):
             p.add_argument('name')
@@ -176,6 +176,13 @@ def main():
         if args.action == 'list':
             for name in names():
                 print(f'{"*" if active() == name else " "} {name:<32} {palette(name)["name"]}')
+        elif args.action == 'choose':
+            import ui
+            current = active()
+            entries = [(name, name, ('Activo' if name == current else palette(name)['name'])) for name in names()]
+            chosen = ui.select(entries, 'Retro Terminal / Temas')
+            if chosen:
+                print(chosen)
         elif args.action == 'preview':
             preview(args.name)
         elif args.action == 'validate':
