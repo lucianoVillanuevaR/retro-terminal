@@ -12,6 +12,7 @@ fish_link=$(readlink "$XDG_CONFIG_HOME/fish/config.fish")
 starship_link=$(readlink "$XDG_CONFIG_HOME/starship.toml")
 if command -v fish >/dev/null && command -v starship >/dev/null; then
     for terminal in kitty vscode unknown; do
+        # shellcheck disable=SC2016 # La expansión corresponde a Fish, no a Bash.
         output=$(TERM_PROGRAM=$terminal fish -ic 'printf "STARSHIP=%s\n" "$STARSHIP_CONFIG"; functions -q fish_prompt; and echo PROMPT_OK')
         [[ $output == *"STARSHIP=$XDG_CONFIG_HOME/retro-terminal/current/starship.toml"* ]]
         [[ $output == *PROMPT_OK* ]]

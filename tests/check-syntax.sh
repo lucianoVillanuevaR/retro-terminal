@@ -10,7 +10,12 @@ for p in pathlib.Path('scripts').glob('*.py'):
     ast.parse(p.read_text(),filename=str(p))
 print('Python: OK')
 PYCODE
-if command -v shellcheck >/dev/null; then shellcheck install.sh scripts/*.sh tests/*.sh; else echo 'ShellCheck no disponible'; fi
+if command -v shellcheck >/dev/null; then
+    # Las rutas de source se calculan desde el propio script.
+    shellcheck -e SC1091 install.sh scripts/*.sh tests/*.sh
+else
+    echo 'ShellCheck no disponible'
+fi
 if command -v fish >/dev/null; then fish -n config/fish/config.fish config/fish/conf.d/*.fish config/fish/functions/*.fish; fi
 python3 - <<'PY'
 import pathlib,tomllib,json,configparser

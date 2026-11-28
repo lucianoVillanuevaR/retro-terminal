@@ -37,7 +37,11 @@ for alternatives in 'bat batcat' 'fd fdfind'; do
     ((found)) || missing "$alternatives" 'no instalado'
 done
 for tool in fastfetch btop lazygit yazi nvim tmux; do
-    command -v "$tool" >/dev/null 2>&1 && report "$tool" 'opcional instalado' || report "$tool" 'opcional ausente'
+    if command -v "$tool" >/dev/null 2>&1; then
+        report "$tool" 'opcional instalado'
+    else
+        report "$tool" 'opcional ausente'
+    fi
 done
 if command -v fc-match >/dev/null 2>&1; then
     family=$(fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono')
@@ -48,7 +52,11 @@ fi
 login_shell=$(getent passwd "$(id -un)" | awk -F: '{print $7}' || true)
 report 'Shell login' "${login_shell:-desconocida}"
 report 'Shell entorno' "${SHELL:-desconocida}"
-[[ -f $STATE_DIR/login-shell-previous ]] && report 'Shell reversible' 'cambio gestionado' || report 'Shell reversible' 'sin cambio gestionado'
+if [[ -f $STATE_DIR/login-shell-previous ]]; then
+    report 'Shell reversible' 'cambio gestionado'
+else
+    report 'Shell reversible' 'sin cambio gestionado'
+fi
 list_emulators
 for emulator in kitty konsole alacritty ghostty wezterm xfce; do
     emulator_command "$emulator"

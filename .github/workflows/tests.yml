@@ -15,7 +15,7 @@ jobs:
       - name: Dependencias de prueba
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty shellcheck
       - uses: actions/checkout@v4
       - name: Pruebas
         run: |
@@ -33,7 +33,7 @@ jobs:
     steps:
       - name: Dependencias de prueba
         run: |
-          pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty
+          pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty shellcheck
       - uses: actions/checkout@v4
       - name: Pruebas
         run: |

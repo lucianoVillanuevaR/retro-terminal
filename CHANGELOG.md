@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Corregida la selección de Fish para `chsh`: acepta únicamente rutas registradas en `/etc/shells` que resuelven al mismo ejecutable, incluso con enlaces simbólicos o diferencias entre `/usr/bin` y `/usr/sbin`.
+- La restauración valida de nuevo la shell anterior y rechaza shells no registradas o cambiadas externamente.
+- Añadidas pruebas de regresión de rutas equivalentes y ShellCheck como dependencia del CI Debian/Arch.
+
 ## 0.4.0 - 2026-11-28
 
 - Diagnóstico `retro-doctor` de dependencias, versiones, fuente, shell, emuladores y enlaces.
