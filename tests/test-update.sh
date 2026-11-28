@@ -52,4 +52,19 @@ grep -q 'fast-forward disponible' "$test_home/check.log"
 [[ -f $(find "$XDG_STATE_HOME/retro-terminal/snapshots" -name snapshot.json -print -quit) ]]
 [[ ! -e $HOME/sudo-called ]]
 [[ -z $(git -C "$test_home/checkout" status --porcelain) ]]
+snapshot_file=$(find "$XDG_STATE_HOME/retro-terminal/snapshots" -name snapshot.json -print -quit)
+snapshot_id=$(basename "$(dirname "$snapshot_file")")
+printf '%s\n' "$snapshot_id" > "$XDG_STATE_HOME/retro-terminal/update-pending"
+if "$test_home/checkout/scripts/update.sh" --check > "$test_home/pending.log" 2>&1; then
+    echo 'Se consultó una actualización incompleta sin diagnosticarla' >&2; exit 1
+fi
+grep -q 'retro-update --recover' "$test_home/pending.log"
+"$test_home/checkout/scripts/update.sh" --recover > "$test_home/recover.log"
+[[ ! -e $XDG_STATE_HOME/retro-terminal/update-pending ]]
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
+mkfifo "$XDG_STATE_HOME/retro-terminal/update-pending"
+if "$test_home/checkout/scripts/update.sh" --check > "$test_home/fifo.log" 2>&1; then
+    echo 'Se aceptó un marcador FIFO' >&2; exit 1
+fi
+grep -q 'Marcador de actualización inválido' "$test_home/fifo.log"
 printf 'Actualización limpia, fast-forward, respaldo y funciones nuevas: OK\n'

@@ -2,7 +2,9 @@
 """Portable, versioned Retro Terminal preferences."""
 import argparse
 import json
+import os
 from pathlib import Path
+import stat
 import sys
 import tomllib
 
@@ -10,6 +12,17 @@ import preferences
 import theme
 
 KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity')
+
+
+def read_limited(source, limit):
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError('El archivo de intercambio no es regular')
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError('El archivo de intercambio excede el tamaño permitido')
+    return raw.decode('utf-8')
 
 
 def pairs(items):
@@ -50,23 +63,20 @@ def validate(data):
 
 
 def export(target):
-    if target.exists() or target.is_symlink():
-        raise ValueError('El destino ya existe')
     name = theme.active()
     if not name or not theme.managed():
         raise ValueError('No hay tema activo gestionado')
     prefs = {key: preferences.read(key) for key in KEYS if preferences.read(key)}
     data = {'format': 'retro-terminal', 'version': 1, 'preferences': prefs,
             'theme': {'name': name, 'palette': None if name in theme.CHOICES else theme.palette(name)}}
-    target.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
-    target.chmod(0o600)
+    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+        stream.write(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
     print(f'Exportado: {target}')
 
 
 def import_file(source):
-    if source.is_symlink() or not source.is_file() or source.stat().st_size > 16384:
-        raise ValueError('Archivo de intercambio inválido')
-    data = json.loads(source.read_text(), object_pairs_hook=pairs)
+    data = json.loads(read_limited(source, 16384), object_pairs_hook=pairs)
     name, palette = validate(data)
     if not theme.managed():
         raise ValueError('La instalación no está gestionada')
@@ -95,7 +105,7 @@ def main():
             export(args.file)
         else:
             import_file(args.file)
-    except (ValueError, OSError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
+    except (ValueError, OSError, UnicodeError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 

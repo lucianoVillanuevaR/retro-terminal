@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import tomllib
+import stat
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location('theme_builder', ROOT / 'scripts/build-themes.py')
@@ -136,9 +137,14 @@ def preview(name):
 
 def import_palette(file):
     source = Path(file)
-    if source.is_symlink() or not source.is_file() or source.stat().st_size > 8192:
-        raise ValueError('Archivo de tema inválido')
-    data = tomllib.loads(source.read_text())
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError('Archivo de tema inválido')
+        raw = stream.read(8193)
+    if len(raw) > 8192:
+        raise ValueError('Archivo de tema demasiado grande')
+    data = tomllib.loads(raw.decode('utf-8'))
     builder.validate_palette(data)
     return data
 
@@ -187,9 +193,9 @@ def main():
         elif args.action == 'export':
             data = palette(args.name)
             target = Path(args.file)
-            if target.exists() or target.is_symlink():
-                raise ValueError('El destino ya existe')
-            target.write_text(builder.palette_toml(data))
+            descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+                stream.write(builder.palette_toml(data))
         elif args.action == 'import':
             save(args.name, import_palette(args.source))
         elif args.action == 'reset':
@@ -202,7 +208,7 @@ def main():
             shutil.rmtree(directory)
         else:
             parser.print_help(); return
-    except (ValueError, OSError, tomllib.TOMLDecodeError) as exc:
+    except (ValueError, OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 

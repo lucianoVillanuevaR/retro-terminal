@@ -2,10 +2,25 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 action=${1:---apply}
-[[ $action == --apply || $action == --check || $action == --dry-run ]] || fail 'Uso: retro-update [--check|--apply]'
+[[ $action == --apply || $action == --check || $action == --dry-run || $action == --recover ]] || fail 'Uso: retro-update [--check|--apply|--recover]'
 command -v git >/dev/null || fail 'Git es necesario para actualizar.'
 [[ -d $ROOT/.git ]] || fail 'El repositorio no es un clon Git.'
 [[ $(git -C "$ROOT" branch --show-current) == main ]] || fail 'Actualiza desde la rama main.'
+pending=$STATE_DIR/update-pending
+[[ ! -L $pending ]] || fail 'El marcador de actualización es un enlace inesperado.'
+if [[ -e $pending ]]; then
+    [[ -f $pending && $(stat -c %s -- "$pending") -le 128 ]] || fail 'Marcador de actualización inválido.'
+    identifier=$(< "$pending")
+    [[ $identifier =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$ ]] || fail 'Marcador de actualización inválido.'
+    if [[ $action == --recover ]]; then
+        python3 "$ROOT/scripts/snapshot.py" restore "$identifier"
+        rm -- "$pending"
+        log 'Configuraciones recuperadas tras actualización interrumpida.'
+        exit
+    fi
+    fail "Actualización incompleta. Ejecuta retro-update --recover (respaldo $identifier)."
+fi
+[[ $action != --recover ]] || fail 'No hay actualización interrumpida.'
 dirty=$(git -C "$ROOT" status --porcelain --untracked-files=all)
 if [[ -n $dirty ]]; then
     if [[ $action == --apply ]]; then
@@ -45,10 +60,18 @@ done
 ((${#emulators[@]})) || emulators=(none)
 snapshot=$(python3 "$ROOT/scripts/snapshot.py" create --label pre-update)
 log "$snapshot"
+identifier=${snapshot##* }
+umask 077
+printf '%s\n' "$identifier" > "$pending"
+trap 'code=$?; if (( code != 0 )); then log "Actualización interrumpida. Usa retro-update --recover (respaldo $identifier)."; fi' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 git -C "$ROOT" merge --ff-only FETCH_HEAD
 args=(--config-only)
 [[ $mode == minimal ]] && args+=(--minimal)
 for name in "${emulators[@]}"; do
     RETRO_PRESERVE_SELECTION=1 "$ROOT/install.sh" "${args[@]}" --emulator "$name"
 done
+rm -- "$pending"
+trap - EXIT INT TERM
 log "Retro Terminal actualizado a $(cat "$ROOT/VERSION"). Tema, emulador y preferencias conservados."

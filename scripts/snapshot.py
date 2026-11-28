@@ -29,6 +29,25 @@ EMULATOR_PATHS = {
     'wezterm': CONFIG_HOME / 'wezterm/wezterm.lua',
     'xfce': CONFIG_HOME / 'xfce4/terminal/terminalrc',
 }
+GENERATED_PREFS = {'kitty.conf', 'konsole.profile', 'konsole.colorscheme',
+                   'alacritty.toml', 'alacritty.wrapper.toml', 'ghostty.conf',
+                   'ghostty.wrapper', 'wezterm.lua', 'wezterm.wrapper.lua',
+                   'xfce-terminalrc'}
+
+
+def validate_preference_file(path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 131072:
+        raise ValueError(f'Preferencia de respaldo inválida: {path}')
+    if path.name == '.managed':
+        if path.read_text() != 'Retro Terminal preferences\n':
+            raise ValueError('Marcador de preferencias inválido')
+    elif path.name in preferences.VALID:
+        preferences.validate(path.name, path.read_text().strip())
+    elif path.name in GENERATED_PREFS:
+        if not path.read_text().startswith((preferences.MARKER, preferences.LUA_MARKER)):
+            raise ValueError(f'Archivo generado no gestionado: {path}')
+    else:
+        raise ValueError(f'Archivo ajeno en preferencias: {path.name}')
 
 
 def managed_paths():
@@ -58,6 +77,8 @@ def ensure_snapshots():
 
 
 def create(label='manual'):
+    if not isinstance(label, str) or len(label) > 100 or any(c in label for c in '\r\n\x00'):
+        raise ValueError('Etiqueta de respaldo inválida')
     paths = managed_paths()
     theme = theme_name()
     ensure_snapshots()
@@ -70,8 +91,7 @@ def create(label='manual'):
             preferences.prepare()
             prefs.mkdir(mode=0o700)
             for source in preferences.DIR.iterdir():
-                if source.is_symlink() or not source.is_file():
-                    raise ValueError(f'Preferencia inesperada: {source}')
+                validate_preference_file(source)
                 target = prefs / source.name
                 shutil.copyfile(source, target)
                 target.chmod(0o600)
@@ -109,11 +129,17 @@ def load(identifier):
     if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}', identifier):
         raise ValueError('Identificador de respaldo inválido')
     source = SNAPSHOTS / identifier
-    if source.is_symlink() or (source / 'snapshot.json').is_symlink() or not (source / 'snapshot.json').is_file():
+    if STATE_DIR.is_symlink() or SNAPSHOTS.is_symlink() or source.is_symlink() or not source.is_dir() or (source / 'snapshot.json').is_symlink() or not (source / 'snapshot.json').is_file() or (source / 'snapshot.json').stat().st_size > 32768:
         raise ValueError('Respaldo no encontrado')
     data = json.loads((source / 'snapshot.json').read_text())
-    if data.get('version') != 1 or data.get('theme') not in themes.CHOICES and not themes.NAME.fullmatch(str(data.get('theme', ''))):
+    if not isinstance(data, dict) or set(data) != {'version', 'label', 'theme', 'mode', 'emulators', 'selected_emulator', 'managed_files'}:
         raise ValueError('Formato de respaldo inválido')
+    if type(data['version']) is not int or data['version'] != 1 or not isinstance(data['theme'], str) or not themes.NAME.fullmatch(data['theme']):
+        raise ValueError('Formato de respaldo inválido')
+    if not isinstance(data['label'], str) or len(data['label']) > 100 or any(c in data['label'] for c in '\r\n\x00'):
+        raise ValueError('Etiqueta de respaldo inválida')
+    if not isinstance(data['managed_files'], list) or any(not isinstance(path, str) for path in data['managed_files']):
+        raise ValueError('Inventario de respaldo inválido')
     if data['theme'] not in themes.CHOICES:
         source_palette = source / 'personal-theme.toml'
         if source_palette.is_symlink() or not source_palette.is_file():
@@ -121,7 +147,7 @@ def load(identifier):
         themes.import_palette(source_palette)
     if data.get('mode') not in ('minimal', 'full') or data.get('selected_emulator') not in ('none', *EMULATOR_PATHS):
         raise ValueError('Preferencias de respaldo inválidas')
-    if not isinstance(data.get('emulators'), list) or any(x not in EMULATOR_PATHS for x in data['emulators']):
+    if not isinstance(data.get('emulators'), list) or any(not isinstance(x, str) or x not in EMULATOR_PATHS for x in data['emulators']):
         raise ValueError('Emuladores de respaldo inválidos')
     prefs = source / 'preferences'
     if prefs.is_symlink():
@@ -130,10 +156,7 @@ def load(identifier):
         if not prefs.is_dir():
             raise ValueError('Preferencias de respaldo inválidas')
         for path in prefs.iterdir():
-            if path.is_symlink() or not path.is_file():
-                raise ValueError(f'Preferencia de respaldo inválida: {path}')
-            if path.name in preferences.VALID:
-                preferences.validate(path.name, path.read_text().strip())
+            validate_preference_file(path)
     return source, data
 
 
@@ -180,10 +203,10 @@ def main():
         if args.action == 'create':
             create(args.label)
         elif args.action == 'list':
-            if SNAPSHOTS.is_dir():
+            if SNAPSHOTS.is_dir() and not SNAPSHOTS.is_symlink() and not STATE_DIR.is_symlink():
                 for path in sorted(SNAPSHOTS.iterdir(), reverse=True):
-                    if path.is_dir() and (path / 'snapshot.json').is_file():
-                        data = json.loads((path / 'snapshot.json').read_text())
+                    if path.is_dir() and not path.is_symlink() and re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}', path.name):
+                        _, data = load(path.name)
                         print(path.name, data.get('label', ''), data.get('theme', ''))
         else:
             if not args.identifier:
