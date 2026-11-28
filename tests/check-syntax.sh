@@ -59,9 +59,13 @@ if command -v kitty >/dev/null; then
     trap 'rm -rf -- "$tmp"' EXIT
     mkdir -p "$tmp/kitty" "$tmp/retro-terminal"
     mkdir -p "$tmp/retro-terminal/preferences"
-    printf '# Managed by Retro Terminal preferences\n' > "$tmp/retro-terminal/preferences/kitty.conf"
     cp config/kitty/kitty.conf config/kitty/colors.conf config/kitty/keybindings.conf "$tmp/kitty/"
     cp config/kitty/font-fallback.conf "$tmp/kitty/font.conf"
     ln -s "$PWD/themes/retro-dark" "$tmp/retro-terminal/current"
+    kitty_output=$(kitty +runpy "from kitty.config import load_config; b=[]; load_config('$tmp/kitty/kitty.conf',accumulate_bad_lines=b); assert not b; print('Kitty sin preferencias: OK')" 2>&1)
+    [[ $kitty_output == *'Kitty sin preferencias: OK'* && $kitty_output != *'Could not find included config file'* ]]
+    printf '# Managed by Retro Terminal preferences\nbackground_opacity 0.85\n' > "$tmp/retro-terminal/preferences/kitty.conf"
+    kitty +runpy "from kitty.config import load_config; b=[]; o=load_config('$tmp/kitty/kitty.conf',accumulate_bad_lines=b); assert not b; assert o.background_opacity == 0.85"
+    printf '# Managed by Retro Terminal preferences\n' > "$tmp/retro-terminal/preferences/kitty.conf"
     kitty +runpy "from kitty.config import load_config; b=[]; o=load_config('$tmp/kitty/kitty.conf',accumulate_bad_lines=b); print('Kitty OK:',o.background_opacity,o.font_size,o.window_padding_width); assert not b; assert o.font_size == 13.0; assert o.background_opacity == 0.9"
 fi
