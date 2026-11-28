@@ -29,7 +29,10 @@ jobs:
           ./tests/test-portable.sh
           ./tests/test-preferences-bootstrap.sh
           ./tests/test-migration.sh
+          ./tests/test-migration-060.sh
           ./tests/test-update.sh
+          ./tests/test-modules.sh
+          ./tests/test-audit.sh
 
   arch-linux:
     runs-on: ubuntu-latest
@@ -54,4 +57,7 @@ jobs:
           ./tests/test-portable.sh
           ./tests/test-preferences-bootstrap.sh
           ./tests/test-migration.sh
+          ./tests/test-migration-060.sh
           ./tests/test-update.sh
+          ./tests/test-modules.sh
+          ./tests/test-audit.sh

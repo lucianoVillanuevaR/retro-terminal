@@ -1,6 +1,6 @@
 # Retro Terminal
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.6.0 añade perfiles de productividad, preferencias portables, temas personales y completado nativo de Fish.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.7.0 añade una paleta de comandos y módulos optativos de productividad.
 
 ## Características y tecnologías
 
@@ -145,6 +145,27 @@ Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. El pr
 
 `retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14` y `--set emulator konsole` y `--set profile system`. El menú también permite gestionar temas personales, perfiles y archivos portables. El prompt compacto conserva dos líneas y módulos condicionales.
 
+`retro` abre la paleta central: busca por nombre o descripción con fzf, o usa `/texto` y números si fzf falta. `retro list` enumera acciones; `retro search texto` filtra; `retro run doctor` y `retro run theme list` invocan los comandos existentes. La paleta muestra herramientas optativas solo cuando están habilitadas e instaladas. El tema activo colorea fzf cuando Fish lo permite. Los menús usan texto legible sin Nerd Font.
+
+### Módulos opcionales
+
+`retro-module list` muestra estado e instalación; `retro-module status jq` consulta uno; `retro-module deps delta` muestra el ejecutable, paquete y versión disponible en el gestor local. `retro-module enable jq` y `disable jq` cambian únicamente una preferencia XDG. `retro-module run jq --version` ejecuta un módulo activo; también se accede mediante `retro run jq --version`. `retro-settings --module list` y su menú ofrecen las mismas operaciones.
+
+| Módulo | Debian 13 | Arch Linux | Perfil afín |
+| --- | --- | --- | --- |
+| Atuin | `atuin` | `atuin` | developer |
+| Delta | `git-delta` | `git-delta` | developer |
+| Lazydocker | No disponible en APT local | `lazydocker` | developer |
+| TLDR | `tealdeer` | `tealdeer` | minimal |
+| Dust | `du-dust` | `dust` | system |
+| Duf | `duf` | `duf` | system |
+| Procs | `procs` | `procs` | system |
+| jq | `jq` | `jq` | developer |
+| yq | `yq` | `yq` | developer |
+| Hyperfine | `hyperfine` | `hyperfine` | developer |
+
+Los nombres Debian se comprobaron con APT de Debian 13 y los de Arch con el [índice oficial de paquetes](https://archlinux.org/packages/). El gestor local decide la disponibilidad real antes de instalar. `retro-module install NOMBRE --yes` es la única vía de instalación de estos módulos y requiere autorización explícita; habilitar un módulo nunca instala paquetes. Atuin se ofrece como búsqueda local bajo demanda, sin `init` automático ni sincronización. Delta usa los colores rojo y verde del tema activo al mostrar `git diff`. No se inician procesos ni se consulta la red al abrir Fish.
+
 | Integración | Opacidad | Familia y tamaño de fuente |
 | --- | --- | --- |
 | Kitty | Sí | Sí |
@@ -193,13 +214,14 @@ Tras pasar de una versión anterior a 0.6.0, incorpora los comandos nuevos una s
 ```fish
 retro-update --check      # consulta origin/main sin aplicar nada
 retro-update              # crea respaldo y actualiza con fast-forward
+retro-update --recover    # recupera preferencias tras una actualización interrumpida
 retro-backup              # guarda selección, preferencias y copias de configuraciones
 retro-backup list         # enumera respaldos disponibles
 retro-restore ID          # recupera preferencias, tema e integraciones
 retro-benchmark 5         # mide inicio de Fish e inicializaciones
 ```
 
-`retro-update` requiere un clon Git en `main`, remoto `origin`, instalación gestionada y árbol de trabajo limpio para aplicar. Consulta el remoto solo al ejecutarlo, comprueba que el avance sea fast-forward, crea un respaldo, actualiza y vuelve a enlazar funciones y configuraciones con `--config-only`. No instala paquetes nuevos. Conserva tema, emulador seleccionado, prompt, preferencias y demás integraciones gestionadas. `--check` informa incluso si hay cambios locales, sin modificarlos; la aplicación los rechaza.
+`retro-update` requiere un clon Git en `main`, remoto `origin`, instalación gestionada y árbol de trabajo limpio para aplicar. Consulta el remoto solo al ejecutarlo, comprueba que el avance sea fast-forward, crea un respaldo, actualiza y vuelve a enlazar funciones y configuraciones con `--config-only`. No instala paquetes nuevos. Conserva tema, emulador seleccionado, prompt, preferencias y demás integraciones gestionadas. `--check` informa incluso si hay cambios locales, sin modificarlos; la aplicación los rechaza. Si se interrumpe después del respaldo, un marcador XDG bloquea nuevas actualizaciones hasta ejecutar `retro-update --recover`; la recuperación restaura el respaldo y no revierte Git.
 
 `retro-restore` crea primero un respaldo del estado actual, verifica el respaldo elegido y restaura el tema, las preferencias y las integraciones sobre la versión actual del repositorio. Las copias de archivos gestionados dentro del respaldo quedan disponibles para recuperación manual; no revierte commits Git ni sobrescribe archivos del repositorio. Los respaldos se guardan en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/snapshots/`. `retro-benchmark` ejecuta muestras locales de Fish, Starship, zoxide y fzf; no consulta la red.
 
@@ -236,7 +258,7 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, perfiles, temas personales, completado, respaldos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0 y 0.6.0, perfiles, temas personales, completado, respaldos, módulos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; sigue la [guía manual de CachyOS](docs/cachyos-validation.md). La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
@@ -248,4 +270,4 @@ GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simu
 
 `VERSION` indica la versión del proyecto; el enlace XDG `retro-terminal/current` identifica el tema activo. `config/` contiene configuraciones por programa; `themes/retro-*/` contiene las cuatro paletas fuente y sus formatos generados; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones; `assets/screenshots/` queda vacío hasta disponer de capturas reales. `AGENTS.md` define convenciones de mantenimiento.
 
-La compatibilidad Arch/CachyOS está prevista por el instalador y sus nombres de paquetes, pero esta sesión solo ha verificado Debian 13.
+La compatibilidad Arch/CachyOS está prevista por el instalador y sus nombres de paquetes. Las pruebas locales de esta versión se ejecutaron en Debian 13; la validación real en CachyOS queda pendiente.

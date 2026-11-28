@@ -25,10 +25,10 @@ tar -C "$root" --exclude=.git -cf - . | tar -C "$work/v050" -xf -
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/font_size") == 14 ]]
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/opacity") == 0.85 ]]
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$work/v050/themes/retro-forest" ]]
-[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == 0.6.0 ]]
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == $(cat "$root/VERSION") ]]
 [[ $(cat "$XDG_DATA_HOME/fish/fish_history") == history-kept ]]
 [[ -f "$XDG_CONFIG_HOME/retro-terminal/preferences/kitty.conf" ]]
 if command -v kitty >/dev/null; then
     kitty +runpy "from kitty.config import load_config; b=[]; o=load_config('$XDG_CONFIG_HOME/kitty/kitty.conf',accumulate_bad_lines=b); assert not b; assert o.background_opacity == 0.85"
 fi
-printf 'Migración 0.5.0 a 0.6.0: OK\n'
+printf 'Migración 0.5.0 a %s: OK\n' "$(cat "$root/VERSION")"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 - 2026-11-28
+
+- Añadida la paleta `retro` con búsqueda fzf o selección numérica, descripciones y ejecución de comandos existentes.
+- Incorporados diez módulos optativos con estado, dependencias locales, activación XDG e instalación solo con `--yes`; Atuin se limita a búsqueda local bajo demanda y Delta usa colores del tema.
+- Mejorados los menús y completado Fish para paleta, módulos y recuperación.
+- Reforzada la validación de importaciones y respaldos: rechazo de enlaces, archivos ajenos, manifiestos inválidos y tamaños excesivos; exportaciones privadas.
+- Añadida recuperación explícita de preferencias tras una actualización interrumpida.
+- Pruebas de regresión de módulos, auditoría y migración desde 0.6.0; CI Debian/Arch ampliado y guía manual de CachyOS.
+
 ## 0.6.0 - 2026-11-28
 
 - La configuración de Kitty incluye la preferencia XDG mediante `globinclude`; una instalación anterior sin ese archivo deja de emitir la advertencia y una instalación nueva lo crea.

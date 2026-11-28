@@ -26,3 +26,8 @@
 - `retro-export` y `retro-import` usan JSON versionado con lista cerrada de preferencias. Rechazar campos desconocidos, enlaces y datos sensibles; no transportar rutas personales ni emulador entre equipos.
 - Mantener completado nativo Fish para cada comando `retro-*` y sus argumentos. Verificar las opciones visuales contra la implementación real del emulador; no equiparar sombreado con opacidad.
 - La inclusión de preferencias de Kitty debe tolerar instalaciones antiguas sin `preferences/kitty.conf`; la instalación nueva debe crear los archivos XDG de la integración elegida.
+- `retro` reutiliza los comandos existentes y ofrece fzf o menú numérico; los módulos habilitados deben aparecer sin iniciar procesos al cargar Fish.
+- Los módulos opcionales guardan su estado en preferencias XDG; `retro-module install NOMBRE --yes` debe verificar el paquete en el gestor local. Atuin no habilita sincronización ni hooks de historial automáticamente.
+- Las importaciones y respaldos rechazan enlaces, archivos ajenos, campos desconocidos y archivos demasiado grandes. Las exportaciones se crean con permisos 0600.
+- Una actualización interrumpida conserva el respaldo indicado por `update-pending`; `retro-update --recover` restaura el estado antes de permitir otra actualización.
+- El CI de Arch Linux no demuestra compatibilidad completa con CachyOS; documentar los pasos manuales reales sin declarar pruebas no ejecutadas.
