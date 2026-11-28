@@ -20,6 +20,8 @@ VALID = {
     'font_size': lambda v: bool(re.fullmatch(r'(?:[6-9]|[12][0-9]|3[0-2])(?:\.\d)?', v)),
     'font': lambda v: bool(re.fullmatch(r'[\w .+\-]{1,80}', v, re.UNICODE)) and ',' not in v,
 }
+VALID.update({f'module_{name}': lambda value: value in ('on', 'off') for name in
+              ('atuin', 'delta', 'lazydocker', 'tldr', 'dust', 'duf', 'procs', 'jq', 'yq', 'hyperfine')})
 MARKER = '# Managed by Retro Terminal preferences\n'
 LUA_MARKER = '-- Managed by Retro Terminal preferences\n'
 
@@ -31,6 +33,8 @@ def validate(key, value):
 
 def read(key, default=''):
     path = DIR / key
+    if path.is_symlink():
+        raise ValueError(f'Preferencia enlazada inesperadamente: {path}')
     if not path.is_file():
         return default
     value = path.read_text().strip()

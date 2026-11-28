@@ -21,7 +21,8 @@ MENU = (
     ('8', 'Actualizar proyecto'), ('9', 'Ejecutar diagnósticos'),
     ('10', 'Crear respaldo'), ('11', 'Restaurar respaldo'),
     ('12', 'Perfil de productividad'), ('13', 'Temas personales'),
-    ('14', 'Exportar preferencias'), ('15', 'Importar preferencias'), ('0', 'Salir'),
+    ('14', 'Exportar preferencias'), ('15', 'Importar preferencias'),
+    ('16', 'Módulos opcionales'), ('0', 'Salir'),
 )
 
 
@@ -73,7 +74,7 @@ def show():
 def choose():
     if sys.stdin.isatty() and shutil.which('fzf'):
         choices = '\n'.join(f'{number} {label}' for number, label in MENU) + '\n'
-        result = subprocess.run(['fzf', '--height=15', '--reverse', '--prompt=Retro settings > '],
+        result = subprocess.run(['fzf', '--height=80%', '--reverse', '--border', '--prompt=Retro settings > '],
                                 input=choices, text=True, capture_output=True, check=False)
         return result.stdout.split(' ', 1)[0] if result.returncode == 0 else '0'
     for number, label in MENU:
@@ -136,6 +137,18 @@ def menu():
                 run(sys.executable, SCRIPTS / 'portable.py', 'export', input('Archivo de destino: ').strip())
             elif choice == '15':
                 run(sys.executable, SCRIPTS / 'portable.py', 'import', input('Archivo de origen: ').strip())
+            elif choice == '16':
+                run(sys.executable, SCRIPTS / 'modules.py', 'list')
+                action = input('Acción [status/deps/enable/disable/install, Enter para volver]: ').strip()
+                if action in ('status', 'deps', 'enable', 'disable', 'install'):
+                    name = input('Módulo: ').strip()
+                    if action == 'install':
+                        run(sys.executable, SCRIPTS / 'modules.py', 'deps', name)
+                        if input('Instalar con el gestor local y sudo? [s/N]: ').strip().lower() != 's':
+                            continue
+                        run(sys.executable, SCRIPTS / 'modules.py', 'install', name, '--yes')
+                    else:
+                        run(sys.executable, SCRIPTS / 'modules.py', action, name)
             else:
                 print('Opción inválida')
         except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
@@ -150,6 +163,7 @@ def main():
     parser.add_argument('--set', nargs=2, metavar=('AJUSTE', 'VALOR'))
     parser.add_argument('--optional', nargs='+', metavar='ACCIÓN')
     parser.add_argument('--theme', nargs='+', metavar='ARGUMENTO')
+    parser.add_argument('--module', nargs='+', metavar='ARGUMENTO')
     args = parser.parse_args()
     try:
         if args.show:
@@ -160,6 +174,8 @@ def main():
             run(SCRIPTS / 'optional-tools.sh', *args.optional)
         elif args.theme:
             run(sys.executable, SCRIPTS / 'theme.py', *args.theme)
+        elif args.module:
+            run(sys.executable, SCRIPTS / 'modules.py', *args.module)
         else:
             menu()
     except (ValueError, subprocess.CalledProcessError) as exc:

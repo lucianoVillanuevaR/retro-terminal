@@ -1,0 +1,35 @@
+function retro --description 'Paleta de comandos Retro Terminal'
+    set -l root (string replace -r '/config/fish/functions/retro\.fish$' '' -- (realpath (functions --details retro)))
+    set -l choice
+    set -l arguments
+    if test (count $argv) -gt 0
+        switch $argv[1]
+            case list search
+                python3 "$root/scripts/palette.py" $argv
+                return $status
+            case run
+                if test (count $argv) -lt 2
+                    echo 'Uso: retro run COMANDO [ARGUMENTOS]' >&2
+                    return 2
+                end
+                set choice $argv[2]
+                set arguments $argv[3..-1]
+            case '*'
+                echo 'Uso: retro [list|search TEXTO|run COMANDO [ARGUMENTOS]]' >&2
+                return 2
+        end
+    else
+        set choice (python3 "$root/scripts/palette.py" choose)
+        test $status -eq 0; or return $status
+        test -n "$choice"; or return 0
+    end
+    if contains -- $choice settings theme profile module info doctor backup restore export import update benchmark help
+        set -l command retro-$choice
+        $command $arguments
+    else if contains -- $choice atuin delta lazydocker tldr dust duf procs jq yq hyperfine
+        retro-module run $choice $arguments
+    else
+        echo "Comando desconocido: $choice" >&2
+        return 2
+    end
+end

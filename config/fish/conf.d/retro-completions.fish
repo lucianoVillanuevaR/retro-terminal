@@ -26,6 +26,7 @@ complete -c retro-settings -l show -d 'Mostrar preferencias'
 complete -c retro-settings -l set -x -a 'theme profile prompt emulator opacity font font-size'
 complete -c retro-settings -l optional -x -a 'list check install fastfetch btop lazygit yazi neovim tmux'
 complete -c retro-settings -l theme -x -a 'list preview validate create duplicate set export import reset (__retro_theme_names)'
+complete -c retro-settings -l module -x -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from theme' -a '(__retro_theme_names)'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from profile' -a 'developer minimal system classic'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from emulator' -a 'none kitty konsole alacritty ghostty wezterm xfce'
@@ -34,9 +35,13 @@ complete -c retro-settings -f -n '__fish_seen_subcommand_from opacity' -a '0.50 
 complete -c retro-backup -f -a 'create list'
 complete -c retro-restore -f -a '(__retro_snapshot_ids)'
 complete -c retro-update -l check -d 'Consultar actualizaciones'
+complete -c retro-update -l recover -d 'Recuperar configuraciones tras interrupción'
 complete -c retro-benchmark -f -a '1 2 3 5 10 20'
 complete -c retro-export -F
 complete -c retro-import -F
+complete -c retro -f -a 'list search run settings theme profile module info doctor backup restore export import update benchmark help'
+complete -c retro-module -f -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
+complete -c retro-module -l yes -d 'Autorizar instalación con el gestor local'
 for command in retro-help retro-info retro-doctor
     complete -c $command -f
 end
