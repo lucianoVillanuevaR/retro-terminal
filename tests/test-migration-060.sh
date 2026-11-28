@@ -25,7 +25,11 @@ tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/opacity") == 0.85 ]]
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/profile") == system ]]
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$XDG_CONFIG_HOME/retro-terminal/themes/personal" ]]
-cmp "$work/palette-original.toml" "$XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml"
+python3 - "$work/palette-original.toml" "$XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml" <<'PY'
+from pathlib import Path
+import sys
+assert Path(sys.argv[1]).read_bytes() == Path(sys.argv[2]).read_bytes()
+PY
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == $(cat "$root/VERSION") ]]
 [[ $(cat "$XDG_DATA_HOME/fish/fish_history") == history-kept ]]
 python3 "$work/source/scripts/theme.py" validate personal > /dev/null
