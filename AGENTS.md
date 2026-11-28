@@ -25,3 +25,4 @@
 - Los temas personales viven en `${XDG_CONFIG_HOME}/retro-terminal/themes/`. Sus formatos se generan desde `palette.toml` mediante `scripts/build-themes.py`; validar contraste antes de guardar y conservarlos en respaldos.
 - `retro-export` y `retro-import` usan JSON versionado con lista cerrada de preferencias. Rechazar campos desconocidos, enlaces y datos sensibles; no transportar rutas personales ni emulador entre equipos.
 - Mantener completado nativo Fish para cada comando `retro-*` y sus argumentos. Verificar las opciones visuales contra la implementación real del emulador; no equiparar sombreado con opacidad.
+- La inclusión de preferencias de Kitty debe tolerar instalaciones antiguas sin `preferences/kitty.conf`; la instalación nueva debe crear los archivos XDG de la integración elegida.

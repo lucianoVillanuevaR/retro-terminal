@@ -227,19 +227,22 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 ./tests/test-modularity.sh
 ./tests/test-shell.sh
 ./tests/test-settings.sh
+./tests/test-portable.sh
+./tests/test-preferences-bootstrap.sh
+./tests/test-migration.sh
 ./tests/test-update.sh
 ./tests/test-font.sh  # tras instalar la fuente
 ```
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, perfiles, temas personales, completado, respaldos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions ejecuta sintaxis, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, perfiles, temas personales, completado, respaldos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
 - Si falta JetBrains Mono Nerd Font, se usa la fuente monospace del sistema.
 - Si falta una herramienta opcional, su configuración queda lista para cuando la instales; el inicio de Fish no falla.
-- ShellCheck se instala en el CI. Kitty, Fish, TOML y Starship se validan con sus herramientas locales. Los formatos de Konsole y XFCE Terminal se comprueban con un lector INI y con el ciclo de instalación en XDG temporal. En esta sesión Kitty, Konsole y XFCE Terminal están instalados; la conexión gráfica no está disponible para abrir ventanas de Konsole o XFCE Terminal. Alacritty, Ghostty y WezTerm solo tienen verificación estática porque no están instalados.
+- ShellCheck se instala en el CI. Kitty, Fish, TOML y Starship se validan con sus herramientas locales. Los formatos de Konsole y XFCE Terminal se comprueban con un lector INI y con el ciclo de instalación en XDG temporal. En esta sesión se comprobó visualmente la opacidad de Konsole en X11 sobre fondo blanco, comparando 0.5 y 0.9 mediante capturas reales de Spectacle; XFCE Terminal tiene verificación de formato y fuente, sin prueba visual de opacidad. Alacritty, Ghostty y WezTerm solo tienen verificación estática porque no están instalados.
 
 ## Estructura
 

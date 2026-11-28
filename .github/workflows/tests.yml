@@ -17,6 +17,8 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty shellcheck
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Pruebas
         run: |
           ./tests/check-syntax.sh
@@ -25,6 +27,8 @@ jobs:
           ./tests/test-shell.sh
           ./tests/test-settings.sh
           ./tests/test-portable.sh
+          ./tests/test-preferences-bootstrap.sh
+          ./tests/test-migration.sh
           ./tests/test-update.sh
 
   arch-linux:
@@ -38,6 +42,8 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty shellcheck
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Pruebas
         run: |
           ./tests/check-syntax.sh
@@ -46,4 +52,6 @@ jobs:
           ./tests/test-shell.sh
           ./tests/test-settings.sh
           ./tests/test-portable.sh
+          ./tests/test-preferences-bootstrap.sh
+          ./tests/test-migration.sh
           ./tests/test-update.sh

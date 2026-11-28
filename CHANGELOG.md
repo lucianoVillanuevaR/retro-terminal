@@ -2,6 +2,8 @@
 
 ## 0.6.0 - 2026-11-28
 
+- La configuración de Kitty incluye la preferencia XDG mediante `globinclude`; una instalación anterior sin ese archivo deja de emitir la advertencia y una instalación nueva lo crea.
+- Añadidas pruebas de instalación nueva para cada emulador y de migración desde el commit 0.5.0, conservando tema, preferencias e historial.
 - Completado nativo de Fish para comandos, opciones, temas, perfiles, emuladores y respaldos Retro.
 - Perfiles de productividad independientes del tema visual, con abreviaciones condicionales y sin instalación de paquetes.
 - Exportación e importación de preferencias en JSON versionado, validado y sin rutas personales ni datos sensibles.
