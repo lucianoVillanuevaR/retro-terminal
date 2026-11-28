@@ -23,6 +23,8 @@ jobs:
           ./tests/test-install.sh
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
+          ./tests/test-settings.sh
+          ./tests/test-update.sh
 
   arch-linux:
     runs-on: ubuntu-latest
@@ -41,3 +43,5 @@ jobs:
           ./tests/test-install.sh
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
+          ./tests/test-settings.sh
+          ./tests/test-update.sh

@@ -35,6 +35,7 @@ PY
 if command -v starship >/dev/null; then
     for theme in dark amber forest midnight; do
         STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship.toml" starship explain >/dev/null
+        STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship-compact.toml" starship explain >/dev/null
     done
     prompt=$(STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
     [[ $prompt != *'.ssh_symbol'* ]] || { echo 'Prompt Starship contiene módulo literal' >&2; exit 1; }
@@ -44,11 +45,12 @@ if command -v starship >/dev/null; then
 import os,re,subprocess
 from pathlib import Path
 for theme in ('dark','amber','forest','midnight'):
-    env={**os.environ,'STARSHIP_CONFIG':str((Path.cwd()/f'themes/retro-{theme}/starship.toml').resolve())}
-    output=subprocess.check_output(['starship','prompt'],env=env,text=True)
-    plain=re.sub(r'\x1b\[[0-9;]*[A-Za-z]','',output)
-    lines=plain.splitlines()
-    assert len(lines)==2 and lines[1].startswith('└─>'),(theme,repr(plain))
+    for name in ('starship.toml','starship-compact.toml'):
+        env={**os.environ,'STARSHIP_CONFIG':str((Path.cwd()/f'themes/retro-{theme}/{name}').resolve())}
+        output=subprocess.check_output(['starship','prompt'],env=env,text=True)
+        plain=re.sub(r'\x1b\[[0-9;]*[A-Za-z]','',output)
+        lines=plain.splitlines()
+        assert len(lines)==2 and lines[1].startswith('└─>'),(theme,name,repr(plain))
 print('Prompt de dos líneas: OK')
 PYCODE
 fi
@@ -56,6 +58,8 @@ if command -v kitty >/dev/null; then
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
     mkdir -p "$tmp/kitty" "$tmp/retro-terminal"
+    mkdir -p "$tmp/retro-terminal/preferences"
+    printf '# Managed by Retro Terminal preferences\n' > "$tmp/retro-terminal/preferences/kitty.conf"
     cp config/kitty/kitty.conf config/kitty/colors.conf config/kitty/keybindings.conf "$tmp/kitty/"
     cp config/kitty/font-fallback.conf "$tmp/kitty/font.conf"
     ln -s "$PWD/themes/retro-dark" "$tmp/retro-terminal/current"
