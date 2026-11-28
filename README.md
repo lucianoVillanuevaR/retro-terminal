@@ -1,6 +1,20 @@
 # Retro Terminal
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.7.0 añade una paleta de comandos y módulos optativos de productividad.
+[![Versión 0.8.0](https://img.shields.io/badge/version-0.8.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
+
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.8.0 pule los menús y la navegación sin añadir dependencias.
+
+## Inicio rápido
+
+```bash
+git clone https://github.com/lucianoVillanuevaR/retro-terminal.git
+cd retro-terminal
+./install.sh --dry-run --minimal
+./install.sh --minimal
+fish
+```
+
+Dentro de Fish, ejecuta `retro` para abrir la paleta. `0` o Enter cancelan los menús numéricos. El instalador no cambia tu shell de login ni instala paquetes sin `--packages`.
 
 ## Características y tecnologías
 
@@ -145,7 +159,19 @@ Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. El pr
 
 `retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14` y `--set emulator konsole` y `--set profile system`. El menú también permite gestionar temas personales, perfiles y archivos portables. El prompt compacto conserva dos líneas y módulos condicionales.
 
-`retro` abre la paleta central: busca por nombre o descripción con fzf, o usa `/texto` y números si fzf falta. `retro list` enumera acciones; `retro search texto` filtra; `retro run doctor` y `retro run theme list` invocan los comandos existentes. La paleta muestra herramientas optativas solo cuando están habilitadas e instaladas. El tema activo colorea fzf cuando Fish lo permite. Los menús usan texto legible sin Nerd Font.
+`retro` abre la paleta central: busca por nombre o descripción con fzf, o usa `/texto` y números si fzf falta. `retro list` enumera acciones; `retro search texto` filtra; `retro doctor` y `retro theme list` invocan los comandos existentes. `retro run COMANDO` sigue disponible. La paleta muestra herramientas optativas solo cuando están habilitadas e instaladas. El tema activo colorea fzf cuando hay TTY; `NO_COLOR` desactiva ese color. Los menús se ajustan al ancho de la terminal y usan texto legible sin Nerd Font.
+
+| Comando | Uso principal |
+| --- | --- |
+| `retro` | Buscar y abrir una función desde la paleta |
+| `retro-settings` | Ajustar tema, emulador, prompt y fuente |
+| `retro-theme` | Elegir o editar un tema; incluye temas personales |
+| `retro-profile` | Cambiar abreviaciones de productividad |
+| `retro-module` | Consultar y activar herramientas opcionales |
+| `retro-doctor` | Diagnosticar la instalación sin modificarla |
+| `retro-backup` / `retro-restore` | Guardar y recuperar estado XDG |
+| `retro-export` / `retro-import` | Compartir preferencias portables |
+| `retro-update --check` | Consultar actualizaciones disponibles |
 
 ### Módulos opcionales
 
@@ -209,7 +235,7 @@ retro-theme reset copia
 
 ## Actualización, respaldo y restauración
 
-Tras pasar de una versión anterior a 0.6.0, incorpora los comandos nuevos una sola vez con `git pull --ff-only` y `./install.sh --config-only` (elige de nuevo las integraciones adicionales que uses). A partir de entonces:
+Para actualizar una instalación gestionada desde Fish, consulta primero y luego aplica:
 
 ```fish
 retro-update --check      # consulta origin/main sin aplicar nada
@@ -220,6 +246,8 @@ retro-backup list         # enumera respaldos disponibles
 retro-restore ID          # recupera preferencias, tema e integraciones
 retro-benchmark 5         # mide inicio de Fish e inicializaciones
 ```
+
+Si actualizas desde una versión anterior que aún no tiene `retro-update`, ejecuta `git pull --ff-only` y `./install.sh --config-only --emulator NOMBRE`. Repite la aplicación para cada integración adicional que ya uses. El instalador conserva el tema y las preferencias gestionadas.
 
 `retro-update` requiere un clon Git en `main`, remoto `origin`, instalación gestionada y árbol de trabajo limpio para aplicar. Consulta el remoto solo al ejecutarlo, comprueba que el avance sea fast-forward, crea un respaldo, actualiza y vuelve a enlazar funciones y configuraciones con `--config-only`. No instala paquetes nuevos. Conserva tema, emulador seleccionado, prompt, preferencias y demás integraciones gestionadas. `--check` informa incluso si hay cambios locales, sin modificarlos; la aplicación los rechaza. Si se interrumpe después del respaldo, un marcador XDG bloquea nuevas actualizaciones hasta ejecutar `retro-update --recover`; la recuperación restaura el respaldo y no revierte Git.
 
@@ -252,13 +280,18 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 ./tests/test-portable.sh
 ./tests/test-preferences-bootstrap.sh
 ./tests/test-migration.sh
+./tests/test-migration-060.sh
+./tests/test-migration-070.sh
 ./tests/test-update.sh
+./tests/test-modules.sh
+./tests/test-audit.sh
+./tests/test-ui.sh
 ./tests/test-font.sh  # tras instalar la fuente
 ```
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0 y 0.6.0, perfiles, temas personales, completado, respaldos, módulos y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; sigue la [guía manual de CachyOS](docs/cachyos-validation.md). La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, 0.6.0 y 0.7.0, perfiles, temas personales, completado, respaldos, módulos, menús y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; sigue la [guía manual de CachyOS](docs/cachyos-validation.md). La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
@@ -268,6 +301,12 @@ GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modul
 
 ## Estructura
 
-`VERSION` indica la versión del proyecto; el enlace XDG `retro-terminal/current` identifica el tema activo. `config/` contiene configuraciones por programa; `themes/retro-*/` contiene las cuatro paletas fuente y sus formatos generados; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones; `assets/screenshots/` queda vacío hasta disponer de capturas reales. `AGENTS.md` define convenciones de mantenimiento.
+`VERSION` indica la versión del proyecto; el enlace XDG `retro-terminal/current` identifica el tema activo. `config/` contiene configuraciones por programa; `themes/retro-*/` contiene las cuatro paletas fuente y sus formatos generados; `scripts/` contiene instalación y ciclo de vida; `tests/` verifica sintaxis y operaciones. `AGENTS.md` define convenciones de mantenimiento.
+
+## Capturas reales
+
+![Paleta Retro Terminal en Kitty sobre X11](assets/screenshots/retro-palette-x11.png)
+
+La captura muestra `retro` en Kitty con Retro Dark, en una ventana X11 real y una instalación XDG temporal. No contiene preferencias, historial ni rutas personales. Hay verificaciones de configuración para Konsole y XFCE Terminal; sus capturas y una captura de Wayland quedan pendientes de una sesión gráfica comprobada, sin imágenes simuladas.
 
 La compatibilidad Arch/CachyOS está prevista por el instalador y sus nombres de paquetes. Las pruebas locales de esta versión se ejecutaron en Debian 13; la validación real en CachyOS queda pendiente.

@@ -10,5 +10,8 @@ El CI usa un contenedor Arch Linux. Comprueba Bash, Fish y paquetes de Arch, per
 6. Si usas Kitty, Konsole, Alacritty, Ghostty, WezTerm o XFCE Terminal, selecciona su integración con `--config-only --emulator NOMBRE` y comprueba visualmente los colores, la tipografía y las opciones que ese emulador admite. En Konsole, comprueba la opacidad con el perfil RetroTerminal activo; no confundas el sombreado de XFCE con opacidad.
 7. Ejecuta `./tests/check-syntax.sh` y todas las pruebas `tests/test-*.sh` aplicables. Ejecuta `retro-benchmark 7` antes y después de configurar módulos; ningún módulo debe añadir procesos al inicio de Fish.
 8. Comprueba `retro-backup`, `retro-restore ID` y una reinstalación `--config-only` en una cuenta de prueba. Verifica que el tema, las preferencias, los respaldos previos y el historial permanecen intactos.
+9. Repite los menús `retro`, `retro-settings` y `retro-theme` a 80, 40 y 24 columnas. Comprueba que las etiquetas siguen legibles, que `/texto` filtra, que Enter y 0 cancelan y que el tema activo colorea fzf sin impedir su lectura. Repite con `NO_COLOR=1` y sin Nerd Font.
+10. En una sesión Wayland real, repite Kitty, Konsole, XFCE Terminal y el cambio de tema. En X11, verifica que la opacidad de Konsole se aplica solo con el perfil RetroTerminal. Registra cualquier diferencia observada, sin extrapolar resultados de X11 a Wayland.
+11. En VS Code, selecciona Fish como perfil de la terminal integrada y comprueba `retro`, completado, prompt de dos líneas, redimensionado y `retro-help`. El tema del editor puede controlar el fondo y las pestañas.
 
 Anota fecha, versión, comandos ejecutados, resultado y cualquier diferencia de los paquetes de CachyOS. Una ejecución exitosa del CI de Arch por sí sola no completa esta guía.

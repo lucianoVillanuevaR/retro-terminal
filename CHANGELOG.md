@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 - 2026-11-28
+
+- Unificados los menús de comandos, ajustes y temas: encabezados, descripciones, búsqueda, cancelación y colores del tema activo cuando hay TTY.
+- Menús numéricos adaptados al ancho de la terminal y legibles sin Nerd Font; navegación directa `retro COMANDO` y selector de temas personales sin fzf.
+- Confirmaciones antes de restaurar, importar, instalar o eliminar desde Ajustes; campos vacíos cancelan sin modificar estado.
+- Mejorados el menú inicial del instalador y el completado Fish; añadidas pruebas de ancho, cancelación, VS Code y migración desde 0.7.0.
+- Añadida una captura real de la paleta en Kitty sobre X11, tomada con estado XDG temporal, y guía manual para CachyOS, Wayland y emuladores.
+
 ## 0.7.0 - 2026-11-28
 
 - Añadida la paleta `retro` con búsqueda fzf o selección numérica, descripciones y ejecución de comandos existentes.

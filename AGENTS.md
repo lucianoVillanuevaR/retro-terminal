@@ -31,3 +31,5 @@
 - Las importaciones y respaldos rechazan enlaces, archivos ajenos, campos desconocidos y archivos demasiado grandes. Las exportaciones se crean con permisos 0600.
 - Una actualización interrumpida conserva el respaldo indicado por `update-pending`; `retro-update --recover` restaura el estado antes de permitir otra actualización.
 - El CI de Arch Linux no demuestra compatibilidad completa con CachyOS; documentar los pasos manuales reales sin declarar pruebas no ejecutadas.
+- Los menús Python comparten `scripts/ui.py`: deben respetar ancho de terminal, tema activo, `NO_COLOR` y cancelación con Enter o 0. No depender de Nerd Font.
+- Las capturas en `assets/screenshots/` deben provenir de ventanas reales con XDG temporal y revisarse para evitar datos personales. Distinguir pruebas X11 automatizadas de verificación visual y de Wayland/CachyOS pendiente.
