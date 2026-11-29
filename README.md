@@ -118,13 +118,15 @@ Para usar Fish como shell de login de forma voluntaria, ejecuta `./install.sh --
 | Emulador | Integración | Activación |
 | --- | --- | --- |
 | Kitty | `kitty/` | Abre Kitty; conserva su configuración actual |
-| Konsole | perfil y esquema en `${XDG_DATA_HOME:-~/.local/share}/konsole/` | `konsole --profile RetroTerminal` |
+| Konsole | perfil y esquema en `${XDG_DATA_HOME:-~/.local/share}/konsole/` | Al seleccionarlo, las ventanas y pestañas nuevas usan RetroTerminal; también admite `konsole --profile RetroTerminal` |
 | Alacritty | `alacritty/alacritty.toml` | Abre Alacritty |
 | Ghostty | `ghostty/config` y `ghostty/config.ghostty` | Abre Ghostty |
 | WezTerm | `wezterm/wezterm.lua` | Abre WezTerm |
 | XFCE Terminal | `xfce4/terminal/terminalrc` | Abre XFCE Terminal |
 
-Las rutas de la tabla, salvo Konsole, son relativas a `${XDG_CONFIG_HOME:-~/.config}`. Konsole requiere elegir el perfil `RetroTerminal`; no se modifica el perfil predeterminado del usuario. XFCE Terminal emplea un único archivo de configuración: si ya existe, usa `--replace` para respaldarlo antes de aplicar la integración.
+Las rutas de la tabla, salvo Konsole, son relativas a `${XDG_CONFIG_HOME:-~/.config}`. La integración Konsole genera un perfil con `Command=fish` (ruta detectada) y guarda el perfil predeterminado anterior antes de seleccionar `RetroTerminal.profile` en `konsolerc`. Si Konsole no está instalado aún, vuelve a seleccionar su integración después de instalarlo. `--uninstall` restaura el valor anterior si sigue gestionado. Si editaste manualmente `preferences/konsole.profile`, usa `--replace` para respaldarlo y regenerarlo. XFCE Terminal emplea un único archivo de configuración: si ya existe, usa `--replace` para respaldarlo antes de aplicar la integración.
+
+Kitty ya declara `shell fish`. Las preferencias gestionadas de [Alacritty](https://alacritty.org/config-alacritty.html), [Ghostty](https://ghostty.org/docs/config/reference) y [WezTerm](https://wezterm.org/config/lua/config/default_prog.html) usan sus opciones propias para iniciar Fish, sin depender del valor heredado de `$SHELL`. XFCE Terminal y la terminal de VS Code conservan sus mecanismos de selección de shell; la configuración del emulador no cambia la shell de login.
 
 ### Terminal integrada de VS Code
 
@@ -192,7 +194,7 @@ Fish conserva el historial interactivo; `Ctrl+R` abre la búsqueda de fzf. El pr
 
 ## Personalización
 
-`retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14` y `--set emulator konsole` y `--set profile system`. El menú también permite gestionar temas personales, perfiles y archivos portables. El prompt compacto conserva dos líneas y módulos condicionales.
+`retro-settings` abre un menú ligero con fzf si está disponible o un menú numérico en la terminal. Cambia tema, prompt, emulador, tipografía y tamaño; ofrece herramientas opcionales, actualización, diagnóstico y respaldos. Las preferencias se guardan en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, fuera del repositorio. `retro-settings --show` muestra el estado; también admite `--set theme forest`, `--set prompt compact`, `--set opacity 0.85`, `--set font monospace`, `--set font-size 14`, `--set emulator konsole`, `--set default-terminal konsole` y `--set profile system`. Usa `--replace` solo si un perfil Konsole fue modificado manualmente: se guarda una copia antes de regenerarlo. El menú también permite gestionar temas personales, perfiles y archivos portables. El prompt compacto conserva dos líneas y módulos condicionales.
 
 `retro` abre la paleta central: busca por nombre o descripción con fzf, o usa `/texto` y números si fzf falta. `retro list` enumera acciones; `retro search texto` filtra; `retro doctor` y `retro theme list` invocan los comandos existentes. `retro run COMANDO` sigue disponible. La paleta muestra herramientas optativas solo cuando están habilitadas e instaladas. El tema activo colorea fzf cuando hay TTY; `NO_COLOR` desactiva ese color. Los menús se ajustan al ancho de la terminal y usan texto legible sin Nerd Font.
 
@@ -290,10 +292,10 @@ Si actualizas desde una versión anterior que aún no tiene `retro-update`, ejec
 
 `./install.sh --backup` conserva su función anterior de copiar configuraciones; `./install.sh --restore` o `--uninstall` retira únicamente enlaces gestionados y recupera los archivos originales respaldados con `--replace`. Las rutas modificadas después de instalar se conservan.
 
-En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida tras guardar los valores previos; `--restore-default-terminal` los restaura. En KDE, el atajo global de terminal se gestiona aparte:
+En KDE, `--set-default-terminal kitty|konsole` establece la aplicación elegida tras guardar los valores previos; sin argumento toma el emulador seleccionado en Retro Terminal. Se puede cambiar entre Kitty y Konsole sin perder el valor anterior. `--restore-default-terminal` lo restaura. XFCE conserva el helper instalado de Kitty; Konsole requiere un helper de XFCE no incluido. Elegir la integración Konsole y elegir la aplicación predeterminada de KDE son ajustes distintos. En KDE, el atajo global de terminal se gestiona aparte:
 
 ```bash
-./install.sh --set-default-terminal
+./install.sh --set-default-terminal konsole
 ./scripts/terminal-shortcut.py set
 ./scripts/terminal-shortcut.py check
 ./scripts/terminal-shortcut.py restore
@@ -301,6 +303,8 @@ En XFCE y KDE, `--set-default-terminal` establece Kitty como terminal preferida 
 ```
 
 `terminal-shortcut.py` necesita el módulo Python `dbus` de la sesión KDE. Conserva la asignación anterior de `Ctrl+Alt+T` (por ejemplo, Konsole) en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/terminal-shortcut.json` y respalda `kglobalshortcutsrc`. Su operación `restore` devuelve la asignación previa. Solo modifica este atajo de terminal. En Hyprland, configura el atajo del terminal en los ajustes del compositor. No se alteran otros atajos, compositor, drivers ni sesión.
+
+`retro-doctor` muestra por separado el ejecutable del shell que lo invocó, la shell de login de la cuenta y la variable `$SHELL`. También valida que el perfil Konsole gestionado siga ejecutando Fish, e informa del perfil predeterminado de Konsole y de la aplicación terminal elegida en KDE. Cambiar un tema o reaplicar una actualización regenera los ajustes visuales sin quitar `Command=fish`.
 
 ## Verificación y problemas frecuentes
 

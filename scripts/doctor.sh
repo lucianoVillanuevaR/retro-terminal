@@ -50,8 +50,11 @@ else
     report Fuente 'fontconfig no disponible; usa monospace'
 fi
 login_shell=$(getent passwd "$(id -un)" | awk -F: '{print $7}' || true)
+active_shell=$(readlink -f -- "/proc/$PPID/exe" 2>/dev/null || true)
+if [[ -z $active_shell ]]; then active_shell=$(ps -p "$PPID" -o comm= 2>/dev/null || true); fi
+report 'Shell activa' "${active_shell:-desconocida}"
 report 'Shell login' "${login_shell:-desconocida}"
-report 'Shell entorno' "${SHELL:-desconocida}"
+report 'Variable SHELL' "${SHELL:-desconocida}"
 if [[ -f $STATE_DIR/login-shell-previous ]]; then
     report 'Shell reversible' 'cambio gestionado'
 else
@@ -72,6 +75,10 @@ case ${TERM_PROGRAM:-} in
        elif [[ -n ${KITTY_WINDOW_ID:-} ]]; then report 'Terminal actual' Kitty
        else report 'Terminal actual' "${TERM_PROGRAM:-${TERM:-desconocida}}"; fi ;;
 esac
+if command -v kreadconfig6 >/dev/null 2>&1; then
+    report 'Perfil Konsole' "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile --default 'sin seleccionar')"
+    report 'Terminal KDE' "$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication --default 'sin seleccionar')"
+fi
 current=$CONFIG_HOME/retro-terminal/current
 if [[ -L $current && -d $current ]] && managed_target "$current" &&
    { [[ $(readlink -f -- "$current") == "$ROOT/themes/retro-"* ]] ||
@@ -127,6 +134,13 @@ if [[ -d $preferences && -f $preferences/.managed && ! -L $preferences ]]; then
             fi
         fi
     done
+    if [[ -f $preferences/konsole.profile && ! -L $preferences/konsole.profile ]]; then
+        if python3 "$ROOT/scripts/preferences.py" check-konsole >/dev/null 2>&1; then
+            report 'Perfil Fish' 'OK Konsole ejecuta Fish'
+        else
+            missing 'Perfil Fish' 'Konsole modificado o sin Fish'
+        fi
+    fi
 else
     report Preferencias 'sin preferencias XDG gestionadas'
 fi

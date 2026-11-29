@@ -5,16 +5,17 @@ source "$ROOT/scripts/packages.sh"
 source "$ROOT/scripts/emulators.sh"
 usage() {
 cat <<'HELP'
-Uso: ./install.sh [--core|--minimal|--full|--config-only|--check|--doctor|--backup|--restore|--uninstall] [--emulator kitty|konsole|alacritty|ghostty|wezterm|xfce|none] [--detect-emulators] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-shell|--restore-default-shell] [--set-default-terminal|--restore-default-terminal]
+Uso: ./install.sh [--core|--minimal|--full|--config-only|--check|--doctor|--backup|--restore|--uninstall] [--emulator kitty|konsole|alacritty|ghostty|wezterm|xfce|none] [--detect-emulators] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-shell|--restore-default-shell] [--set-default-terminal [kitty|konsole]|--restore-default-terminal]
 Sin argumentos: menú interactivo.
 --replace respalda y sustituye configuraciones existentes.
 --packages autoriza instalar paquetes disponibles mediante sudo (solo el gestor usa privilegios).
 --core instala solo el núcleo funcional. --minimal y --full recomiendan Kitty por defecto.
 --emulator selecciona una integración; none omite todas. --detect-emulators solo consulta PATH.
 --set-default-shell usa chsh de forma voluntaria; --restore-default-shell recupera la shell anterior.
+--set-default-terminal usa el emulador elegido (o uno explícito) y conserva la preferencia previa.
 HELP
 }
-mode='' ; config_only=0; theme_choice=''; emulator=''; emulator_explicit=0
+mode='' ; config_only=0; theme_choice=''; emulator=''; emulator_explicit=0; terminal_choice=''
 while (($#)); do
     case $1 in
         --help|-h) usage; exit;;
@@ -33,7 +34,10 @@ while (($#)); do
         --emulator) [[ $# -ge 2 ]] || fail 'Falta nombre de emulador'; emulator=$2; emulator_explicit=1; shift;;
         --detect-emulators) mode=detect;;
         --theme) [[ $# -ge 2 ]] || fail 'Falta nombre de tema'; theme_choice=$2; mode=theme; shift;;
-        --set-default-terminal) mode=terminal-set;;
+        --set-default-terminal)
+            mode=terminal-set
+            if [[ $# -ge 2 && $2 != --* ]]; then terminal_choice=$2; shift; fi
+            ;;
         --restore-default-terminal) mode=terminal-restore;;
         --set-default-shell) mode=shell-set;;
         --restore-default-shell) mode=shell-restore;;
@@ -115,7 +119,15 @@ case $mode in
         if (( DRY_RUN )); then log "DRY-RUN tema: $theme_choice";
         else python3 "$ROOT/scripts/theme.py" "$theme_choice"; fi
         ;;
-    terminal-set) DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" set;;
+    terminal-set)
+        if [[ -n $terminal_choice ]]; then
+            DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" set "$terminal_choice"
+        elif (( emulator_explicit )); then
+            DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" set "$emulator"
+        else
+            DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" set
+        fi
+        ;;
     terminal-restore) DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" restore;;
     backup) backup_existing;;
     restore) restore_configs;;

@@ -2,6 +2,14 @@
 set -euo pipefail
 source "$(dirname -- "$0")/common.sh"
 action=${1:-}
+choice=${2:-}
+if [[ $action == set && -z $choice ]]; then
+    choice=$(python3 "$ROOT/scripts/preferences.py" get emulator)
+    choice=${choice:-kitty}
+fi
+if [[ $action == set && $choice != kitty && $choice != konsole ]]; then
+    fail 'Elige kitty o konsole: --set-default-terminal kitty|konsole.'
+fi
 file=$CONFIG_HOME/xfce4/helpers.rc
 backup=$STATE_DIR/xfce-helpers.rc.before
 marker=$STATE_DIR/xfce-terminal-created
@@ -10,26 +18,47 @@ if [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]]; then
     command -v kreadconfig6 >/dev/null || fail 'KDE requiere kreadconfig6.'
     kde_file=$CONFIG_HOME/kdeglobals
     kde_state=$STATE_DIR/kde-terminal-previous
+    kde_choice=$STATE_DIR/kde-terminal-choice
     kde_backup=$STATE_DIR/kdeglobals.before
     sentinel=__RETRO_TERMINAL_KEY_ABSENT__
+    [[ ! -L $kde_state && ! -L $kde_choice && ! -L $kde_file && ! -L $kde_backup ]] || fail 'Estado KDE enlazado inesperadamente.'
     if [[ $action == set ]]; then
-        command -v kitty >/dev/null || fail 'Kitty no está instalado.'
-        [[ -f /usr/share/applications/kitty.desktop ]] || fail 'Falta kitty.desktop.'
-        [[ -e $kde_state ]] && { log 'Terminal KDE ya gestionada.'; exit; }
+        command -v "$choice" >/dev/null || fail "$choice no está instalado."
+        service=kitty.desktop
+        [[ $choice == konsole ]] && service=org.kde.konsole.desktop
+        [[ -f /usr/share/applications/$service ]] || fail "Falta $service."
+        if [[ -f $kde_state ]]; then
+            managed_choice=kitty
+            [[ -f $kde_choice ]] && managed_choice=$(< "$kde_choice")
+            old_service=kitty.desktop
+            [[ $managed_choice == konsole ]] && old_service=org.kde.konsole.desktop
+            [[ $(kreadconfig6 --file kdeglobals --group General --key TerminalApplication) == "$managed_choice" &&
+               $(kreadconfig6 --file kdeglobals --group General --key TerminalService) == "$old_service" ]] ||
+                fail 'La terminal KDE cambió fuera de Retro Terminal; se conserva.'
+            [[ $managed_choice != "$choice" ]] || { log "Terminal KDE ya gestionada: $choice."; exit; }
+        fi
         old_app=$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication --default "$sentinel")
         old_service=$(kreadconfig6 --file kdeglobals --group General --key TerminalService --default "$sentinel")
-        if (( DRY_RUN )); then log 'DRY-RUN: establecer Kitty como terminal KDE'; exit; fi
+        if (( DRY_RUN )); then log "DRY-RUN: establecer $choice como terminal KDE"; exit; fi
         mkdir -p -- "$STATE_DIR"
-        [[ -e $kde_file ]] && cp -a -- "$kde_file" "$kde_backup"
-        printf '%s\n%s\n' "$old_app" "$old_service" > "$kde_state"
-        chmod 600 "$kde_state"
-        kwriteconfig6 --file kdeglobals --group General --key TerminalApplication --notify kitty
-        kwriteconfig6 --file kdeglobals --group General --key TerminalService --notify kitty.desktop
-        log 'Kitty establecida como terminal preferida de KDE.'
+        if [[ ! -f $kde_state ]]; then
+            [[ -e $kde_file ]] && cp -a -- "$kde_file" "$kde_backup"
+            printf '%s\n%s\n' "$old_app" "$old_service" > "$kde_state"
+            chmod 600 "$kde_state"
+        fi
+        kwriteconfig6 --file kdeglobals --group General --key TerminalApplication --notify "$choice"
+        kwriteconfig6 --file kdeglobals --group General --key TerminalService --notify "$service"
+        printf '%s\n' "$choice" > "$kde_choice"
+        chmod 600 "$kde_choice"
+        log "$choice establecida como terminal preferida de KDE."
     elif [[ $action == restore ]]; then
         [[ -f $kde_state ]] || fail 'No hay cambio de terminal KDE gestionado.'
-        [[ $(kreadconfig6 --file kdeglobals --group General --key TerminalApplication) == kitty ]] || fail 'La terminal KDE cambió; se conserva la configuración actual.'
-        [[ $(kreadconfig6 --file kdeglobals --group General --key TerminalService) == kitty.desktop ]] || fail 'El servicio KDE cambió; se conserva la configuración actual.'
+        managed_choice=kitty
+        [[ -f $kde_choice ]] && managed_choice=$(< "$kde_choice")
+        service=kitty.desktop
+        [[ $managed_choice == konsole ]] && service=org.kde.konsole.desktop
+        [[ $(kreadconfig6 --file kdeglobals --group General --key TerminalApplication) == "$managed_choice" ]] || fail 'La terminal KDE cambió; se conserva la configuración actual.'
+        [[ $(kreadconfig6 --file kdeglobals --group General --key TerminalService) == "$service" ]] || fail 'El servicio KDE cambió; se conserva la configuración actual.'
         if (( DRY_RUN )); then log 'DRY-RUN: restaurar terminal KDE'; exit; fi
         { IFS= read -r old_app; IFS= read -r old_service; } < "$kde_state"
         if [[ $old_app == "$sentinel" ]]; then kwriteconfig6 --file kdeglobals --group General --key TerminalApplication --delete --notify '';
@@ -37,6 +66,7 @@ if [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]]; then
         if [[ $old_service == "$sentinel" ]]; then kwriteconfig6 --file kdeglobals --group General --key TerminalService --delete --notify '';
         else kwriteconfig6 --file kdeglobals --group General --key TerminalService --notify "$old_service"; fi
         rm -- "$kde_state"
+        [[ -f $kde_choice ]] && rm -- "$kde_choice"
         log 'Preferencia KDE anterior restaurada.'
     else fail 'Uso: default-terminal.sh set|restore'; fi
     exit
@@ -45,6 +75,7 @@ if [[ ${XDG_CURRENT_DESKTOP:-} != *XFCE* ]]; then
     fail 'Esta opción admite XFCE y KDE. En Hyprland configura el atajo del terminal en tu compositor.'
 fi
 if [[ $action == set ]]; then
+    [[ $choice == kitty ]] || fail 'XFCE solo ofrece helper instalado para Kitty; Konsole requiere un helper de XFCE.'
     command -v kitty >/dev/null || fail 'Kitty no está instalado.'
     [[ -f /usr/share/xfce4/helpers/kitty.desktop ]] || fail 'Falta el helper de Kitty para XFCE.'
     [[ -e $backup || -e $marker ]] && { log 'Terminal XFCE ya gestionada.'; exit; }

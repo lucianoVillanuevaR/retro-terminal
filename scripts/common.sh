@@ -119,6 +119,7 @@ emulator_files() {
 }
 apply_configs() {
     local mode=${1:-minimal} emulator=${2:-kitty} stamp source dest conflicts=0 current emulator_list
+    local konsole_pref=$CONFIG_HOME/retro-terminal/preferences/konsole.profile
     stamp=$(date +%Y%m%d-%H%M%S-%N)
     current=$CONFIG_HOME/retro-terminal/current
     local font_source=font-fallback.conf
@@ -145,6 +146,25 @@ apply_configs() {
         log "Conflicto: $current (usa --replace para respaldar y sustituir)"
         conflicts=1
     fi
+    if [[ $emulator == konsole ]]; then
+        if [[ -L $konsole_pref || ( -e $konsole_pref && ! -f $konsole_pref ) ]]; then
+            log "Conflicto: $konsole_pref no es un archivo regular gestionado"
+            conflicts=1
+        elif [[ -f $konsole_pref && $(head -n 1 -- "$konsole_pref") != '# Managed by Retro Terminal preferences' ]]; then
+            if (( ! REPLACE )); then
+                log "Conflicto: $konsole_pref (usa --replace para respaldar y regenerar)"
+                conflicts=1
+            else
+                log "Se respaldará y regenerará: $konsole_pref"
+            fi
+        fi
+        if command -v konsole >/dev/null 2>&1; then
+            if ! command -v kreadconfig6 >/dev/null 2>&1 || ! command -v kwriteconfig6 >/dev/null 2>&1; then
+                log 'Konsole requiere kreadconfig6 y kwriteconfig6 para su perfil predeterminado.'
+                conflicts=1
+            fi
+        fi
+    fi
     local file
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
@@ -165,7 +185,14 @@ apply_configs() {
     else
         link_one "$ROOT/themes/retro-dark" "$current" "$stamp"
     fi
-    if (( ! DRY_RUN )); then python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"; fi
+    if (( ! DRY_RUN )); then
+        python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"
+        if [[ $emulator == konsole ]]; then
+            local -a render_args=(render-konsole)
+            (( REPLACE )) && render_args+=(--replace)
+            python3 "$ROOT/scripts/preferences.py" "${render_args[@]}"
+        fi
+    fi
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
         config_dest "$file"; dest=$REPLY
@@ -176,9 +203,23 @@ apply_configs() {
         python3 "$ROOT/scripts/preferences.py" set mode "$mode"
         python3 "$ROOT/scripts/preferences.py" set emulator "$emulator"
     fi
+    if [[ $emulator == konsole && ${RETRO_PRESERVE_SELECTION:-0} != 1 ]]; then
+        if command -v konsole >/dev/null 2>&1; then
+            if (( DRY_RUN )); then
+                log 'DRY-RUN: establecer RetroTerminal como perfil predeterminado de Konsole'
+            else
+                "$ROOT/scripts/konsole-default-profile.sh" set
+            fi
+        else
+            log 'Konsole no está instalado; el perfil predeterminado se activará al seleccionar la integración tras instalarlo.'
+        fi
+    fi
 }
 remove_configs() {
     [[ -f $MANIFEST ]] || { log 'No hay enlaces gestionados.'; return; }
+    if [[ -f $STATE_DIR/konsole-default-profile.previous ]]; then
+        DRY_RUN=$DRY_RUN "$ROOT/scripts/konsole-default-profile.sh" restore
+    fi
     local dest backup
     while IFS=$'\t' read -r dest backup; do
         if managed_target "$dest"; then

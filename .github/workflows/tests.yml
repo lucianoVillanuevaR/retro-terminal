@@ -35,6 +35,7 @@ jobs:
           ./tests/test-modules.sh
           ./tests/test-audit.sh
           ./tests/test-ui.sh
+          ./tests/test-konsole-shell.sh
           python3 tests/test-experience.py
 
   arch-linux:
@@ -66,4 +67,5 @@ jobs:
           ./tests/test-modules.sh
           ./tests/test-audit.sh
           ./tests/test-ui.sh
+          ./tests/test-konsole-shell.sh
           python3 tests/test-experience.py

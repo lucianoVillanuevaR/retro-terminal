@@ -2,6 +2,10 @@
 
 ## 0.9.0 - 2026-11-29
 
+- Corregido el perfil gestionado de Konsole para iniciar Fish y validar su integridad; selección automática y reversible como perfil predeterminado en ventanas nuevas.
+- La terminal predeterminada de KDE admite Kitty o Konsole y conserva la elección previa al cambiar entre ambas. `retro-doctor` distingue shell activa, shell de login y `$SHELL`.
+- Los ajustes gestionados de Alacritty, Ghostty y WezTerm fijan Fish con sus opciones nativas; pruebas de regresión cubren tema, reinstalación, reparación con respaldo y restauración.
+
 - Añadidas las animaciones originales Retro Core y Retro Orbit con fotogramas 3D precalculados, color del tema XDG, temporización monotónica y cancelación explícita mediante Ctrl+C.
 - Incorporados seis sonidos WAV sintetizados, volumen y eventos configurables, bienvenida opcional y avisos de tareas largas en Fish.
 - Integrados los ajustes audiovisuales con la paleta, preferencias validadas, intercambio portable, respaldos y diagnóstico. Retro Experience y audio permanecen desactivados por defecto.

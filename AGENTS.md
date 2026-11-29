@@ -35,3 +35,5 @@
 - Las capturas en `assets/screenshots/` deben provenir de ventanas reales con XDG temporal y revisarse para evitar datos personales. Distinguir pruebas X11 automatizadas de verificación visual y de Wayland/CachyOS pendiente.
 - Retro Experience usa solo los activos originales de `assets/experience/`, generados por `scripts/build-experience.py`. El inicio solo consulta preferencias XDG si hay TTY interactiva; no lee entrada para cancelar, y Ctrl+C restaura cursor y atributos.
 - Mantener efectos, sonidos y avisos desactivados por defecto. Probar el estado del terminal, la reproducibilidad de activos y el coste de inicio frente a 0.8.0 antes de modificar la secuencia de Fish.
+- El perfil gestionado de Konsole debe declarar `Command=fish` con la ruta disponible y conservarlo al regenerar preferencias; cambios manuales requieren `--replace` y respaldo. La selección de su perfil predeterminado se registra y se restaura al desinstalar.
+- La aplicación terminal predeterminada de KDE admite Kitty y Konsole como elección separada del emulador integrado. Conservar el valor anterior aunque el usuario alterne entre ambos; no cambiar otros atajos o preferencias KDE.

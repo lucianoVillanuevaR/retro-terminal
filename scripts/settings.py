@@ -33,6 +33,7 @@ MENU = (
     ('15', 'Importar preferencias', 'Validar y aplicar archivo'),
     ('16', 'Módulos opcionales', 'Consultar y habilitar integraciones'),
     ('17', 'Retro Experience', 'Animación, sonido y notificaciones'),
+    ('18', 'Terminal predeterminada', 'Elegir Kitty o Konsole en KDE'),
 )
 EXPERIENCE_OPTIONS = (
     ('experience', 'Inicio audiovisual', 'on/off'),
@@ -58,7 +59,7 @@ def active_emulator():
     return preferences.read('emulator', 'none')
 
 
-def set_value(key, value):
+def set_value(key, value, replace=False):
     emulator = active_emulator()
     if key == 'theme':
         run(sys.executable, SCRIPTS / 'theme.py', value)
@@ -67,7 +68,15 @@ def set_value(key, value):
             raise ValueError('Emulador inválido')
         mode = preferences.read('mode', 'minimal')
         args = ['--config-only'] + (['--minimal'] if mode == 'minimal' else [])
+        if replace:
+            args.append('--replace')
         run(ROOT / 'install.sh', *args, '--emulator', value)
+    elif key == 'default-terminal':
+        if value not in ('kitty', 'konsole'):
+            raise ValueError('Terminal predeterminada inválida')
+        if value != emulator:
+            set_value('emulator', value, replace=replace)
+        run(ROOT / 'install.sh', '--set-default-terminal', value)
     elif key == 'prompt':
         preferences.write('prompt', value)
     elif key == 'profile':
@@ -204,6 +213,10 @@ def menu():
                     value = input(f'{key} (Enter para cancelar): ').strip()
                     if value:
                         set_value(key, value)
+            elif choice == '18':
+                value = input('Terminal predeterminada [kitty/konsole, Enter para cancelar]: ').strip()
+                if value:
+                    set_value('default-terminal', value)
             else:
                 print('Opción inválida')
         except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
@@ -216,6 +229,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--show', action='store_true')
     parser.add_argument('--set', nargs=2, metavar=('AJUSTE', 'VALOR'))
+    parser.add_argument('--replace', action='store_true', help='Respaldar un perfil gestionado modificado al elegir emulador')
     parser.add_argument('--optional', nargs='+', metavar='ACCIÓN')
     parser.add_argument('--theme', nargs='+', metavar='ARGUMENTO')
     parser.add_argument('--module', nargs='+', metavar='ARGUMENTO')
@@ -224,7 +238,7 @@ def main():
         if args.show:
             show()
         elif args.set:
-            set_value(*args.set)
+            set_value(*args.set, replace=args.replace)
         elif args.optional:
             run(SCRIPTS / 'optional-tools.sh', *args.optional)
         elif args.theme:

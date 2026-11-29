@@ -17,10 +17,18 @@ for emulator in kitty konsole alacritty ghostty wezterm xfce none; do
             if command -v kitty >/dev/null; then
                 kitty +runpy "from kitty.config import load_config; b=[]; load_config('$XDG_CONFIG_HOME/kitty/kitty.conf',accumulate_bad_lines=b); assert not b"
             fi ;;
-        konsole) [[ -f $pref/konsole.profile && -f $pref/konsole.colorscheme ]] ;;
-        alacritty) [[ -f $pref/alacritty.toml && -f $pref/alacritty.wrapper.toml ]] ;;
-        ghostty) [[ -f $pref/ghostty.conf && -f $pref/ghostty.wrapper ]] ;;
-        wezterm) [[ -f $pref/wezterm.lua && -f $pref/wezterm.wrapper.lua ]] ;;
+        konsole)
+            [[ -f $pref/konsole.profile && -f $pref/konsole.colorscheme ]]
+            python3 "$root/scripts/preferences.py" check-konsole ;;
+        alacritty)
+            [[ -f $pref/alacritty.toml && -f $pref/alacritty.wrapper.toml ]]
+            grep -q '^program = .*fish' "$pref/alacritty.toml" ;;
+        ghostty)
+            [[ -f $pref/ghostty.conf && -f $pref/ghostty.wrapper ]]
+            grep -q '^command = .*fish' "$pref/ghostty.conf" ;;
+        wezterm)
+            [[ -f $pref/wezterm.lua && -f $pref/wezterm.wrapper.lua ]]
+            grep -q 'default_prog = { .*fish' "$pref/wezterm.lua" ;;
         xfce) [[ -f $pref/xfce-terminalrc ]] ;;
     esac
 done

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import importlib.util
 
@@ -68,11 +69,21 @@ def prepare():
     DIR.chmod(0o700)
 
 
-def atomic(path, content, managed=False, marker=MARKER):
+def atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
     if path.is_symlink():
         raise ValueError(f'No se sustituye un enlace ajeno: {path}')
     if managed and path.exists() and not path.read_text().startswith(marker):
-        raise ValueError(f'No se sustituye un archivo ajeno: {path}')
+        if not replace_foreign:
+            raise ValueError(f'No se sustituye un archivo ajeno: {path} (usa --replace)')
+        state = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'retro-terminal'
+        backups = state / 'backups' / 'preferences'
+        if state.is_symlink() or backups.is_symlink():
+            raise ValueError('Estado de respaldo enlazado inesperadamente')
+        backups.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with tempfile.NamedTemporaryFile('wb', dir=backups, prefix=path.name + '-', delete=False) as backup:
+            backup.write(path.read_bytes())
+            backup_path = Path(backup.name)
+        backup_path.chmod(0o600)
     prepare()
     with tempfile.NamedTemporaryFile('w', dir=DIR, prefix='.new-', delete=False) as tmp:
         tmp.write(content)
@@ -95,14 +106,25 @@ def render_kitty():
     atomic(DIR / 'kitty.conf', '\n'.join(lines) + '\n', managed=True)
 
 
-def render_konsole():
+def fish_command():
+    if os.access('/usr/bin/fish', os.X_OK):
+        return '/usr/bin/fish'
+    return shutil.which('fish') or 'fish'
+
+
+def konsole_profile():
     font = read('font')
     size = read('font_size')
-    lines = [MARKER.rstrip(), '[General]', 'Name=RetroTerminal', 'Parent=FALLBACK/', '',
-             '[Appearance]', 'ColorScheme=RetroTerminal']
+    lines = [MARKER.rstrip(), '[General]', 'Name=RetroTerminal', 'Parent=FALLBACK/',
+             'Command=' + fish_command(), '', '[Appearance]', 'ColorScheme=RetroTerminal']
     if font or size:
         lines.append(f'Font={font or "Monospace"},{size or "13"},-1,5,50,0,0,0,0,0')
-    atomic(DIR / 'konsole.profile', '\n'.join(lines) + '\n', managed=True)
+    return '\n'.join(lines) + '\n'
+
+
+def render_konsole(replace_foreign=False):
+    atomic(DIR / 'konsole.profile', konsole_profile(), managed=True,
+           replace_foreign=replace_foreign)
 
 
 def render_palette_overlay(emulator):
@@ -131,6 +153,7 @@ def render_palette_overlay(emulator):
 
 def render_alacritty():
     lines = [MARKER.rstrip()]
+    lines += ['[terminal.shell]', f'program = {json.dumps(fish_command())}', '']
     if read('opacity'):
         lines += ['[window]', f'opacity = {read("opacity")}', '']
     if read('font') or read('font_size'):
@@ -146,7 +169,7 @@ def render_alacritty():
 
 
 def render_ghostty():
-    lines = [MARKER.rstrip()]
+    lines = [MARKER.rstrip(), f'command = {fish_command()}']
     for key, directive in (('opacity', 'background-opacity'), ('font', 'font-family'), ('font_size', 'font-size')):
         value = read(key)
         if value:
@@ -163,6 +186,7 @@ def render_wezterm():
     if read('font'):
         lines.append("local wezterm = require 'wezterm'")
     lines.append('return {')
+    lines.append(f'  default_prog = {{ {json.dumps(fish_command())} }},')
     if read('opacity'):
         lines.append(f'  window_background_opacity = {read("opacity")},')
     if read('font_size'):
@@ -180,12 +204,15 @@ return theme
     atomic(DIR / 'wezterm.wrapper.lua', wrapper, managed=True, marker=LUA_MARKER)
 
 
-def render_existing():
+def render_existing(replace_konsole=False):
     for name, renderer in (('kitty.conf', render_kitty), ('konsole.profile', render_konsole),
                            ('alacritty.wrapper.toml', render_alacritty),
                            ('ghostty.wrapper', render_ghostty), ('wezterm.wrapper.lua', render_wezterm)):
         if (DIR / name).exists():
-            renderer()
+            if name == 'konsole.profile':
+                renderer(replace_foreign=replace_konsole)
+            else:
+                renderer()
     for emulator, filename in (('konsole', 'konsole.colorscheme'), ('xfce', 'xfce-terminalrc')):
         if (DIR / filename).exists():
             render_palette_overlay(emulator)
@@ -225,7 +252,11 @@ def main():
     p.add_argument('value')
     p = sub.add_parser('get')
     p.add_argument('key', choices=tuple(VALID))
-    sub.add_parser('render')
+    p = sub.add_parser('render')
+    p.add_argument('--replace-konsole', action='store_true')
+    p = sub.add_parser('render-konsole')
+    p.add_argument('--replace', action='store_true')
+    sub.add_parser('check-konsole')
     args = parser.parse_args()
     try:
         if args.action == 'ensure':
@@ -236,8 +267,14 @@ def main():
                 render_existing()
         elif args.action == 'get':
             print(read(args.key))
+        elif args.action == 'render':
+            render_existing(replace_konsole=args.replace_konsole)
+        elif args.action == 'render-konsole':
+            render_konsole(replace_foreign=args.replace)
         else:
-            render_existing()
+            path = DIR / 'konsole.profile'
+            if path.is_symlink() or not path.is_file() or path.read_text() != konsole_profile():
+                raise ValueError('Perfil Konsole modificado o incompleto')
     except ValueError as exc:
         parser.exit(2, f'Error: {exc}\n')
 
