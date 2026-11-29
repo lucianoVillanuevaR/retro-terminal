@@ -33,6 +33,7 @@ jobs:
           ./tests/test-migration-060.sh
           ./tests/test-migration-070.sh
           ./tests/test-migration-090.sh
+          ./tests/test-migration-010.sh
           ./tests/test-update.sh
           ./tests/test-modules.sh
           ./tests/test-audit.sh
@@ -68,6 +69,7 @@ jobs:
           ./tests/test-migration-060.sh
           ./tests/test-migration-070.sh
           ./tests/test-migration-090.sh
+          ./tests/test-migration-010.sh
           ./tests/test-update.sh
           ./tests/test-modules.sh
           ./tests/test-audit.sh

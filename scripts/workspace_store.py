@@ -104,15 +104,18 @@ def validate_marks(data, *, check_paths=True):
 
 
 def validate_workspaces(data, *, check_paths=True):
-    if not isinstance(data, dict) or set(data) != {'format', 'version', 'workspaces'} or data['format'] != 'retro-workspaces' or type(data['version']) is not int or data['version'] != 1:
+    if not isinstance(data, dict) or set(data) != {'format', 'version', 'workspaces'} or data['format'] != 'retro-workspaces' or type(data['version']) is not int or data['version'] not in (1, 2):
         raise ValueError('Formato de espacios inválido')
     items = data['workspaces']
     if not isinstance(items, dict) or len(items) > 50:
         raise ValueError('Lista de espacios inválida')
     for name, item in items.items():
         check_name(name)
-        if not isinstance(item, dict) or set(item) != {'path', 'windows'}:
+        allowed = {'path', 'windows'} if data['version'] == 1 else {'path', 'windows', 'active_window', 'mouse'}
+        if not isinstance(item, dict) or set(item) != allowed:
             raise ValueError('Definición de espacio inválida')
+        if data['version'] == 2 and (type(item['mouse']) is not bool or type(item['active_window']) is not int):
+            raise ValueError('Selección de ventana o ratón inválido')
         path = item['path']
         if check_paths:
             directory(path)
@@ -123,12 +126,45 @@ def validate_workspaces(data, *, check_paths=True):
             raise ValueError('Ventanas inválidas')
         seen = set()
         for window in windows:
-            if not isinstance(window, dict) or set(window) != {'name', 'panes'} or type(window['panes']) is not int or window['panes'] not in (1, 2, 4):
+            fields = {'name', 'panes'} if data['version'] == 1 else {'name', 'panes', 'path', 'panel_paths', 'panel_names', 'active_pane'}
+            if not isinstance(window, dict) or set(window) != fields or type(window['panes']) is not int or window['panes'] not in (1, 2, 4):
                 raise ValueError('Paneles inválidos')
+            if data['version'] == 2:
+                if type(window['active_pane']) is not int or not 0 <= window['active_pane'] < window['panes']:
+                    raise ValueError('Panel activo inválido')
+                if not isinstance(window['panel_paths'], list) or len(window['panel_paths']) != window['panes'] or not isinstance(window['panel_names'], list) or len(window['panel_names']) != window['panes']:
+                    raise ValueError('Definición de paneles inválida')
+                for panel_path in [window['path'], *window['panel_paths']]:
+                    if panel_path is not None:
+                        if check_paths:
+                            directory(panel_path)
+                        elif not isinstance(panel_path, str) or len(panel_path) > 4096:
+                            raise ValueError('Ruta de panel inválida')
+                for panel_name in window['panel_names']:
+                    if panel_name is not None:
+                        check_name(panel_name, window=True)
             check_name(window['name'], window=True)
             if window['name'] in seen:
                 raise ValueError('Nombre de ventana duplicado')
             seen.add(window['name'])
+        if data['version'] == 2 and not 0 <= item['active_window'] < len(windows):
+            raise ValueError('Ventana activa inválida')
+    return data
+
+
+def upgrade_workspaces(data):
+    """Normalize legacy 0.10 definitions in memory; persist only on the next edit."""
+    validate_workspaces(data, check_paths=False)
+    if data['version'] == 2:
+        return data
+    for item in data['workspaces'].values():
+        item['active_window'] = 0
+        item['mouse'] = False
+        for window in item['windows']:
+            count = window['panes']
+            window.update(path=None, panel_paths=[None] * count,
+                          panel_names=[None] * count, active_pane=0)
+    data['version'] = 2
     return data
 
 

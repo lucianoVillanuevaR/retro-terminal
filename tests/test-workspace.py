@@ -66,6 +66,35 @@ class WorkspaceTests(unittest.TestCase):
                        env=self.env, capture_output=True, check=True)
 
     @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
+    def test_panel_paths_names_save_and_legacy_upgrade(self):
+        self.install()
+        other = self.base / 'second panel'
+        other.mkdir()
+        legacy = {'format': 'retro-workspaces', 'version': 1,
+                  'workspaces': {'legacy': {'path': str(self.project),
+                                            'windows': [{'name': 'terminal', 'panes': 1}]}}}
+        target = self.config / 'retro-terminal/workspaces.json'
+        target.write_text(json.dumps(legacy))
+        target.chmod(0o600)
+        self.run_script('workspace.py', 'edit', 'legacy', '--layout', 'terminal', '2')
+        self.run_script('workspace.py', 'edit', 'legacy', '--panel-path', 'terminal', '2', other)
+        self.run_script('workspace.py', 'edit', 'legacy', '--panel-name', 'terminal', '2', 'logs')
+        self.run_script('workspace.py', 'edit', 'legacy', '--active-pane', 'terminal', '2')
+        self.run_script('workspace.py', 'edit', 'legacy', '--mouse', 'on')
+        self.run_script('workspace.py', 'open', 'legacy', '--no-attach')
+        paths = self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{pane_current_path}').splitlines()
+        self.assertEqual(paths, [str(self.project), str(other)])
+        self.assertIn('logs', self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{pane_title}'))
+        self.assertEqual(self.tmux('show-options', '-v', '-t', 'retro-legacy', 'mouse').strip(), 'on')
+        self.run_script('workspace.py', 'save', 'legacy')
+        saved = json.loads(target.read_text())
+        self.assertEqual(saved['version'], 2)
+        self.assertEqual(saved['workspaces']['legacy']['windows'][0]['panel_paths'][1], str(other))
+        self.run_script('workspace.py', 'stop', 'legacy', '--yes')
+        self.run_script('workspace.py', 'open', 'legacy', '--no-attach')
+        self.assertEqual(len(self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{pane_id}').splitlines()), 2)
+
+    @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
     def test_tmux_create_reopen_layout_foreign_and_stop(self):
         self.install()
         self.assertFalse(self.socket.exists())
@@ -168,19 +197,19 @@ class WorkspaceTests(unittest.TestCase):
             target.chmod(0o700)
         self.env['WAYLAND_DISPLAY'] = 'test-wayland'
         self.env.pop('DISPLAY', None)
-        self.assertEqual(self.run_script('clipboard.py', 'status').stdout.strip(), 'wayland')
+        self.assertIn('Backend activo: wayland', self.run_script('clipboard.py', 'status').stdout)
         self.run_script('clipboard.py', 'copy', 'texto', 'secreto')
         self.assertEqual(self.run_script('clipboard.py', 'paste').stdout, 'texto secreto')
         self.env['WAYLAND_DISPLAY'] = ''
         self.env['DISPLAY'] = ':test'
-        self.assertEqual(self.run_script('clipboard.py', 'status').stdout.strip(), 'xclip')
+        self.assertIn('Backend activo: xclip', self.run_script('clipboard.py', 'status').stdout)
         self.run_script('clipboard.py', 'copy', input='desde pipeline')
         self.assertEqual(self.run_script('clipboard.py', 'paste').stdout, 'desde pipeline')
         self.env['DISPLAY'] = ''
         self.assertNotEqual(self.run_script('clipboard.py', 'copy', 'x', check=False).returncode, 0)
         (self.bin / 'xclip').unlink()
         self.env['DISPLAY'] = ':test'
-        self.assertEqual(self.run_script('clipboard.py', 'status').stdout.strip(), 'xsel')
+        self.assertIn('Backend activo: xsel', self.run_script('clipboard.py', 'status').stdout)
 
     def test_portable_and_snapshot(self):
         self.install()
@@ -246,7 +275,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn('Tmux es opcional', self.run_script('workspace.py', 'open', 'demo',
                                                           '--no-attach', check=False, env=env).stderr)
         self.assertNotEqual(self.run_script('search.py', 'files', '--list', check=False, env=env).returncode, 0)
-        self.assertEqual(self.run_script('clipboard.py', 'status', env=env).stdout.strip(), 'sin backend compatible')
+        self.assertIn('instala xclip o xsel', self.run_script('clipboard.py', 'status', env=env).stdout)
         self.assertEqual(self.run_script('workspace.py', input='0\n').returncode, 0)
         self.assertFalse((self.config / 'retro-terminal/marks.json').exists())
         self.assertEqual(self.run_script('marks.py', 'jump', input='0\n').returncode, 0)

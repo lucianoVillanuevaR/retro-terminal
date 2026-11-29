@@ -199,13 +199,13 @@ mode_unset = {{ fg = "{bg}", bg = "{red}", bold = true }}
     nvim += ''.join(f"vim.cmd('highlight {group} {attrs}')\n" for group, attrs in highlights.items())
     tmux = f'''set -g default-terminal "tmux-256color"
 set -as terminal-features ",xterm-kitty:RGB"
-set -g mouse on
+set -g mouse off
 set -g history-limit 5000
 set -g status-style 'bg={alt},fg={fg}'
 set -g status-left-length 32
 set -g status-right-length 16
-set -g status-left '#[fg={yellow},bold] #S #[default]'
-set -g status-right '#[fg={dim}]%H:%M '
+set -g status-left '#[fg={yellow},bold] Retro Workspace: #S #[default]'
+set -g status-right '#[fg={dim}]#{{pane_title}} '
 set -g window-status-format '#[fg={dim}] #I:#W#{{?window_activity_flag,*,}} '
 set -g window-status-current-format '#[fg={green},bold] #I:#W#{{?window_activity_flag,*,}} '
 set -g window-status-current-style 'fg={green},bold'
@@ -214,6 +214,8 @@ set -g monitor-activity on
 set -g visual-activity off
 set -g pane-border-style 'fg={muted}'
 set -g pane-active-border-style 'fg={yellow}'
+set -g pane-border-format '#[fg={dim}]#{{pane_title}} '
+set -g pane-border-status top
 set -g message-style 'bg={alt},fg={yellow}'
 bind r run-shell 'tmux source-file "${{XDG_CONFIG_HOME:-$HOME/.config}}/tmux/tmux.conf"' \\; display-message '{p['name']} recargado'
 bind | split-window -h
