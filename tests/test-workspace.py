@@ -271,7 +271,8 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_missing_optional_tools_and_cancellation(self):
         self.run_script('workspace.py', 'create', 'demo', '--path', self.project)
-        env = {**self.env, 'PATH': str(self.bin)}
+        env = {**self.env, 'PATH': str(self.bin), 'DISPLAY': ':9'}
+        env.pop('WAYLAND_DISPLAY', None)
         self.assertIn('Tmux es opcional', self.run_script('workspace.py', 'open', 'demo',
                                                           '--no-attach', check=False, env=env).stderr)
         self.assertNotEqual(self.run_script('search.py', 'files', '--list', check=False, env=env).returncode, 0)
