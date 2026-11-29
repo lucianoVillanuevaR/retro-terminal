@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname -- "$0")/.."
 for test_script in tests/*.sh; do
-    tracked_mode=$(git ls-files --stage -- "$test_script" | cut -d ' ' -f1)
+    tracked_mode=$(git -c safe.directory="$PWD" ls-files --stage -- "$test_script" | cut -d ' ' -f1)
     [[ $tracked_mode == 100755 && -x "$test_script" ]] || {
         printf 'Script de prueba sin permiso ejecutable en Git o en el checkout: %s (%s)\n' "$test_script" "$tracked_mode" >&2
         exit 1
