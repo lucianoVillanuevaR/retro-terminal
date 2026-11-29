@@ -130,19 +130,64 @@ with tempfile.TemporaryDirectory() as temp:
     process = subprocess.Popen(notify_command, stdin=slave, stdout=slave, stderr=slave,
                                env=env, preexec_fn=controlling_tty)
     os.close(slave)
-    time.sleep(.3)
-    os.write(master, b'sh -c "sleep 5.1; exit 7"\necho RETRO_STATUS:$status\nsleep 5.1\necho RETRO_SUCCESS:$status\nexit\n')
     output = bytearray()
-    until = time.monotonic() + 18
-    while time.monotonic() < until:
-        readable, _, _ = select.select([master], [], [], .1)
-        if readable:
-            try: output.extend(os.read(master, 65536))
-            except OSError: break
-        if process.poll() is not None and not readable:
-            break
-    process.wait(timeout=2)
-    os.close(master)
+    query_tail = bytearray()
+    def await_output(marker, seconds, start):
+        until = time.monotonic() + seconds
+        while marker not in output[start:] and time.monotonic() < until:
+            readable, _, _ = select.select([master], [], [], max(0, min(.1, until - time.monotonic())))
+            if readable:
+                try: chunk = os.read(master, 65536)
+                except OSError: break
+                if not chunk: break
+                # Fish 4.9 queries terminal attributes before showing its first prompt.
+                # A real xterm replies; pty.openpty() does not emulate that response.
+                if b'\x1b[0c' in query_tail + chunk:
+                    os.write(master, b'\x1b[?1;2c')
+                query_tail[:] = chunk[-3:]
+                output.extend(chunk)
+            if process.poll() is not None:
+                break
+        assert marker in output[start:], f'Missing {marker!r}; Fish output: {output[-2000:]!r}'
+    def run_line(line, marker, seconds):
+        start = len(output)
+        os.write(master, line + b'\n')
+        await_output(marker, seconds, start)
+        # Wait for the next prompt before sending another line. Fish can discard
+        # queued input while it switches terminal modes after a foreground job.
+        await_output(b'\x1b[?2004h', 4, start)
+    try:
+        await_output(b'\x1b[?2004h', 4, 0)
+        run_line(b'echo RETRO_READY', b'RETRO_READY\r\n', 4)
+        run_line(b'sh -c "sleep 5.1; exit 7"', b'Tarea fallida', 8)
+        run_line(b'echo RETRO_STATUS:$status', b'RETRO_STATUS:7\r\n', 4)
+        run_line(b'sleep 5.1', b'Tarea terminada', 8)
+        run_line(b'echo RETRO_SUCCESS:$status', b'RETRO_SUCCESS:0\r\n', 4)
+        os.write(master, b'exit\n')
+        until = time.monotonic() + 3
+        while process.poll() is None and time.monotonic() < until:
+            readable, _, _ = select.select([master], [], [], .1)
+            if readable:
+                try: output.extend(os.read(master, 65536))
+                except OSError: break
+        assert process.poll() == 0, f'Fish did not exit; output: {output[-2000:]!r}'
+    finally:
+        try: foreground = os.tcgetpgrp(master)
+        except OSError: foreground = None
+        os.close(master)
+        if process.poll() is None:
+            if foreground not in (None, process.pid):
+                try:
+                    if os.getsid(foreground) == process.pid:
+                        os.killpg(foreground, signal.SIGTERM)
+                except ProcessLookupError: pass
+            try: os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError: pass
+            try: process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try: os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError: pass
+                process.wait(timeout=2)
     assert b'RETRO_STATUS:7' in output, output[-1000:]
     assert output.count(b'Tarea fallida') == 1, output[-1000:]
     assert b'RETRO_SUCCESS:0' in output, output[-1000:]
