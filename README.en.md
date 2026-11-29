@@ -1,0 +1,49 @@
+# Retro Terminal
+
+Retro Terminal is a modular Fish and Starship environment for Debian 13 and Arch Linux. The core works without a graphical emulator. Optional visual integrations cover Kitty, Konsole, Alacritty, Ghostty, WezTerm, and XFCE Terminal. Effects and sound are disabled by default.
+
+## Quick install
+
+```bash
+git clone https://github.com/lucianoVillanuevaR/retro-terminal.git
+cd retro-terminal
+./install.sh --dry-run --minimal
+./install.sh --minimal
+fish
+```
+
+The installer does not change your login shell. Package installation requires `--packages`. Existing unrelated configuration requires `--replace`, which makes a backup first. `--dry-run` makes no changes.
+
+## Features
+
+- `retro` opens the eight category Control Center with fzf or a numeric menu. Enter, 0, Esc, and Ctrl+C cancel. Direct `retro-*` commands remain available.
+- Four official palettes and custom XDG palettes control supported terminal integrations. `retro-theme preview NAME` and `retro-settings` offer previews before applying changes.
+- Kitty supports a verified `block`, `beam`, or `underline` cursor preference. Other integrations report this control as unavailable.
+- Retro Experience offers optional Core and Orbit animations, six original sounds, separate banner and audio preferences, and an interactive gallery (`retro-experience gallery`). It does not run in noninteractive shells or SSH sessions.
+- Retro Workspace uses a private Tmux socket. Definitions persist in XDG and can capture window order, 1/2/4 panel layouts, paths and names per panel, selection, and optional mouse navigation. `retro-workspace save NAME` captures layout and paths from an active Retro session; it never stores running commands or terminal contents.
+- Project marks, local search, and a stateless X11 or Wayland clipboard work on demand. Backups, portable imports, diagnostics, and updates validate their input.
+
+## Workspace example
+
+```fish
+retro-workspace create project --path '/path/with spaces' --template developer
+retro-workspace edit project --panel-path frontend 2 '/path/to/logs'
+retro-workspace edit project --panel-name frontend 2 logs --mouse on
+retro-workspace open project
+retro-workspace save project
+retro-workspace stop project
+```
+
+After a restart, `retro-workspace open project` recreates Fish panels from the saved definition. Closing a definition does not close an active session. Stopping a session requires confirmation. Legacy 0.10.0 definitions load and migrate when edited.
+
+## Personalization and privacy
+
+Official colors live in `themes/retro-*/palette.toml`; generated application files come from `scripts/build-themes.py`. Custom themes and preferences live under `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/`. Portable exports exclude personal paths by default. Workspace definitions contain paths and layout only, never shell history, credentials, or terminal content. Effects, sound, and task notifications are opt in.
+
+## Compatibility and testing
+
+CI runs syntax, installation, migration, and integration checks on Debian 13 and Arch Linux. Existing manual checks cover Debian KDE/X11 and CachyOS XFCE/X11. This branch has no real Wayland graphical validation. See [compatibility](docs/compatibility.md), [command guide](docs/commands.md), and [troubleshooting](docs/troubleshooting.md).
+
+## Contributions and license
+
+Use a feature branch, preserve XDG isolation in tests, and run the checks in `.github/workflows/tests.yml`. Changes should use Conventional Commits. Retro Terminal is licensed under [MIT](LICENSE).

@@ -1,8 +1,10 @@
 # Retro Terminal
 
-[![Versión 0.10.0](https://img.shields.io/badge/version-0.10.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
+[![Versión 0.11.0](https://img.shields.io/badge/version-0.11.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. Retro Workspace 0.10.0 añade espacios Tmux opcionales, marcadores, búsqueda y portapapeles local. Retro Experience conserva sus animaciones y sonidos opcionales, desactivados por defecto.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. Retro Workspace permite guardar y recuperar distribuciones Tmux opcionales. Retro Experience conserva sus animaciones y sonidos opcionales, desactivados por defecto.
+
+`retro` abre el **Retro Control Center** con ocho categorías y submenús mediante fzf o números. Enter, 0, Esc o Ctrl+C cancelan; «Volver» regresa al menú principal. Los comandos directos (`retro-workspace`, `retro-theme`, `retro-search`, etc.) permanecen disponibles. La interfaz se adapta a ventanas pequeñas y a `NO_COLOR`.
 
 ## Inicio rápido
 
@@ -16,7 +18,7 @@ fish
 
 Dentro de Fish, ejecuta `retro` para abrir la paleta. `0` o Enter cancelan los menús numéricos. El instalador no cambia tu shell de login ni instala paquetes sin `--packages`.
 
-## Retro Workspace 0.10.0
+## Retro Workspace 0.11.0
 
 `retro-workspace` abre un menú con fzf o números. Tmux es opcional y solo se inicia con `open`; usa un servidor privado en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/workspace-tmux.sock`. Nunca gestiona sesiones del servidor Tmux habitual. Cada panel abre Fish y recibe una marca para omitir la bienvenida, animación y sonido de inicio repetidos. La definición XDG se conserva tras reiniciar; los procesos de la sesión activa sobreviven al cierre del emulador, pero **no** al reinicio del equipo.
 
@@ -38,7 +40,25 @@ retro-workspace remove nuevo-nombre
 
 `minimal` crea un panel; `developer` crea ventanas frontend, backend, Git y auxiliar; `system` crea terminal, monitor y registros; `custom` empieza con una ventana que se puede editar. Todas abren Fish sin arrancar servidores, Docker, npm ni monitores automáticamente. Las ventanas admiten 1, 2 o 4 paneles. `edit` cambia la definición persistente; si la sesión está activa, se aplica al crearla de nuevo tras `stop` con confirmación. `remove` elimina la definición y deja intacta la sesión activa. `stop` termina los procesos de la sesión Retro indicada tras confirmar; `--yes` permite hacerlo explícitamente en scripts. `open` recupera una sesión existente sin duplicar paneles. Si ya estás dentro de otro servidor Tmux, sal de él antes de adjuntarte al servidor Retro.
 
+Las definiciones 0.11.0 admiten ruta por ventana, ruta y título por panel, ventana y panel activos, orden y ratón opcional. `retro-workspace` abre el editor numérico o fzf; `retro-workspace edit NOMBRE` muestra sus opciones. Ejemplos:
+
+```fish
+retro-workspace edit mi-proyecto --window-path frontend '/ruta/frontend'
+retro-workspace edit mi-proyecto --panel-path frontend 2 '/ruta/logs'
+retro-workspace edit mi-proyecto --panel-name frontend 2 logs
+retro-workspace edit mi-proyecto --active-window 1 --active-pane frontend 2 --mouse on
+retro-workspace save mi-proyecto
+```
+
+`save` lee únicamente ventanas, paneles, títulos, directorios y selección de una sesión Retro activa; no guarda procesos, comandos, historial ni contenido de terminal. Después de detener la sesión o reiniciar el equipo, `open` recrea la distribución con Fish. Las definiciones 0.10.0 se aceptan y se amplían en memoria; se escriben en el formato nuevo al editarlas. Las sesiones ajenas nunca se cierran. Las rutas exportadas se omiten por defecto, incluidas las rutas por panel.
+
 La barra Tmux toma sus colores de `palette.toml` (incluidos temas personales) y muestra sesión, ventanas y `*` cuando hay actividad. Atajos Tmux predeterminados: **Ctrl+B**, luego `c` crea ventana; `n`/`p` cambian ventana; `%` divide lado a lado; `"` divide arriba y abajo; flechas cambian de panel; `d` desacopla. No se sobrescribe un `tmux.conf` ajeno sin `--replace` y respaldo. El cambio de tema solo recarga el servidor Retro.
+
+`retro-experience gallery` permite previsualizar Core, Orbit, cada uno de los seis sonidos y la experiencia completa. El menú de configuración pide confirmación antes de escribir velocidad, duración, volumen, eventos y estilo de bienvenida. `retro-settings` ofrece vistas previas de temas oficiales y personales y del prompt activo mediante Starship; informa cuando Starship o la integración visual no están disponibles.
+
+La forma del cursor (`block`, `beam`, `underline`) se ofrece solo en Kitty, cuya [configuración oficial](https://sw.kovidgoyal.net/kitty/conf/#opt-kitty.cursor_shape) documenta esos valores. Al elegirla, la superposición desactiva únicamente el cambio de cursor de la integración de shell de Kitty para que el valor elegido se vea también en el prompt. Los demás emuladores muestran la opción como no compatible hasta verificar su configuración equivalente.
+
+La comparación local reproducible con `python3 scripts/benchmark-refinement.py RUTA_0_10 RUTA_0_11 --samples 9`, en el mismo equipo y con XDG aislado, dio medianas de inicio Fish de **63,0 ms** y **55,3 ms** respectivamente. Excluye el tiempo estético de animación. No se infiere una mejora universal a partir de esas nueve muestras.
 
 ### Marcadores, búsqueda y portapapeles
 
@@ -400,8 +420,6 @@ GitHub Actions está configurado para ejecutar sintaxis, ShellCheck, paletas, in
 
 ## Capturas reales
 
-![Paleta Retro Terminal en Kitty sobre X11](assets/screenshots/retro-palette-x11.png)
-
-La captura muestra `retro` en Kitty con Retro Dark, en una ventana X11 real y una instalación XDG temporal. No contiene preferencias, historial ni rutas personales. Hay verificaciones de configuración para Konsole y XFCE Terminal; sus capturas y una captura de Wayland quedan pendientes de una sesión gráfica comprobada, sin imágenes simuladas.
+No se incluye una captura nueva de 0.11.0. `assets/screenshots/` no contiene una imagen verificable en esta rama; las capturas de la interfaz actual quedan pendientes de una sesión gráfica real con XDG temporal y revisión de datos personales. No se usan imágenes simuladas.
 
 La base 0.9.0 recibió pruebas reales en CachyOS XFCE/X11 y Debian 13 KDE/X11, documentadas en [resultados manuales](docs/cachyos-validation.md). Las funciones nuevas de 0.10.0 se validaron localmente con XDG y Tmux aislados; su uso gráfico real en CachyOS, Debian y Wayland queda pendiente de pruebas del usuario. El CI de Arch Linux no equivale a una prueba completa de CachyOS.

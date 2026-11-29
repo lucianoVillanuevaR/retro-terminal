@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 - 2026-11-29
+
+- Agrupado `retro` en ocho categorías con submenús fzf o numéricos, navegación atrás y cancelación segura; conservados los comandos directos.
+- Añadida galería de Retro Experience para Core, Orbit, seis sonidos y experiencia completa, con confirmación antes de guardar ajustes. Apariencia ofrece vista previa de prompt y tema, restauración y cursor verificado para Kitty.
+- Ampliadas las definiciones Workspace a versión 2 con rutas y nombres por panel, selección, ratón optativo y captura de distribución mediante `retro-workspace save`. Las definiciones versión 1 se migran al editarse.
+- Refinada la barra Tmux según las paletas centrales y el menú de marcadores; mejorados los mensajes de portapapeles y búsqueda.
+- Añadidas pruebas de migración y recuperación de paneles, y una comparación local reproducible del inicio Fish con XDG aislado. Wayland y la revisión gráfica de 0.11.0 permanecen pendientes.
+
 ## 0.10.0 - 2026-11-29
 
 - Corregida Retro Experience: animación independiente de banner minimal/off, audio concurrente con los primeros fotogramas, centrado adaptable y diagnóstico de ventana pequeña en previsualización manual. Se conserva Ctrl+C y se evita repetir la bienvenida en paneles Workspace.

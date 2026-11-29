@@ -16,7 +16,7 @@ printf 'historial-conservado\n' > "$XDG_DATA_HOME/fish/fish_history"
 tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
 "$work/source/install.sh" --dry-run --config-only --minimal --emulator none > "$work/dry.log"
 "$work/source/install.sh" --config-only --minimal --emulator none > "$work/new.log"
-[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == 0.10.0 ]]
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == "$(cat "$root/VERSION")" ]]
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/profile") == system ]]
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$root/themes/retro-amber" ||
@@ -25,4 +25,4 @@ tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
 [[ -f $XDG_STATE_HOME/retro-terminal/snapshots/$snapshot/snapshot.json ]]
 python3 "$work/source/scripts/snapshot.py" restore "$snapshot" > "$work/restore.log"
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/profile") == system ]]
-printf 'Migración 0.9.0 a 0.10.0: OK\n'
+printf 'Migración 0.9.0 a %s: OK\n' "$(cat "$root/VERSION")"

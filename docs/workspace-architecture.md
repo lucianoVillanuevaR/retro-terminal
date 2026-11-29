@@ -1,4 +1,4 @@
-# Arquitectura de Retro Workspace 0.10.0
+# Arquitectura de Retro Workspace 0.11.0
 
 El inicio de Fish conserva el núcleo 0.9.0. Las funciones nuevas se enlazan durante la instalación y cargan Python solo cuando se invocan. `retro-experience.fish` comprueba `RETRO_WORKSPACE_PANEL` tras confirmar TTY interactiva; no inicia procesos nuevos por esta opción.
 
@@ -6,7 +6,9 @@ El inicio de Fish conserva el núcleo 0.9.0. Las funciones nuevas se enlazan dur
 
 `workspaces.json` y `marks.json` están en `${XDG_CONFIG_HOME}/retro-terminal/`, con permisos 0600. `scripts/workspace_store.py` acepta únicamente versiones, campos, nombres, rutas y distribuciones definidos. Escribe de forma atómica, con límite de 64 KiB y rechazo de enlaces. Las preferencias visuales siguen en `preferences/`; los temas, en `themes/` y `current`. El socket del servidor privado está en `${XDG_STATE_HOME}/retro-terminal/workspace-tmux.sock`.
 
-Las definiciones solo contienen un directorio y una lista ordenada de ventanas con 1, 2 o 4 paneles. No existe campo de comando. Las plantillas crean Fish en todos los paneles. Al abrir, el gestor consulta el servidor privado; si la sesión ya existe y lleva `@retro_workspace=1`, se adjunta sin recrear. `remove` borra solo JSON; `stop` exige confirmación y mata únicamente la sesión marcada. Las ediciones persistentes surten efecto al recrear la sesión. Un Tmux externo no se adjunta ni se modifica.
+Las definiciones versión 2 contienen un directorio raíz, una lista ordenada de ventanas con 1, 2 o 4 paneles, directorios y nombres por panel, selección de ventana y panel, y ratón opcional. No existe campo de comando. Las definiciones versión 1 se aceptan, se amplían en memoria y se guardan como versión 2 al editarlas. Las plantillas crean Fish en todos los paneles. Al abrir, el gestor consulta el servidor privado; si la sesión ya existe y lleva `@retro_workspace=1`, se adjunta sin recrear. `remove` borra solo JSON; `stop` exige confirmación y mata únicamente la sesión marcada. Las ediciones persistentes surten efecto al recrear la sesión. Un Tmux externo no se adjunta ni se modifica.
+
+`save` requiere una sesión Retro activa marcada, lee `list-windows` y `list-panes` del socket privado y valida nombres, directorios y tamaños de distribución antes de escribir atómicamente. Se conservan rutas, títulos y selección; se omiten comandos, entorno, historial y contenido. Las rutas raíz, por ventana y por panel se eliminan del intercambio portable salvo solicitud explícita. El ratón se configura por sesión; las paletas generan una opción global desactivada por defecto. La barra muestra ventanas, actividad y título del panel activo sin proceso residente.
 
 ## Búsqueda y portapapeles
 
