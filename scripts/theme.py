@@ -136,7 +136,8 @@ def preview(name):
     for key in builder.COLORS:
         value = p[key]
         rgb = tuple(int(value[i:i+2], 16) for i in (1, 3, 5))
-        print(f'{key:18} {value}  \x1b[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m    \x1b[0m')
+        sample = f'\x1b[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m    \x1b[0m' if sys.stdout.isatty() and os.environ.get('NO_COLOR') is None else ''
+        print(f'{key:18} {value}  {sample}')
 
 
 def import_palette(file):

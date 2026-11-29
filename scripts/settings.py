@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Interactive, terminal-only Retro Terminal settings."""
 import argparse
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -38,6 +39,10 @@ MENU = (
     ('20', 'Marcadores', 'Directorios frecuentes'),
     ('21', 'Búsqueda', 'Archivos y contenido local'),
     ('22', 'Portapapeles', 'Detectar backend local'),
+    ('23', 'Vista previa de tema', 'Temas oficiales o personales sin aplicar'),
+    ('24', 'Vista previa de prompt', 'Formato estándar o compacto'),
+    ('25', 'Restaurar apariencia', 'Valores visuales predeterminados'),
+    ('26', 'Forma del cursor', 'Kitty: block, beam o underline'),
 )
 EXPERIENCE_OPTIONS = (
     ('experience', 'Inicio audiovisual', 'on/off'),
@@ -83,12 +88,14 @@ def set_value(key, value, replace=False):
         preferences.write('prompt', value)
     elif key == 'profile':
         run(sys.executable, SCRIPTS / 'profile.py', value)
-    elif key in ('font', 'font-size', 'opacity'):
+    elif key in ('font', 'font-size', 'opacity', 'cursor-shape'):
+        if key == 'cursor-shape' and emulator != 'kitty':
+            raise ValueError(f'Forma del cursor disponible solo en Kitty; integración actual: {emulator}')
         if key == 'opacity' and emulator not in OPACITY_SUPPORT:
             raise ValueError(f'Opacidad no disponible en la integración {emulator}')
         if key in ('font', 'font-size') and emulator not in FONT_SUPPORT:
             raise ValueError(f'Fuente no disponible en la integración {emulator}')
-        preferences.write('font_size' if key == 'font-size' else key, value)
+        preferences.write({'font-size': 'font_size', 'cursor-shape': 'cursor_shape'}.get(key, key), value)
         preferences.render_existing()
     elif key in EXPERIENCE_KEYS:
         preferences.write(key, value)
@@ -108,8 +115,9 @@ def show():
     print(f'Opacidad: {preferences.read("opacity", "predeterminada")}')
     print(f'Tipografía: {preferences.read("font", "predeterminada")}')
     print(f'Tamaño: {preferences.read("font_size", "predeterminado")}')
+    print(f'Cursor: {preferences.read("cursor_shape", "predeterminado")}')
     print(f'Experiencia: {preferences.read("experience", "off")}; sonido: {preferences.read("sound", "off")}; avisos: {preferences.read("notify", "off")}')
-    print(f'Capacidades: fuente={"sí" if emulator in FONT_SUPPORT else "no"}, opacidad={"sí" if emulator in OPACITY_SUPPORT else "no"}')
+    print(f'Capacidades: fuente={"sí" if emulator in FONT_SUPPORT else "no"}, opacidad={"sí" if emulator in OPACITY_SUPPORT else "no"}, cursor={"sí" if emulator == "kitty" else "no"}')
     import workspace_store
     print(f'Marcadores: {len(workspace_store.load_marks()["marks"])}; espacios: {len(workspace_store.load_workspaces()["workspaces"])}')
 
@@ -132,24 +140,25 @@ def menu():
             if choice is None:
                 return
             if choice == '1':
-                value = input('Tema [dark/amber/forest/midnight, Enter para cancelar]: ').strip()
-                if value:
+                run(sys.executable, SCRIPTS / 'theme.py', 'list')
+                value = input('Tema (Enter para cancelar): ').strip()
+                if value and confirm(f'Aplicar tema {value}?'):
                     set_value('theme', value)
             elif choice == '2':
                 value = input('Opacidad [0.50-1.0, Enter para cancelar]: ').strip()
-                if value:
+                if value and confirm(f'Aplicar opacidad {value}?'):
                     set_value('opacity', value)
             elif choice == '3':
                 value = input('Familia tipográfica (Enter para cancelar): ').strip()
-                if value:
+                if value and confirm(f'Aplicar fuente {value}?'):
                     set_value('font', value)
             elif choice == '4':
                 value = input('Tamaño [6-32, Enter para cancelar]: ').strip()
-                if value:
+                if value and confirm(f'Aplicar tamaño {value}?'):
                     set_value('font-size', value)
             elif choice == '5':
                 value = input('Prompt [standard/compact, Enter para cancelar]: ').strip()
-                if value:
+                if value and confirm(f'Aplicar prompt {value}?'):
                     set_value('prompt', value)
             elif choice == '6':
                 run(SCRIPTS / 'optional-tools.sh', 'list')
@@ -212,11 +221,7 @@ def menu():
                     else:
                         run(sys.executable, SCRIPTS / 'modules.py', action, name)
             elif choice == '17':
-                key = ui.select(EXPERIENCE_OPTIONS, 'Retro Terminal / Retro Experience')
-                if key:
-                    value = input(f'{key} (Enter para cancelar): ').strip()
-                    if value:
-                        set_value(key, value)
+                run(sys.executable, SCRIPTS / 'experience.py', 'experience', 'gallery')
             elif choice == '18':
                 value = input('Terminal predeterminada [kitty/konsole/xfce/alacritty/ghostty/wezterm, Enter para cancelar]: ').strip()
                 if value:
@@ -229,12 +234,42 @@ def menu():
                 run(sys.executable, SCRIPTS / 'search.py', 'files')
             elif choice == '22':
                 run(sys.executable, SCRIPTS / 'clipboard.py', 'status')
+            elif choice == '23':
+                run(sys.executable, SCRIPTS / 'theme.py', 'list')
+                value = input('Tema para previsualizar (Enter cancela): ').strip()
+                if value:
+                    run(sys.executable, SCRIPTS / 'theme.py', 'preview', value)
+            elif choice == '24':
+                value = ui.select([('standard', 'Estándar', 'Dos líneas y módulos condicionales'),
+                                   ('compact', 'Compacto', 'Formato reducido')], 'Prompt')
+                if value:
+                    config = preferences.CONFIG_HOME / 'retro-terminal/current' / ('starship-compact.toml' if value == 'compact' else 'starship.toml')
+                    if not shutil.which('starship') or not config.is_file():
+                        print('Starship o el tema activo no están disponibles para la vista previa')
+                    else:
+                        result = subprocess.run(['starship', 'prompt'], env={**os.environ, 'STARSHIP_CONFIG': str(config)},
+                                                capture_output=True, text=True, check=True)
+                        print(result.stdout, end='')
+            elif choice == '25':
+                if confirm('Restaurar fuente, tamaño, opacidad y prompt?'):
+                    for key in ('font', 'font_size', 'opacity', 'prompt', 'cursor_shape'):
+                        preferences.delete(key)
+                    preferences.render_existing()
+                    print('Apariencia predeterminada restaurada')
+            elif choice == '26':
+                if active_emulator() != 'kitty':
+                    print(f'Forma del cursor no disponible en {active_emulator()}; esta integración solo superpone opciones verificadas')
+                    continue
+                value = ui.select([(shape, shape, 'Forma de cursor Kitty') for shape in ('block', 'beam', 'underline')], 'Forma del cursor')
+                if value and confirm(f'Aplicar cursor {value}?'):
+                    set_value('cursor-shape', value)
             else:
                 print('Opción inválida')
-        except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
-            print(f'Error: {exc}', file=sys.stderr)
-            if isinstance(exc, EOFError):
+        except (ValueError, subprocess.CalledProcessError, EOFError, KeyboardInterrupt) as exc:
+            if isinstance(exc, (EOFError, KeyboardInterrupt)):
+                print(file=sys.stderr)
                 return
+            print(f'Error: {exc}', file=sys.stderr)
 
 
 def main():

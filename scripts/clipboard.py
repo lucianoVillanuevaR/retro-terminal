@@ -25,7 +25,14 @@ def main():
     args = parser.parse_args()
     selected = backend()
     if args.action == 'status':
-        print(selected or 'sin backend compatible')
+        if selected:
+            print(f'Backend activo: {selected} (sin historial)')
+        elif os.environ.get('WAYLAND_DISPLAY'):
+            print('Sin backend Wayland: instala wl-clipboard (wl-copy y wl-paste)')
+        elif os.environ.get('DISPLAY'):
+            print('Sin backend X11: instala xclip o xsel')
+        else:
+            print('Sin sesión gráfica local compatible')
         return
     if not selected:
         parser.exit(2, 'Error: no hay backend local compatible (wl-copy/wl-paste, xclip o xsel)\n')

@@ -85,7 +85,7 @@ def choose(entries, title):
                                         for entry in entries]))
         preview = ' '.join(shlex.quote(part) for part in
                            (sys.executable, str(Path(__file__).resolve()), 'preview', str(manifest))) + ' {1}'
-        selected = ui.select(items, title, preview=preview)
+        selected = ui.select(items, title + ' | Enter: abrir | Esc/Ctrl+C: volver', preview=preview)
     return entries[int(selected)] if selected is not None else None
 
 
@@ -96,7 +96,7 @@ def preview(manifest, index):
     path, line = entries[int(index)]
     command = executable('bat', 'batcat')
     if command:
-        args = [command, '--color=always', '--style=numbers', '--line-range',
+        args = [command, '--color=never' if os.environ.get('NO_COLOR') is not None or not sys.stdout.isatty() else '--color=always', '--style=numbers', '--line-range',
                 f'{max(1, line - 8)}:{line + 20}' if line else ':80']
         if line:
             args.extend(['--highlight-line', str(line)])

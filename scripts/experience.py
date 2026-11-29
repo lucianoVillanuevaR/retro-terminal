@@ -248,6 +248,9 @@ def main():
         elif args.command == 'experience':
             action = values[0] if values else 'status'
             if action in ('on', 'off'): preferences.write('experience', action)
+            elif action == 'gallery':
+                import gallery
+                gallery.menu()
             elif action == 'preview':
                 kind = read('animation', 'core')
                 banner = read('banner', 'retro')

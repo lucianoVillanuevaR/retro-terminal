@@ -23,7 +23,7 @@ complete -c retro-theme -f -n '__fish_seen_subcommand_from set' -a '(__retro_the
 complete -c retro-theme -f -n '__fish_seen_subcommand_from create import' -a '(__retro_theme_names)'
 complete -c retro-profile -f -a 'list show developer minimal system classic'
 complete -c retro-settings -l show -d 'Mostrar preferencias'
-complete -c retro-settings -l set -x -a 'theme profile prompt emulator default-terminal opacity font font-size experience animation animation_speed animation_duration banner sound sound_volume notify notify_threshold sound_startup sound_navigation sound_confirm sound_error sound_complete sound_theme'
+complete -c retro-settings -l set -x -a 'theme profile prompt emulator default-terminal opacity font font-size cursor-shape experience animation animation_speed animation_duration banner sound sound_volume notify notify_threshold sound_startup sound_navigation sound_confirm sound_error sound_complete sound_theme'
 complete -c retro-settings -l replace -d 'Respaldar perfil Konsole modificado'
 complete -c retro-settings -l optional -x -a 'list check install fastfetch btop lazygit yazi neovim tmux'
 complete -c retro-settings -l theme -x -a 'list preview validate create duplicate set export import reset (__retro_theme_names)'
@@ -81,8 +81,8 @@ complete -c retro-mark -l include-paths -d 'Exportar rutas absolutas voluntariam
 complete -c retro-mark -l allow-absolute-paths -d 'Permitir rutas absolutas al importar'
 complete -c retro-jump -f -a '(__retro_mark_names)'
 complete -c retro-jump -l zoxide -d 'Elegir mediante zoxide sin cambiar su historial'
-complete -c retro-workspace -f -n 'not __fish_seen_subcommand_from create open list edit rename remove detach stop export import' -a 'create open list edit rename remove detach stop export import'
-complete -c retro-workspace -f -n '__fish_seen_subcommand_from open edit rename remove stop' -a '(__retro_workspace_names)'
+complete -c retro-workspace -f -n 'not __fish_seen_subcommand_from create open list edit rename remove detach stop save export import' -a 'create open list edit rename remove detach stop save export import'
+complete -c retro-workspace -f -n '__fish_seen_subcommand_from open edit rename remove stop save' -a '(__retro_workspace_names)'
 complete -c retro-workspace -l template -x -a 'minimal developer system custom'
 complete -c retro-workspace -l path -r
 complete -c retro-workspace -l add-window -x
@@ -90,6 +90,12 @@ complete -c retro-workspace -l remove-window -x
 complete -c retro-workspace -l rename-window -x
 complete -c retro-workspace -l move-window -x
 complete -c retro-workspace -l layout -x
+complete -c retro-workspace -l window-path -x
+complete -c retro-workspace -l panel-path -x
+complete -c retro-workspace -l panel-name -x
+complete -c retro-workspace -l active-window -x
+complete -c retro-workspace -l active-pane -x
+complete -c retro-workspace -l mouse -x -a 'on off'
 complete -c retro-workspace -l panes -x -a '1 2 4'
 complete -c retro-workspace -l yes -d 'Confirmar cierre de procesos'
 complete -c retro-workspace -l include-paths -d 'Exportar rutas absolutas voluntariamente'
