@@ -21,6 +21,7 @@ MODULES = {
     'jq': ('jq', 'jq', 'jq', 'developer', 'Consulta de JSON'),
     'yq': ('yq', 'yq', 'yq', 'developer', 'Consulta de YAML'),
     'hyperfine': ('hyperfine', 'hyperfine', 'hyperfine', 'developer', 'Mediciones repetibles'),
+    'tmux': ('tmux', 'tmux', 'tmux', 'workspace', 'Sesiones Retro Workspace bajo demanda'),
 }
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -126,6 +127,8 @@ def run(name, args):
             diff.stdout.close()
             diff.wait()
         return diff.returncode or result.returncode
+    elif name == 'tmux':
+        command = [sys.executable, str(ROOT / 'scripts/workspace.py'), *args]
     else:
         command = [known(name)[0], *args]
     return subprocess.run(command, check=False).returncode

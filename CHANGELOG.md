@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 - 2026-11-29
+
+- Añadido Retro Workspace con definiciones XDG, plantillas Minimal, Developer, System y Custom, sesiones Fish en un servidor Tmux aislado y distribuciones de 1, 2 o 4 paneles.
+- Añadidos Retro Marks, salto de directorio en la shell actual, Retro Search local con vista previa y Retro Clipboard para Wayland/X11 bajo demanda.
+- Integrados espacios y marcadores con paleta, menús, completado, diagnóstico, módulos opcionales, respaldos e intercambio portable versionado; importaciones estrictas y rutas personales excluidas por defecto.
+- Retro Experience omite la bienvenida en paneles internos. La configuración Tmux generada desde cada paleta incluye actividad y bordes; el cambio de tema solo recarga el servidor Retro.
+- Añadidas pruebas con estado XDG y socket Tmux aislados. Wayland permanece pendiente de prueba real.
+
 ## 0.9.0 - 2026-11-29
 
 - Corregida la consulta de candidatos APT/Pacman con `LC_ALL=C` y el aviso de dependencias faltantes sin candidato; añadida regresión con locales español e inglés.

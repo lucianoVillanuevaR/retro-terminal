@@ -33,7 +33,11 @@ MENU = (
     ('15', 'Importar preferencias', 'Validar y aplicar archivo'),
     ('16', 'Módulos opcionales', 'Consultar y habilitar integraciones'),
     ('17', 'Retro Experience', 'Animación, sonido y notificaciones'),
-    ('18', 'Terminal predeterminada', 'Elegir Kitty o Konsole en KDE'),
+    ('18', 'Terminal predeterminada', 'Elegir un emulador compatible con el escritorio'),
+    ('19', 'Espacios de trabajo', 'Sesiones Tmux bajo demanda'),
+    ('20', 'Marcadores', 'Directorios frecuentes'),
+    ('21', 'Búsqueda', 'Archivos y contenido local'),
+    ('22', 'Portapapeles', 'Detectar backend local'),
 )
 EXPERIENCE_OPTIONS = (
     ('experience', 'Inicio audiovisual', 'on/off'),
@@ -72,10 +76,8 @@ def set_value(key, value, replace=False):
             args.append('--replace')
         run(ROOT / 'install.sh', *args, '--emulator', value)
     elif key == 'default-terminal':
-        if value not in ('kitty', 'konsole'):
+        if value not in EMULATORS or value == 'none':
             raise ValueError('Terminal predeterminada inválida')
-        if value != emulator:
-            set_value('emulator', value, replace=replace)
         run(ROOT / 'install.sh', '--set-default-terminal', value)
     elif key == 'prompt':
         preferences.write('prompt', value)
@@ -108,6 +110,8 @@ def show():
     print(f'Tamaño: {preferences.read("font_size", "predeterminado")}')
     print(f'Experiencia: {preferences.read("experience", "off")}; sonido: {preferences.read("sound", "off")}; avisos: {preferences.read("notify", "off")}')
     print(f'Capacidades: fuente={"sí" if emulator in FONT_SUPPORT else "no"}, opacidad={"sí" if emulator in OPACITY_SUPPORT else "no"}')
+    import workspace_store
+    print(f'Marcadores: {len(workspace_store.load_marks()["marks"])}; espacios: {len(workspace_store.load_workspaces()["workspaces"])}')
 
 
 def choose():
@@ -214,9 +218,17 @@ def menu():
                     if value:
                         set_value(key, value)
             elif choice == '18':
-                value = input('Terminal predeterminada [kitty/konsole, Enter para cancelar]: ').strip()
+                value = input('Terminal predeterminada [kitty/konsole/xfce/alacritty/ghostty/wezterm, Enter para cancelar]: ').strip()
                 if value:
                     set_value('default-terminal', value)
+            elif choice == '19':
+                run(sys.executable, SCRIPTS / 'workspace.py')
+            elif choice == '20':
+                run(sys.executable, SCRIPTS / 'marks.py', 'list')
+            elif choice == '21':
+                run(sys.executable, SCRIPTS / 'search.py', 'files')
+            elif choice == '22':
+                run(sys.executable, SCRIPTS / 'clipboard.py', 'status')
             else:
                 print('Opción inválida')
         except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
@@ -233,6 +245,10 @@ def main():
     parser.add_argument('--optional', nargs='+', metavar='ACCIÓN')
     parser.add_argument('--theme', nargs='+', metavar='ARGUMENTO')
     parser.add_argument('--module', nargs='+', metavar='ARGUMENTO')
+    parser.add_argument('--workspace', nargs='+', metavar='ARGUMENTO')
+    parser.add_argument('--marks', nargs='+', metavar='ARGUMENTO')
+    parser.add_argument('--search', nargs='+', metavar='ARGUMENTO')
+    parser.add_argument('--clipboard', nargs='+', metavar='ARGUMENTO')
     args = parser.parse_args()
     try:
         if args.show:
@@ -245,6 +261,14 @@ def main():
             run(sys.executable, SCRIPTS / 'theme.py', *args.theme)
         elif args.module:
             run(sys.executable, SCRIPTS / 'modules.py', *args.module)
+        elif args.workspace:
+            run(sys.executable, SCRIPTS / 'workspace.py', *args.workspace)
+        elif args.marks:
+            run(sys.executable, SCRIPTS / 'marks.py', *args.marks)
+        elif args.search:
+            run(sys.executable, SCRIPTS / 'search.py', *args.search)
+        elif args.clipboard:
+            run(sys.executable, SCRIPTS / 'clipboard.py', *args.clipboard)
         else:
             menu()
     except (ValueError, subprocess.CalledProcessError) as exc:

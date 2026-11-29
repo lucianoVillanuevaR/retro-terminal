@@ -8,7 +8,7 @@ end
 set -l config_home "$HOME/.config"
 set -q XDG_CONFIG_HOME; and set config_home "$XDG_CONFIG_HOME"
 set -l prefs "$config_home/retro-terminal/preferences"
-if test -r "$prefs/experience"; and test (string trim -- (cat "$prefs/experience")) = on
+if not set -q RETRO_WORKSPACE_PANEL; and test -r "$prefs/experience"; and test (string trim -- (cat "$prefs/experience")) = on
     if not set -q RETRO_EXPERIENCE_SEEN; or test "$RETRO_EXPERIENCE_SEEN" != (tty)
         set -gx RETRO_EXPERIENCE_SEEN (tty)
         retro-experience preview

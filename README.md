@@ -1,8 +1,8 @@
 # Retro Terminal
 
-[![Versión 0.9.0](https://img.shields.io/badge/version-0.9.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
+[![Versión 0.10.0](https://img.shields.io/badge/version-0.10.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. Retro Experience 0.9.0 añade animaciones ASCII y sonidos opcionales, desactivados por defecto.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. Retro Workspace 0.10.0 añade espacios Tmux opcionales, marcadores, búsqueda y portapapeles local. Retro Experience conserva sus animaciones y sonidos opcionales, desactivados por defecto.
 
 ## Inicio rápido
 
@@ -15,6 +15,56 @@ fish
 ```
 
 Dentro de Fish, ejecuta `retro` para abrir la paleta. `0` o Enter cancelan los menús numéricos. El instalador no cambia tu shell de login ni instala paquetes sin `--packages`.
+
+## Retro Workspace 0.10.0
+
+`retro-workspace` abre un menú con fzf o números. Tmux es opcional y solo se inicia con `open`; usa un servidor privado en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/workspace-tmux.sock`. Nunca gestiona sesiones del servidor Tmux habitual. Cada panel abre Fish y recibe una marca para omitir la bienvenida, animación y sonido de inicio repetidos. La definición XDG se conserva tras reiniciar; los procesos de la sesión activa sobreviven al cierre del emulador, pero **no** al reinicio del equipo.
+
+```fish
+retro-workspace create mi-proyecto --path '/ruta/con espacios' --template developer
+retro-workspace open mi-proyecto
+retro-workspace list
+retro-workspace edit mi-proyecto --layout frontend 4
+retro-workspace edit mi-proyecto --add-window pruebas --panes 2
+retro-workspace edit mi-proyecto --move-window pruebas 1
+retro-workspace edit mi-proyecto --rename-window pruebas test
+retro-workspace edit mi-proyecto --remove-window test
+retro-workspace edit mi-proyecto --path '/otra/ruta'
+retro-workspace rename mi-proyecto nuevo-nombre
+retro-workspace detach
+retro-workspace stop nuevo-nombre
+retro-workspace remove nuevo-nombre
+```
+
+`minimal` crea un panel; `developer` crea ventanas frontend, backend, Git y auxiliar; `system` crea terminal, monitor y registros; `custom` empieza con una ventana que se puede editar. Todas abren Fish sin arrancar servidores, Docker, npm ni monitores automáticamente. Las ventanas admiten 1, 2 o 4 paneles. `edit` cambia la definición persistente; si la sesión está activa, se aplica al crearla de nuevo tras `stop` con confirmación. `remove` elimina la definición y deja intacta la sesión activa. `stop` termina los procesos de la sesión Retro indicada tras confirmar; `--yes` permite hacerlo explícitamente en scripts. `open` recupera una sesión existente sin duplicar paneles. Si ya estás dentro de otro servidor Tmux, sal de él antes de adjuntarte al servidor Retro.
+
+La barra Tmux toma sus colores de `palette.toml` (incluidos temas personales) y muestra sesión, ventanas y `*` cuando hay actividad. Atajos Tmux predeterminados: **Ctrl+B**, luego `c` crea ventana; `n`/`p` cambian ventana; `%` divide lado a lado; `"` divide arriba y abajo; flechas cambian de panel; `d` desacopla. No se sobrescribe un `tmux.conf` ajeno sin `--replace` y respaldo. El cambio de tema solo recarga el servidor Retro.
+
+### Marcadores, búsqueda y portapapeles
+
+```fish
+retro-mark add trabajo '/ruta/con espacios'  # sin ruta usa el directorio actual
+retro-mark list
+retro-mark edit trabajo '/otra/ruta'
+retro-mark rename trabajo proyecto
+retro-jump proyecto                    # cambia el directorio del Fish actual
+retro-jump                             # fzf o menú numérico
+retro-jump --zoxide                    # consulta zoxide sin escribir su historial
+retro-mark remove proyecto
+retro-search files                     # selecciona y abre en VISUAL/EDITOR
+retro-search dirs                      # cambia el directorio del Fish actual
+retro-search content 'texto fijo'      # archivo, línea y vista previa
+retro-search files --hidden            # incluye ocultos voluntariamente
+printf 'hola' | retro-copy
+retro-paste | wc -c
+retro-clipboard status
+```
+
+Search se limita al directorio actual, respeta `.gitignore`, evita binarios en búsquedas de texto y usa `fd`/`fdfind`, `rg`, `fzf` y `bat`/`batcat` ya disponibles. Si falta fzf usa el menú numérico; si falta bat usa una vista previa de texto sencilla. Los nombres de archivo no se interpolan en comandos de shell. El portapapeles usa `wl-copy`/`wl-paste` en Wayland o `xclip`/`xsel` en X11, cuando están instalados; no almacena historial ni habilita acceso remoto. Wayland solo tiene pruebas simuladas en esta versión.
+
+Las definiciones viven en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/workspaces.json` y los marcadores en `marks.json`, separados de preferencias y temas. `retro-backup` y `retro-restore` los incluyen. `retro-workspace export [ARCHIVO]` y `retro-mark export [ARCHIVO]` omiten rutas personales por defecto; `--include-paths` las agrega voluntariamente. `import ARCHIVO` valida formato, nombres, tamaños y enlaces; `--allow-absolute-paths` autoriza rutas absolutas importadas. `retro-export ARCHIVO --include-workspace` crea un intercambio versión 2 con espacios y marcadores sin rutas personales; `--include-paths` permite incluirlas. `retro-import ARCHIVO --allow-absolute-paths` requiere autorización explícita para esas rutas. Los intercambios versión 1 siguen siendo válidos.
+
+En Debian 13 local, cinco muestras de `retro-benchmark` con `TERM=dumb` dieron inicio Fish **58 ms antes / 52 ms después** y prompt Starship **37 ms antes / 40 ms después** (medianas). La variación del prompt es de 3 ms en esta medición; no se afirma una mejora universal. Las funciones nuevas no inician Tmux ni Python al cargar Fish. La suite 0.10.0 se ejecutó localmente con XDG y un binario Tmux temporal; Tmux permanece opcional en la instalación personal. El workflow de Debian 13 y Arch Linux incluye estas pruebas, pero sus resultados para este commit local estarán pendientes hasta que se publique. No hay prueba gráfica real nueva en Wayland.
 
 ## Características y tecnologías
 
@@ -57,7 +107,7 @@ El tiempo real incluye arranque de Python y carga de fotogramas; puede variar se
 - Fish: autocompletado, sugerencias e iluminación nativos; fzf para búsqueda interactiva y zoxide para directorios frecuentes.
 - Starship: prompt de dos líneas con usuario, hostname, directorio, Git y datos de proyecto solo cuando corresponden.
 - fzf, zoxide, eza, bat/batcat, ripgrep y fd/fdfind son las herramientas principales. Fastfetch, btop, Lazygit, Yazi, Neovim y Tmux son opcionales.
-- No hay procesos de fondo, consultas de red al iniciar ni programas pesados ejecutados automáticamente.
+- El inicio de Fish no crea procesos de fondo, consulta la red ni ejecuta programas pesados; Tmux solo permanece activo cuando se abre un espacio voluntariamente.
 
 ## Paletas
 
@@ -321,16 +371,20 @@ En KDE, `--set-default-terminal kitty|konsole` establece la aplicación elegida 
 ./tests/test-migration.sh
 ./tests/test-migration-060.sh
 ./tests/test-migration-070.sh
+./tests/test-migration-090.sh
 ./tests/test-update.sh
 ./tests/test-modules.sh
 ./tests/test-audit.sh
 ./tests/test-ui.sh
+./tests/test-package-locales.sh
+python3 tests/test-experience.py
+python3 tests/test-workspace.py  # Tmux opcional instalado o binario de prueba aislado
 ./tests/test-font.sh  # tras instalar la fuente
 ```
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, 0.6.0 y 0.7.0, perfiles, temas personales, completado, respaldos, módulos, menús, detección de paquetes con locales español e inglés y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; consulta los [resultados reales de CachyOS y Debian](docs/cachyos-validation.md). Wayland sigue pendiente de prueba real. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions está configurado para ejecutar sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, 0.6.0, 0.7.0 y 0.9.0, perfiles, temas personales, completado, respaldos, módulos, menús, detección de paquetes con locales español e inglés, Workspace con Tmux aislado y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; consulta los [resultados reales de CachyOS y Debian](docs/cachyos-validation.md). Wayland sigue pendiente de prueba real. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
@@ -348,4 +402,4 @@ GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modul
 
 La captura muestra `retro` en Kitty con Retro Dark, en una ventana X11 real y una instalación XDG temporal. No contiene preferencias, historial ni rutas personales. Hay verificaciones de configuración para Konsole y XFCE Terminal; sus capturas y una captura de Wayland quedan pendientes de una sesión gráfica comprobada, sin imágenes simuladas.
 
-La compatibilidad Arch/CachyOS está prevista por el instalador y sus nombres de paquetes. Las pruebas locales de esta versión se ejecutaron en Debian 13; la validación real en CachyOS queda pendiente.
+La base 0.9.0 recibió pruebas reales en CachyOS XFCE/X11 y Debian 13 KDE/X11, documentadas en [resultados manuales](docs/cachyos-validation.md). Las funciones nuevas de 0.10.0 se validaron localmente con XDG y Tmux aislados; su uso gráfico real en CachyOS, Debian y Wayland queda pendiente de pruebas del usuario. El CI de Arch Linux no equivale a una prueba completa de CachyOS.

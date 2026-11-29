@@ -26,6 +26,15 @@ COMMANDS = (
     ('sound', 'Sonidos', 'Eventos electrónicos originales'),
     ('banner', 'Bienvenida', 'Estilo retro, sevasto o minimal'),
     ('notify', 'Notificaciones', 'Avisos de tareas largas'),
+    ('workspace', 'Espacios', 'Sesiones Tmux y distribuciones de paneles'),
+    ('mark', 'Marcadores', 'Guardar rutas frecuentes'),
+    ('jump', 'Ir a marcador', 'Cambiar el directorio de Fish'),
+    ('search-files', 'Buscar archivos', 'Abrir un archivo del proyecto'),
+    ('search-dirs', 'Buscar directorios', 'Cambiar al directorio elegido'),
+    ('search-content', 'Buscar contenido', 'Coincidencias con número de línea'),
+    ('clipboard', 'Portapapeles', 'Ver backend local disponible'),
+    ('copy', 'Copiar', 'Texto o pipeline al portapapeles'),
+    ('paste', 'Pegar', 'Salida apta para pipelines'),
 )
 
 

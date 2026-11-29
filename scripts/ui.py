@@ -24,7 +24,8 @@ def width():
 
 
 def shorten(value, size):
-    return textwrap.shorten(value, width=max(4, size), placeholder='...')
+    return textwrap.shorten(''.join(ch if ch.isprintable() else ' ' for ch in value),
+                            width=max(4, size), placeholder='...')
 
 
 def colors():
@@ -54,6 +55,7 @@ def display(items, title, stream):
     print(tint(shorten(title, size), accent, stream), file=stream)
     print(tint('-' * min(size, 60), accent, stream), file=stream)
     for index, (_, label, description) in enumerate(items, 1):
+        label = ''.join(ch if ch.isprintable() else ' ' for ch in label)
         prefix = f'{index:>2}. '
         available = size - len(prefix)
         if available >= 36:
@@ -64,7 +66,7 @@ def display(items, title, stream):
         print(tint(prefix, accent, stream) + line, file=stream)
 
 
-def select(items, title, stream=sys.stderr):
+def select(items, title, stream=sys.stderr, preview=None):
     if not items:
         raise ValueError('No hay opciones disponibles')
     if sys.stdin.isatty() and shutil.which('fzf'):
@@ -75,7 +77,10 @@ def select(items, title, stream=sys.stderr):
             options.append('--color=fg:{foreground},bg:{background},hl:{yellow},fg+:{foreground},bg+:{background_alt},hl+:{yellow},prompt:{yellow},border:{foreground_dim},header:{cyan}'.format(**palette))
         elif os.environ.get('NO_COLOR') is not None or os.environ.get('TERM') == 'dumb':
             options.append('--no-color')
-        lines = '\n'.join(f'{key}\t{label} - {description}' for key, label, description in items) + '\n'
+        if preview:
+            options.extend(['--preview', preview, '--preview-window=right:55%:wrap'])
+        lines = '\n'.join(f'{key}\t{shorten(label, 200)} - {shorten(description, 500)}'
+                          for key, label, description in items) + '\n'
         result = subprocess.run(['fzf', *options], input=lines, text=True,
                                 capture_output=True, check=False)
         if result.returncode == 0:

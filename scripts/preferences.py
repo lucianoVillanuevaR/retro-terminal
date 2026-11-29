@@ -22,7 +22,7 @@ VALID = {
     'font': lambda v: bool(re.fullmatch(r'[\w .+\-]{1,80}', v, re.UNICODE)) and ',' not in v,
 }
 VALID.update({f'module_{name}': lambda value: value in ('on', 'off') for name in
-              ('atuin', 'delta', 'lazydocker', 'tldr', 'dust', 'duf', 'procs', 'jq', 'yq', 'hyperfine')})
+              ('atuin', 'delta', 'lazydocker', 'tldr', 'dust', 'duf', 'procs', 'jq', 'yq', 'hyperfine', 'tmux')})
 VALID.update({
     'experience': lambda v: v in ('on', 'off'),
     'animation': lambda v: v in ('core', 'orbit', 'off'),

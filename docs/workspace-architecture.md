@@ -1,0 +1,19 @@
+# Arquitectura de Retro Workspace 0.10.0
+
+El inicio de Fish conserva el núcleo 0.9.0. Las funciones nuevas se enlazan durante la instalación y cargan Python solo cuando se invocan. `retro-experience.fish` comprueba `RETRO_WORKSPACE_PANEL` tras confirmar TTY interactiva; no inicia procesos nuevos por esta opción.
+
+## Estado
+
+`workspaces.json` y `marks.json` están en `${XDG_CONFIG_HOME}/retro-terminal/`, con permisos 0600. `scripts/workspace_store.py` acepta únicamente versiones, campos, nombres, rutas y distribuciones definidos. Escribe de forma atómica, con límite de 64 KiB y rechazo de enlaces. Las preferencias visuales siguen en `preferences/`; los temas, en `themes/` y `current`. El socket del servidor privado está en `${XDG_STATE_HOME}/retro-terminal/workspace-tmux.sock`.
+
+Las definiciones solo contienen un directorio y una lista ordenada de ventanas con 1, 2 o 4 paneles. No existe campo de comando. Las plantillas crean Fish en todos los paneles. Al abrir, el gestor consulta el servidor privado; si la sesión ya existe y lleva `@retro_workspace=1`, se adjunta sin recrear. `remove` borra solo JSON; `stop` exige confirmación y mata únicamente la sesión marcada. Las ediciones persistentes surten efecto al recrear la sesión. Un Tmux externo no se adjunta ni se modifica.
+
+## Búsqueda y portapapeles
+
+`retro-search` usa `fd`/`fdfind` o `rg` para archivos y `rg --json` para contenido. El alcance es el directorio actual, con `.gitignore` activo incluso fuera de un repositorio Git. El selector pasa índices numéricos a fzf y mantiene rutas separadas de sus comandos de previsualización; abre archivos con argumentos de proceso, sin shell. Las funciones Fish `retro-search dirs` y `retro-jump` leen rutas terminadas en NUL y ejecutan `cd` en la shell actual.
+
+`retro-copy` y `retro-paste` seleccionan herramientas Wayland o X11 según las variables de sesión y disponibilidad. Copian bytes de argumentos o stdin y escriben stdout apto para pipelines. No guardan contenido, no crean historial y no tienen hooks de inicio.
+
+## Ciclo de vida y compatibilidad
+
+El instalador enlaza las funciones nuevas mediante el descubrimiento de `config/fish/functions/*.fish`; `--dry-run` sigue sin escribir y `--uninstall` retira los enlaces gestionados. Los datos personales JSON permanecen en XDG para reinstalación. `snapshot.py` incluye ambos archivos y acepta respaldos 0.9.0 sin ellos. `portable.py` conserva el formato 1 de preferencias y ofrece formato 2 cuando se solicita `--include-workspace`; las rutas se omiten por defecto. Las cuatro paletas generan `tmux.conf`, incluidos los temas personales. Las integraciones de emulador no modifican este estado.

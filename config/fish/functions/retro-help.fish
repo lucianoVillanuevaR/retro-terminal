@@ -50,6 +50,8 @@ function retro-help --description 'Atajos y comandos de Retro Terminal'
     printf '%s\n' '  retro-settings --set emulator konsole          usar perfil Fish de Konsole' '  retro-settings --set default-terminal konsole  terminal KDE predeterminada'
     printf '%s\n' '  retro-experience       activar o previsualizar la experiencia' '  retro-animation        Core, Orbit, velocidad y duración' '  retro-banner           estilo de bienvenida' '  retro-sound            sonido, volumen y eventos' '  retro-notify           avisos de tareas largas'
     printf '%s\n' '  retro                  paleta de comandos' '  retro search TEXTO     buscar en la paleta' '  retro-module list      módulos opcionales' '  retro-module deps N    dependencias de un módulo'
+    printf '%s\n' '  retro-workspace        espacios Tmux opcionales' '  retro-mark             marcadores de directorios' '  retro-jump [NOMBRE]    cambiar al marcador en Fish' '  retro-search           archivos, directorios y contenido' '  retro-copy / paste     portapapeles local'
+    printf '%s\n' '' 'Tmux Retro Workspace: Ctrl+B, luego c crea ventana; n/p cambia ventana; % divide vertical; " divide horizontal; flechas cambian panel; d desacopla.'
     if test "$emulator" = kitty
         printf '%s\n' '' 'Escritorio KDE: Ctrl+Alt+T abre Kitty si el atajo está configurado.'
     end

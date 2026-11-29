@@ -37,3 +37,7 @@
 - Mantener efectos, sonidos y avisos desactivados por defecto. Probar el estado del terminal, la reproducibilidad de activos y el coste de inicio frente a 0.8.0 antes de modificar la secuencia de Fish.
 - El perfil gestionado de Konsole debe declarar `Command=fish` con la ruta disponible y conservarlo al regenerar preferencias; cambios manuales requieren `--replace` y respaldo. La selección de su perfil predeterminado se registra y se restaura al desinstalar.
 - La aplicación terminal predeterminada de KDE admite Kitty y Konsole como elección separada del emulador integrado. Conservar el valor anterior aunque el usuario alterne entre ambos; no cambiar otros atajos o preferencias KDE.
+- Retro Workspace guarda definiciones JSON cerradas en XDG y usa un socket Tmux privado. Solo puede cerrar sesiones marcadas como propias; eliminar una definición no cierra procesos. Nunca ejecutar comandos contenidos en definiciones ni iniciar Tmux durante el arranque de Fish.
+- Retro Marks y Workspace se respaldan por separado de preferencias y temas. Los intercambios omiten rutas personales salvo opción explícita; validar enlaces, permisos, tamaño y campos antes de escribir.
+- Retro Search limita el alcance al directorio actual y respeta .gitignore; retro-jump y retro-search dirs cambian la shell Fish actual. Clipboard no persiste contenido ni requiere servicio residente.
+- Los paneles de Workspace omiten la bienvenida repetida de Retro Experience mediante una variable de sesión. Las pruebas Tmux usan socket y XDG temporales, sin tocar sesiones personales.

@@ -133,6 +133,7 @@ PY
     *) desktop_terminal='escritorio no identificado';;
 esac
 report 'Terminal escritorio' "$desktop_terminal"
+if ! python3 "$ROOT/scripts/workspace-status.py" doctor; then ((issues+=1)); fi
 current=$CONFIG_HOME/retro-terminal/current
 if [[ -L $current && -d $current ]] && managed_target "$current" &&
    { [[ $(readlink -f -- "$current") == "$ROOT/themes/retro-"* ]] ||

@@ -15,7 +15,7 @@ jobs:
       - name: Dependencias de prueba
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty shellcheck
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty shellcheck tmux
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -32,12 +32,14 @@ jobs:
           ./tests/test-migration.sh
           ./tests/test-migration-060.sh
           ./tests/test-migration-070.sh
+          ./tests/test-migration-090.sh
           ./tests/test-update.sh
           ./tests/test-modules.sh
           ./tests/test-audit.sh
           ./tests/test-ui.sh
           ./tests/test-konsole-shell.sh
           python3 tests/test-experience.py
+          python3 tests/test-workspace.py
 
   arch-linux:
     runs-on: ubuntu-latest
@@ -48,7 +50,7 @@ jobs:
     steps:
       - name: Dependencias de prueba
         run: |
-          pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty shellcheck
+          pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty shellcheck tmux
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -65,9 +67,11 @@ jobs:
           ./tests/test-migration.sh
           ./tests/test-migration-060.sh
           ./tests/test-migration-070.sh
+          ./tests/test-migration-090.sh
           ./tests/test-update.sh
           ./tests/test-modules.sh
           ./tests/test-audit.sh
           ./tests/test-ui.sh
           ./tests/test-konsole-shell.sh
           python3 tests/test-experience.py
+          python3 tests/test-workspace.py

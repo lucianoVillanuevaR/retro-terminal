@@ -27,11 +27,11 @@ complete -c retro-settings -l set -x -a 'theme profile prompt emulator default-t
 complete -c retro-settings -l replace -d 'Respaldar perfil Konsole modificado'
 complete -c retro-settings -l optional -x -a 'list check install fastfetch btop lazygit yazi neovim tmux'
 complete -c retro-settings -l theme -x -a 'list preview validate create duplicate set export import reset (__retro_theme_names)'
-complete -c retro-settings -l module -x -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
+complete -c retro-settings -l module -x -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine tmux'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from theme' -a '(__retro_theme_names)'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from profile' -a 'developer minimal system classic'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from emulator' -a 'none kitty konsole alacritty ghostty wezterm xfce'
-complete -c retro-settings -f -n '__fish_seen_subcommand_from default-terminal' -a 'kitty konsole'
+complete -c retro-settings -f -n '__fish_seen_subcommand_from default-terminal' -a 'kitty konsole xfce alacritty ghostty wezterm'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from prompt' -a 'standard compact'
 complete -c retro-settings -f -n '__fish_seen_subcommand_from opacity' -a '0.50 0.75 0.85 0.90 1.0'
 complete -c retro-backup -f -a 'create list'
@@ -43,7 +43,7 @@ complete -c retro-update -l recover -d 'Recuperar configuraciones tras interrupc
 complete -c retro-benchmark -f -a '1 2 3 5 10 20'
 complete -c retro-export -F
 complete -c retro-import -F
-complete -c retro -f -a 'list search run settings theme profile module info doctor backup restore export import update benchmark help experience animation sound banner notify'
+complete -c retro -f -a 'list search run settings theme profile module info doctor backup restore export import update benchmark help experience animation sound banner notify workspace mark jump search-files search-dirs search-content clipboard copy paste'
 complete -c retro-animation -f -a 'list core orbit off preview speed duration'
 complete -c retro-animation -f -n '__fish_seen_subcommand_from preview' -a 'core orbit'
 complete -c retro-animation -f -n '__fish_seen_subcommand_from speed' -a 'fast normal cinematic'
@@ -64,8 +64,39 @@ complete -c retro -f -n '__fish_seen_subcommand_from run theme' -a '(__retro_the
 complete -c retro -f -n '__fish_seen_subcommand_from run profile' -a 'list show developer minimal system classic'
 complete -c retro -f -n '__fish_seen_subcommand_from run module' -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
 complete -c retro -f -n '__fish_seen_subcommand_from run update' -a '--check --apply --dry-run --recover'
-complete -c retro-module -f -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine'
+complete -c retro-module -f -a 'list status deps enable disable install run atuin delta lazydocker tldr dust duf procs jq yq hyperfine tmux'
 complete -c retro-module -l yes -d 'Autorizar instalación con el gestor local'
 for command in retro-help retro-info retro-doctor
     complete -c $command -f
 end
+function __retro_mark_names
+    retro-mark list 2>/dev/null | string split -f1 \t
+end
+function __retro_workspace_names
+    retro-workspace list 2>/dev/null | string split -f1 \t
+end
+complete -c retro-mark -f -n 'not __fish_seen_subcommand_from add list remove rename edit export import' -a 'add list remove rename edit export import'
+complete -c retro-mark -f -n '__fish_seen_subcommand_from remove rename edit' -a '(__retro_mark_names)'
+complete -c retro-mark -l include-paths -d 'Exportar rutas absolutas voluntariamente'
+complete -c retro-mark -l allow-absolute-paths -d 'Permitir rutas absolutas al importar'
+complete -c retro-jump -f -a '(__retro_mark_names)'
+complete -c retro-jump -l zoxide -d 'Elegir mediante zoxide sin cambiar su historial'
+complete -c retro-workspace -f -n 'not __fish_seen_subcommand_from create open list edit rename remove detach stop export import' -a 'create open list edit rename remove detach stop export import'
+complete -c retro-workspace -f -n '__fish_seen_subcommand_from open edit rename remove stop' -a '(__retro_workspace_names)'
+complete -c retro-workspace -l template -x -a 'minimal developer system custom'
+complete -c retro-workspace -l path -r
+complete -c retro-workspace -l add-window -x
+complete -c retro-workspace -l remove-window -x
+complete -c retro-workspace -l rename-window -x
+complete -c retro-workspace -l move-window -x
+complete -c retro-workspace -l layout -x
+complete -c retro-workspace -l panes -x -a '1 2 4'
+complete -c retro-workspace -l yes -d 'Confirmar cierre de procesos'
+complete -c retro-workspace -l include-paths -d 'Exportar rutas absolutas voluntariamente'
+complete -c retro-workspace -l allow-absolute-paths -d 'Permitir rutas absolutas al importar'
+complete -c retro-search -f -a 'files dirs content'
+complete -c retro-search -l hidden -d 'Incluir archivos ocultos'
+complete -c retro-search -l list -d 'Listar sin abrir'
+complete -c retro-clipboard -f -a 'status'
+complete -c retro-copy -f
+complete -c retro-paste -f

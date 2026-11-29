@@ -27,8 +27,10 @@ function retro-theme --description 'Seleccionar paleta Retro Terminal'
     set -l current "$config_home/retro-terminal/current"
     source "$current/fish.fish"
     __retro_starship_config
-    if set -q TMUX; and command -q tmux
-        tmux source-file "$config_home/tmux/tmux.conf" 2>/dev/null
+    set -l state_home "$HOME/.local/state"
+    set -q XDG_STATE_HOME; and set state_home "$XDG_STATE_HOME"
+    if test -S "$state_home/retro-terminal/workspace-tmux.sock"; and command -q tmux
+        tmux -S "$state_home/retro-terminal/workspace-tmux.sock" source-file "$current/tmux.conf" 2>/dev/null
     end
     if set -q KITTY_WINDOW_ID
         echo 'Pestañas y bordes: Ctrl+Shift+F5 para recargar Kitty.'

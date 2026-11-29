@@ -83,4 +83,6 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
     else
         printf '%s\n' 'Opcionales: ninguno'
     end
+    set -l root (string replace -r '/config/fish/functions/retro-info\.fish$' '' -- (realpath (functions --details retro-info)))
+    python3 "$root/scripts/workspace-status.py" info
 end

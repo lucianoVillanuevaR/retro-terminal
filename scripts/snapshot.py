@@ -13,6 +13,7 @@ import sys
 
 import preferences
 import theme as themes
+import workspace_store as workspace
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_HOME = preferences.CONFIG_HOME
@@ -107,6 +108,15 @@ def create(label='manual'):
                 shutil.copyfile(resolved, target)
                 target.chmod(0o600)
                 inventory.append(str(path))
+        for filename, validator in (('marks.json', workspace.validate_marks),
+                                    ('workspaces.json', workspace.validate_workspaces)):
+            original = workspace.CONFIG / filename
+            data = workspace.read_file(original)
+            if data is not None:
+                validator(data, check_paths=False)
+                saved = destination / filename
+                saved.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+                saved.chmod(0o600)
         mode = preferences.read('mode', 'full' if CONFIG_HOME / 'fastfetch/config.jsonc' in paths else 'minimal')
         emulators = [name for name, path in EMULATOR_PATHS.items() if path in paths]
         selected = preferences.read('emulator', emulators[0] if emulators else 'none')
@@ -157,6 +167,15 @@ def load(identifier):
             raise ValueError('Preferencias de respaldo inválidas')
         for path in prefs.iterdir():
             validate_preference_file(path)
+    for filename, validator in (('marks.json', workspace.validate_marks),
+                                ('workspaces.json', workspace.validate_workspaces)):
+        saved = source / filename
+        data_file = workspace.read_file(saved)
+        if data_file is not None:
+            validator(data_file, check_paths=False)
+    known = {'snapshot.json', 'preferences', 'managed', 'personal-theme.toml', 'marks.json', 'workspaces.json'}
+    if any(path.name not in known or path.is_symlink() for path in source.iterdir()):
+        raise ValueError('Archivo ajeno o enlace en respaldo')
     return source, data
 
 
@@ -187,6 +206,13 @@ def restore(identifier):
     preferences.write('emulator', data['selected_emulator'])
     preferences.ensure(mode, data['selected_emulator'])
     preferences.render_existing()
+    for filename, validator, target in (('marks.json', workspace.validate_marks, workspace.MARKS),
+                                        ('workspaces.json', workspace.validate_workspaces, workspace.WORKSPACES)):
+        saved = source / filename
+        data_file = workspace.read_file(saved)
+        if data_file is not None:
+            validator(data_file, check_paths=False)
+            workspace.write_file(target, data_file)
     for emulator in emulators:
         subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator], env=env, check=True)
     subprocess.run([sys.executable, str(ROOT / 'scripts/theme.py'), data['theme']], env=env, check=True)

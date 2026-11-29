@@ -23,9 +23,16 @@ function retro --description 'Paleta de comandos Retro Terminal'
         test $status -eq 0; or return $status
         test -n "$choice"; or return 0
     end
-    if contains -- $choice settings theme profile module info doctor backup restore export import update benchmark help experience animation sound banner notify
+    if contains -- $choice settings theme profile module info doctor backup restore export import update benchmark help experience animation sound banner notify workspace mark jump search-files search-dirs search-content clipboard copy paste
+        switch $choice
+            case search-files; set choice search; set arguments files $arguments
+            case search-dirs; set choice search; set arguments dirs $arguments
+            case search-content; set choice search; set arguments content $arguments
+        end
         set -l command retro-$choice
         $command $arguments
+    else if test "$choice" = tmux
+        retro-workspace $arguments
     else if contains -- $choice atuin delta lazydocker tldr dust duf procs jq yq hyperfine
         retro-module run $choice $arguments
     else
