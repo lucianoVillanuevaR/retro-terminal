@@ -23,7 +23,7 @@ function retro --description 'Paleta de comandos Retro Terminal'
         test $status -eq 0; or return $status
         test -n "$choice"; or return 0
     end
-    if contains -- $choice settings theme profile module info doctor backup restore export import update benchmark help
+    if contains -- $choice settings theme profile module info doctor backup restore export import update benchmark help experience animation sound banner notify
         set -l command retro-$choice
         $command $arguments
     else if contains -- $choice atuin delta lazydocker tldr dust duf procs jq yq hyperfine

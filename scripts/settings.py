@@ -32,7 +32,22 @@ MENU = (
     ('14', 'Exportar preferencias', 'Crear archivo portable'),
     ('15', 'Importar preferencias', 'Validar y aplicar archivo'),
     ('16', 'Módulos opcionales', 'Consultar y habilitar integraciones'),
+    ('17', 'Retro Experience', 'Animación, sonido y notificaciones'),
 )
+EXPERIENCE_OPTIONS = (
+    ('experience', 'Inicio audiovisual', 'on/off'),
+    ('animation', 'Animación', 'core/orbit/off'),
+    ('animation_speed', 'Velocidad', 'fast/normal/cinematic'),
+    ('animation_duration', 'Duración', '200-5000 ms'),
+    ('banner', 'Bienvenida', 'retro/sevasto/minimal/off'),
+    ('sound', 'Sonidos', 'on/off'),
+    ('sound_volume', 'Volumen', '0-100'),
+    ('notify', 'Avisos de tareas largas', 'on/off'),
+    ('notify_threshold', 'Umbral de aviso', '5-3600 segundos'),
+    *((f'sound_{event}', f'Sonido: {event}', 'on/off') for event in
+      ('startup', 'navigation', 'confirm', 'error', 'complete', 'theme')),
+)
+EXPERIENCE_KEYS = {key for key, _, _ in EXPERIENCE_OPTIONS}
 
 
 def run(*args):
@@ -64,6 +79,11 @@ def set_value(key, value):
             raise ValueError(f'Fuente no disponible en la integración {emulator}')
         preferences.write('font_size' if key == 'font-size' else key, value)
         preferences.render_existing()
+    elif key in EXPERIENCE_KEYS:
+        preferences.write(key, value)
+        if key == 'animation_speed':
+            preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
+                                                         'cinematic': 2600}[value]))
     else:
         raise ValueError('Ajuste desconocido')
     print(f'Ajuste aplicado: {key} = {value}')
@@ -77,6 +97,7 @@ def show():
     print(f'Opacidad: {preferences.read("opacity", "predeterminada")}')
     print(f'Tipografía: {preferences.read("font", "predeterminada")}')
     print(f'Tamaño: {preferences.read("font_size", "predeterminado")}')
+    print(f'Experiencia: {preferences.read("experience", "off")}; sonido: {preferences.read("sound", "off")}; avisos: {preferences.read("notify", "off")}')
     print(f'Capacidades: fuente={"sí" if emulator in FONT_SUPPORT else "no"}, opacidad={"sí" if emulator in OPACITY_SUPPORT else "no"}')
 
 
@@ -85,7 +106,10 @@ def choose():
 
 
 def confirm(message):
-    return input(f'{message} [s/N]: ').strip().casefold() == 's'
+    accepted = input(f'{message} [s/N]: ').strip().casefold() == 's'
+    if accepted:
+        ui.play_event('confirm')
+    return accepted
 
 
 def menu():
@@ -174,6 +198,12 @@ def menu():
                         run(sys.executable, SCRIPTS / 'modules.py', 'install', name, '--yes')
                     else:
                         run(sys.executable, SCRIPTS / 'modules.py', action, name)
+            elif choice == '17':
+                key = ui.select(EXPERIENCE_OPTIONS, 'Retro Terminal / Retro Experience')
+                if key:
+                    value = input(f'{key} (Enter para cancelar): ').strip()
+                    if value:
+                        set_value(key, value)
             else:
                 print('Opción inválida')
         except (ValueError, subprocess.CalledProcessError, EOFError) as exc:

@@ -22,6 +22,19 @@ VALID = {
 }
 VALID.update({f'module_{name}': lambda value: value in ('on', 'off') for name in
               ('atuin', 'delta', 'lazydocker', 'tldr', 'dust', 'duf', 'procs', 'jq', 'yq', 'hyperfine')})
+VALID.update({
+    'experience': lambda v: v in ('on', 'off'),
+    'animation': lambda v: v in ('core', 'orbit', 'off'),
+    'animation_speed': lambda v: v in ('fast', 'normal', 'cinematic'),
+    'animation_duration': lambda v: v.isdecimal() and 200 <= int(v) <= 5000,
+    'banner': lambda v: v in ('retro', 'sevasto', 'minimal', 'off'),
+    'sound': lambda v: v in ('on', 'off'),
+    'sound_volume': lambda v: v.isdecimal() and 0 <= int(v) <= 100,
+    'notify': lambda v: v in ('on', 'off'),
+    'notify_threshold': lambda v: v.isdecimal() and 5 <= int(v) <= 3600,
+})
+VALID.update({f'sound_{event}': lambda v: v in ('on', 'off') for event in
+              ('startup', 'navigation', 'confirm', 'error', 'complete', 'theme')})
 MARKER = '# Managed by Retro Terminal preferences\n'
 LUA_MARKER = '-- Managed by Retro Terminal preferences\n'
 

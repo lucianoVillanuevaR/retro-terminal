@@ -5,6 +5,18 @@ import shutil
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
+
+
+def play_event(event):
+    if not sys.stdout.isatty() or not sys.stdin.isatty():
+        return
+    home = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
+    path = home / 'retro-terminal/preferences/sound'
+    if path.is_file() and not path.is_symlink() and path.read_text().strip() == 'on':
+        subprocess.run([sys.executable, str(Path(__file__).with_name('experience.py')),
+                        'sound', 'play', event], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=4, check=False)
 
 
 def width():
@@ -66,7 +78,10 @@ def select(items, title, stream=sys.stderr):
         lines = '\n'.join(f'{key}\t{label} - {description}' for key, label, description in items) + '\n'
         result = subprocess.run(['fzf', *options], input=lines, text=True,
                                 capture_output=True, check=False)
-        return result.stdout.split('\t', 1)[0] if result.returncode == 0 else None
+        if result.returncode == 0:
+            play_event('navigation')
+            return result.stdout.split('\t', 1)[0]
+        return None
     current = items
     while True:
         display(current, title, stream)
@@ -82,5 +97,7 @@ def select(items, title, stream=sys.stderr):
                 print('Sin coincidencias. La lista no cambió.', file=stream)
             continue
         if answer.isdigit() and 1 <= int(answer) <= len(current):
+            play_event('navigation')
             return current[int(answer) - 1][0]
         print('Opción inválida; escribe un número de la lista.', file=stream)
+        play_event('error')

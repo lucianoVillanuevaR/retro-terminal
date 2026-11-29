@@ -73,7 +73,9 @@ case ${TERM_PROGRAM:-} in
        else report 'Terminal actual' "${TERM_PROGRAM:-${TERM:-desconocida}}"; fi ;;
 esac
 current=$CONFIG_HOME/retro-terminal/current
-if [[ -L $current && -d $current ]] && managed_target "$current" && [[ $(readlink -f -- "$current") == "$ROOT/themes/retro-"* ]]; then
+if [[ -L $current && -d $current ]] && managed_target "$current" &&
+   { [[ $(readlink -f -- "$current") == "$ROOT/themes/retro-"* ]] ||
+     [[ $(readlink -f -- "$current") == "$CONFIG_HOME/retro-terminal/themes/"* ]]; }; then
     report 'Tema activo' "$(basename -- "$(readlink -f -- "$current")")"
 else
     missing 'Tema activo' 'sin enlace gestionado válido'
@@ -99,6 +101,22 @@ if [[ -d $preferences && -f $preferences/.managed && ! -L $preferences ]]; then
             report "Ajuste $setting" "$(< "$preferences/$setting")"
         fi
     done
+    for setting in experience animation animation_speed animation_duration banner sound sound_volume notify notify_threshold sound_startup sound_navigation sound_confirm sound_error sound_complete sound_theme; do
+        if [[ -f $preferences/$setting && ! -L $preferences/$setting ]]; then
+            if python3 "$ROOT/scripts/preferences.py" get "$setting" >/dev/null 2>&1; then
+                report "Ajuste $setting" "$(< "$preferences/$setting")"
+            else
+                missing "Ajuste $setting" 'inválido'
+            fi
+        fi
+    done
+    if [[ -f $preferences/sound && $(< "$preferences/sound") == on ]]; then
+        audio_backend='ninguno'
+        for backend in pw-play paplay aplay; do
+            if command -v "$backend" >/dev/null 2>&1; then audio_backend=$backend; break; fi
+        done
+        report 'Audio backend' "$audio_backend"
+    fi
     for overlay in kitty.conf konsole.profile alacritty.wrapper.toml ghostty.wrapper wezterm.wrapper.lua; do
         if [[ -f $preferences/$overlay ]]; then
             header=$(head -n 1 "$preferences/$overlay")

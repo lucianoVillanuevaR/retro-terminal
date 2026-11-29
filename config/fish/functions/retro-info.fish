@@ -25,6 +25,20 @@ function retro-info --description 'Versión, tema y herramientas de Retro Termin
         read selected < "$config_home/retro-terminal/preferences/emulator"
     end
     printf 'Emulador seleccionado: %s\n' "$selected"
+    set -l experience off
+    if test -r "$config_home/retro-terminal/preferences/experience"
+        read experience < "$config_home/retro-terminal/preferences/experience"
+    end
+    printf 'Retro Experience: %s\n' "$experience"
+    if test "$experience" = on
+        for key in animation banner sound notify
+            set -l value predeterminado
+            if test -r "$config_home/retro-terminal/preferences/$key"
+                read value < "$config_home/retro-terminal/preferences/$key"
+            end
+            printf '  %s: %s\n' "$key" "$value"
+        end
+    end
     if test -r "$config_home/retro-terminal/preferences/profile"
         printf 'Perfil: %s\n' (string trim -- (cat "$config_home/retro-terminal/preferences/profile"))
     else

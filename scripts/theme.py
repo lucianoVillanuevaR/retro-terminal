@@ -88,6 +88,10 @@ def select(name):
         for code, key in ((10, 'foreground'), (11, 'background'), (12, 'yellow')):
             sys.stdout.write(f'\x1b]{code};{data[key]}\x07')
     print(f'Tema activo: {data["name"]}')
+    if sys.stdin.isatty() and sys.stdout.isatty() and preferences.read('sound', 'off') == 'on':
+        import subprocess
+        subprocess.run([sys.executable, str(ROOT / 'scripts/experience.py'), 'sound', 'play', 'theme'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4, check=False)
 
 
 def ensure_personal():

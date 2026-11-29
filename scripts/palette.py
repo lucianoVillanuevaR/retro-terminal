@@ -21,6 +21,11 @@ COMMANDS = (
     ('update', 'Actualizar', 'Consultar y aplicar fast-forward seguro'),
     ('benchmark', 'Rendimiento', 'Medir inicio y prompt'),
     ('help', 'Ayuda', 'Atajos y comandos'),
+    ('experience', 'Retro Experience', 'Inicio audiovisual opcional'),
+    ('animation', 'Animaciones', 'Retro Core y Retro Orbit'),
+    ('sound', 'Sonidos', 'Eventos electrónicos originales'),
+    ('banner', 'Bienvenida', 'Estilo retro, sevasto o minimal'),
+    ('notify', 'Notificaciones', 'Avisos de tareas largas'),
 )
 
 

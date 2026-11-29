@@ -33,3 +33,5 @@
 - El CI de Arch Linux no demuestra compatibilidad completa con CachyOS; documentar los pasos manuales reales sin declarar pruebas no ejecutadas.
 - Los menús Python comparten `scripts/ui.py`: deben respetar ancho de terminal, tema activo, `NO_COLOR` y cancelación con Enter o 0. No depender de Nerd Font.
 - Las capturas en `assets/screenshots/` deben provenir de ventanas reales con XDG temporal y revisarse para evitar datos personales. Distinguir pruebas X11 automatizadas de verificación visual y de Wayland/CachyOS pendiente.
+- Retro Experience usa solo los activos originales de `assets/experience/`, generados por `scripts/build-experience.py`. El inicio solo consulta preferencias XDG si hay TTY interactiva; no lee entrada para cancelar, y Ctrl+C restaura cursor y atributos.
+- Mantener efectos, sonidos y avisos desactivados por defecto. Probar el estado del terminal, la reproducibilidad de activos y el coste de inicio frente a 0.8.0 antes de modificar la secuencia de Fish.

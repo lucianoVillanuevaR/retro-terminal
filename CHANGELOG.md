@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 - 2026-11-29
+
+- Añadidas las animaciones originales Retro Core y Retro Orbit con fotogramas 3D precalculados, color del tema XDG, temporización monotónica y cancelación explícita mediante Ctrl+C.
+- Incorporados seis sonidos WAV sintetizados, volumen y eventos configurables, bienvenida opcional y avisos de tareas largas en Fish.
+- Integrados los ajustes audiovisuales con la paleta, preferencias validadas, intercambio portable, respaldos y diagnóstico. Retro Experience y audio permanecen desactivados por defecto.
+- Añadidas pruebas de activos, seguridad de TTY, migración de preferencias y rendimiento; conservadas las integraciones existentes.
+
 ## 0.8.0 - 2026-11-28
 
 - Unificados los menús de comandos, ajustes y temas: encabezados, descripciones, búsqueda, cancelación y colores del tema activo cuando hay TTY.

@@ -11,7 +11,10 @@ import tomllib
 import preferences
 import theme
 
-KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity')
+KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'experience', 'animation',
+        'animation_speed', 'animation_duration', 'banner', 'sound', 'sound_volume',
+        'notify', 'notify_threshold', 'sound_startup', 'sound_navigation',
+        'sound_confirm', 'sound_error', 'sound_complete', 'sound_theme')
 
 
 def read_limited(source, limit):

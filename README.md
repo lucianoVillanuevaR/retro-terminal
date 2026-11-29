@@ -1,8 +1,8 @@
 # Retro Terminal
 
-[![Versión 0.8.0](https://img.shields.io/badge/version-0.8.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
+[![Versión 0.9.0](https://img.shields.io/badge/version-0.9.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
 
-Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. La versión 0.8.0 pule los menús y la navegación sin añadir dependencias.
+Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. Retro Experience 0.9.0 añade animaciones ASCII y sonidos opcionales, desactivados por defecto.
 
 ## Inicio rápido
 
@@ -17,6 +17,41 @@ fish
 Dentro de Fish, ejecuta `retro` para abrir la paleta. `0` o Enter cancelan los menús numéricos. El instalador no cambia tu shell de login ni instala paquetes sin `--packages`.
 
 ## Características y tecnologías
+
+### Retro Experience (opcional)
+
+`retro-experience on` activa la bienvenida en una sesión Fish interactiva nueva. `retro-experience off` la desactiva; es el valor inicial. `retro-experience preview` la muestra bajo demanda. No se ejecuta por SSH, en scripts, con entrada o salida redirigida ni con `TERM=dumb`. Las subshells en el mismo TTY no la repiten. Usa **Ctrl+C** para omitirla; la animación no lee ni consume teclas destinadas al shell. `NO_COLOR` desactiva el color decorativo.
+
+| Comando | Acción |
+| --- | --- |
+| `retro-animation list` | Enumera Core y Orbit |
+| `retro-animation core`, `orbit`, `off` | Elige la animación |
+| `retro-animation preview [core\|orbit]` | Previsualiza sin cambiar la elección |
+| `retro-animation speed fast\|normal\|cinematic` | Elige 800, 1400 o 2600 ms |
+| `retro-animation duration MS` | Ajusta la duración entre 200 y 5000 ms |
+| `retro-banner retro\|sevasto\|minimal\|off` | Elige la bienvenida; minimal muestra solo texto |
+| `retro-sound on\|off` | Activa o silencia los sonidos originales |
+| `retro-sound volume 0-100` | Ajusta el volumen antes de reproducir |
+| `retro-sound event EVENTO on\|off` | Controla `startup`, `navigation`, `confirm`, `error`, `complete` o `theme` |
+| `retro-sound test [EVENTO]` | Previsualiza un WAV |
+| `retro-notify on\|off [SEGUNDOS]` | Avisa al terminar comandos de 5 a 3600 s; 30 s por defecto |
+
+Las dos animaciones usan fotogramas ASCII precalculados a 24 FPS y colores de la paleta activa, incluso de temas personales. `retro-sound` prueba los backends disponibles en orden `pw-play`, `paplay` y `aplay`; ajusta las muestras PCM antes de reproducir para que el volumen funcione con los tres. No instala audio ni reproduce teclas. Los avisos de tareas largas usan `fish_postexec`, distinguen éxito y error y conservan el código de salida. Todos los ajustes viven en preferencias XDG y se incluyen en exportaciones, importaciones y respaldos. Archivos de intercambio de 0.8.0 siguen siendo válidos.
+
+La bienvenida muestra el nombre, la versión de `VERSION`, progreso visual y «SISTEMA PREPARADO»; no presenta diagnósticos ficticios. Los fotogramas y WAV se regeneran con `python3 scripts/build-experience.py` y se comprueban en las pruebas. El núcleo no carga esos activos cuando la experiencia está desactivada.
+
+`scripts/demo-experience.sh` abre una demostración con XDG temporal para Core, Orbit y los seis sonidos; cada paso espera Enter. Ejecuta `xterm -geometry 100x36 -e ./scripts/demo-experience.sh` si tienes X11. No cambia tus preferencias. Para repetir mediciones locales usa `python3 scripts/benchmark-experience.py`. Ejemplo medido en Debian 13 con PTY de 90×35, tres muestras de inicio y una por velocidad (RSS del proceso medido con `wait4`):
+
+| Escenario | Tiempo real | CPU | RSS máxima |
+| --- | ---: | ---: | ---: |
+| Fish 0.8.0 | 51 ms | 57.0 ms | 17856 KiB |
+| Fish 0.9.0, experiencia off | 51 ms | 57.1 ms | 17768 KiB |
+| Fish 0.9.0, experiencia on | 1547 ms | 163.4 ms | 17748 KiB |
+| Core fast (800 ms configurados) | 939 ms | 107.9 ms | 15120 KiB |
+| Core normal (1400 ms configurados) | 1501 ms | 97.1 ms | 15032 KiB |
+| Core cinematic (2600 ms configurados) | 2731 ms | 129.3 ms | 15004 KiB |
+
+El tiempo real incluye arranque de Python y carga de fotogramas; puede variar según equipo y emulador. Los procesos usados en el benchmark terminaron y se recogieron con `wait4`. Estas cifras no validan Wayland, CachyOS ni emuladores no instalados.
 
 - Kitty: integración recomendada con pestañas, paneles y atajos. Usa el servidor gráfico detectado por Kitty (X11/Wayland) sin forzar GPU dedicada.
 - Fish: autocompletado, sugerencias e iluminación nativos; fzf para búsqueda interactiva y zoxide para directorios frecuentes.
