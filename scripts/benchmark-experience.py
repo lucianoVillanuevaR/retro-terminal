@@ -60,6 +60,7 @@ def show(label, measures):
 
 
 def main():
+    version = (ROOT / 'VERSION').read_text().strip()
     with tempfile.TemporaryDirectory(prefix='retro-experience-benchmark-') as directory:
         temp = Path(directory)
         archive = subprocess.check_output(['git', '-C', str(ROOT), 'archive', BASELINE_COMMIT])
@@ -76,8 +77,8 @@ def main():
         (prefs / 'experience').write_text('on\n')
         on = samples([fish, '-ic', 'exit'], current_env)
         show('0.8.0 Fish', old)
-        show('0.9.0 Fish desactivado', off)
-        show('0.9.0 Fish activado', on)
+        show(f'{version} Fish desactivado', off)
+        show(f'{version} Fish activado', on)
         for speed, duration in (('fast', 800), ('normal', 1400), ('cinematic', 2600)):
             (prefs / 'animation_duration').write_text(str(duration) + '\n')
             measure = run(['python3', str(ROOT / 'scripts/experience.py'), 'animation', 'preview', 'core'], current_env)

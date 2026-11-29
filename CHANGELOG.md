@@ -2,6 +2,7 @@
 
 ## 0.10.0 - 2026-11-29
 
+- Corregida Retro Experience: animación independiente de banner minimal/off, audio concurrente con los primeros fotogramas, centrado adaptable y diagnóstico de ventana pequeña en previsualización manual. Se conserva Ctrl+C y se evita repetir la bienvenida en paneles Workspace.
 - Añadido Retro Workspace con definiciones XDG, plantillas Minimal, Developer, System y Custom, sesiones Fish en un servidor Tmux aislado y distribuciones de 1, 2 o 4 paneles.
 - Añadidos Retro Marks, salto de directorio en la shell actual, Retro Search local con vista previa y Retro Clipboard para Wayland/X11 bajo demanda.
 - Integrados espacios y marcadores con paleta, menús, completado, diagnóstico, módulos opcionales, respaldos e intercambio portable versionado; importaciones estrictas y rutas personales excluidas por defecto.

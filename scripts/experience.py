@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """On-demand Retro Experience CLI. Never reads terminal input."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import gzip
 import json
@@ -74,13 +75,18 @@ def stop(*_):
     STOP = True
 
 
-def animate(kind, duration, banner='off'):
+def animate(kind, duration, *, explain_small=False, on_start=None):
+    global STOP
+    STOP = False
     if not allowed():
         return False
     size = shutil.get_terminal_size()
     variant = 'large' if size.columns >= 58 and size.lines >= 29 else 'small'
     width, height = (56, 22) if variant == 'large' else (32, 13)
-    if size.columns < width + 2 or size.lines < height + (5 if banner != 'off' else 2):
+    total_height = height + 1
+    if size.columns < width + 2 or size.lines < total_height + 2:
+        if explain_small:
+            print(f'Ventana demasiado pequeña para la animación: {size.columns}×{size.lines}; mínimo 34×16.', file=sys.stderr)
         return False
     with gzip.open(ASSETS / f'{kind}-{variant}.json.gz', 'rt') as stream:
         frames = json.load(stream)
@@ -89,9 +95,13 @@ def animate(kind, duration, banner='off'):
     for sig in previous:
         signal.signal(sig, stop)
     start = time.monotonic()
-    last_lines = []
+    top = (size.lines - total_height) // 2 + 1
+    left = (size.columns - width) // 2 + 1
+    last_rows = []
+    last_progress = None
+    started = False
     try:
-        sys.stdout.write('\x1b[?25l')
+        sys.stdout.write('\x1b[s\x1b[?25l')
         while not STOP:
             elapsed = time.monotonic() - start
             if elapsed * 1000 >= duration:
@@ -99,32 +109,47 @@ def animate(kind, duration, banner='off'):
             if shutil.get_terminal_size() != size:
                 break
             index = int(elapsed * 24) % len(frames)
-            lines = render(frames[index], colors)
-            if banner != 'off':
-                version = (ROOT / 'VERSION').read_text().strip()
-                label = 'RETRO TERMINAL' if banner != 'sevasto' else 'R E T R O  /  T E R M I N A L'
-                progress = min(20, int(elapsed * 20000 / duration))
-                lines += ['', color(f'{label}  v{version}', 'yellow', colors),
-                          color('[' + '='*progress + ' '*(20-progress) + ']', 'cyan', colors)]
-            if not last_lines:
-                sys.stdout.write('\n' * (len(lines)-1))
-            for row, line in enumerate(lines):
-                if row >= len(last_lines) or line != last_lines[row]:
-                    sys.stdout.write(f'\x1b[{len(lines)-row-1}A\r\x1b[2K{line}\x1b[{len(lines)-row-1}B' if row != len(lines)-1 else f'\r\x1b[2K{line}')
+            raw_rows = frames[index]
+            colored_rows = render(raw_rows, colors)
+            for row, raw in enumerate(raw_rows):
+                if row >= len(last_rows) or raw != last_rows[row]:
+                    padding = (width - len(raw)) // 2
+                    sys.stdout.write(f'\x1b[{top+row};{left}H' + ' ' * padding + colored_rows[row]
+                                     + ' ' * (width - padding - len(raw)))
+            progress = min(20, int(elapsed * 20000 / duration))
+            if progress != last_progress:
+                bar = '[' + '=' * progress + ' ' * (20 - progress) + ']'
+                padding = (width - len(bar)) // 2
+                sys.stdout.write(f'\x1b[{top+height};{left}H' + ' ' * padding + color(bar, 'cyan', colors)
+                                 + ' ' * (width - padding - len(bar)))
+                last_progress = progress
             sys.stdout.flush()
-            last_lines = lines
+            last_rows = raw_rows
+            if not started:
+                started = True
+                if on_start:
+                    on_start()
             deadline = start + (int(elapsed * 24) + 1)/24
             time.sleep(max(0, deadline - time.monotonic()))
     finally:
-        if last_lines:
-            sys.stdout.write('\r\x1b[2K')
-            for _ in range(len(last_lines)-1):
-                sys.stdout.write('\x1b[1A\r\x1b[2K')
-        sys.stdout.write('\x1b[0m\x1b[?25h')
+        if last_rows and shutil.get_terminal_size() == size:
+            for row in range(total_height):
+                sys.stdout.write(f'\x1b[{top+row};{left}H' + ' ' * width)
+        sys.stdout.write('\x1b[0m\x1b[u\x1b[?25h')
         sys.stdout.flush()
         for sig, handler in previous.items():
             signal.signal(sig, handler)
     return not STOP
+
+
+def banner_text(kind):
+    if kind == 'off':
+        return None
+    if kind == 'minimal':
+        return f'Retro Terminal {(ROOT / "VERSION").read_text().strip()} · SISTEMA PREPARADO'
+    if kind == 'sevasto':
+        return f'R E T R O  /  T E R M I N A L  v{(ROOT / "VERSION").read_text().strip()} · SISTEMA PREPARADO'
+    return f'RETRO TERMINAL  v{(ROOT / "VERSION").read_text().strip()} · SISTEMA PREPARADO'
 
 
 def sound(event, force=False):
@@ -187,6 +212,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('command', choices=('animation', 'sound', 'banner', 'experience', 'notify'))
     parser.add_argument('args', nargs='*')
+    parser.add_argument('--startup', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     values = args.args
     try:
@@ -204,7 +230,7 @@ def main():
                 kind = values[1] if len(values) > 1 else read('animation', 'core')
                 if kind not in ('core', 'orbit'):
                     raise ValueError('Animación inválida')
-                animate(kind, int(read('animation_duration', '1400')))
+                animate(kind, int(read('animation_duration', '1400')), explain_small=True)
             else: raise ValueError('Uso: retro-animation list|core|orbit|off|preview [core|orbit]|speed fast|normal|cinematic|duration MS')
         elif args.command == 'sound':
             action = values[0] if values else 'status'
@@ -225,11 +251,29 @@ def main():
             elif action == 'preview':
                 kind = read('animation', 'core')
                 banner = read('banner', 'retro')
-                if kind != 'off' and banner != 'minimal': animate(kind, int(read('animation_duration', '1400')), banner)
-                if banner != 'off' and allowed():
-                    if banner == 'minimal': print(f'Retro Terminal {(ROOT / "VERSION").read_text().strip()} · SISTEMA PREPARADO')
-                    else: print('SISTEMA PREPARADO')
-                if allowed(): sound('startup')
+                automatic = args.startup
+                if values[1:]:
+                    raise ValueError('Uso: retro-experience preview [--startup]')
+                if allowed():
+                    with ThreadPoolExecutor(max_workers=1) as audio:
+                        playback = None
+                        def start_sound():
+                            nonlocal playback
+                            if read('sound', 'off') == 'on' and read('sound_startup', 'on') == 'on' and any(shutil.which(name) for name in ('pw-play', 'paplay', 'aplay')):
+                                playback = audio.submit(sound, 'startup')
+                        if kind != 'off':
+                            animate(kind, int(read('animation_duration', '1400')),
+                                    explain_small=not automatic, on_start=start_sound)
+                            if playback is None and not STOP:
+                                start_sound()
+                        else:
+                            start_sound()
+                        if not STOP:
+                            text = banner_text(banner)
+                            if text:
+                                print(text)
+                        if playback is not None:
+                            playback.result()
             elif action == 'status': print(f'Experiencia: {read("experience", "off")}; animación: {read("animation", "core")}; bienvenida: {read("banner", "retro")}')
             else: raise ValueError('Uso: retro-experience preview|on|off')
         else:

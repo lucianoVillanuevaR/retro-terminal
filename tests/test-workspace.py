@@ -221,6 +221,11 @@ class WorkspaceTests(unittest.TestCase):
         self.install()
         self.run_script('preferences.py', 'set', 'experience', 'on')
         self.run_script('preferences.py', 'set', 'sound', 'on')
+        audio_log = self.base / 'workspace-audio.log'
+        self.env['RETRO_WORKSPACE_AUDIO_LOG'] = str(audio_log)
+        backend = self.bin / 'pw-play'
+        backend.write_text('#!/bin/sh\necho played > "$RETRO_WORKSPACE_AUDIO_LOG"\n')
+        backend.chmod(0o700)
         master, slave = pty.openpty()
         try:
             result = subprocess.run(['fish', '-ic', 'functions -q __retro_experience_postexec; echo NOTIFY:$status; echo PANEL_READY'], stdin=slave, stdout=slave,
@@ -230,6 +235,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertIn(b'PANEL_READY', output)
             self.assertIn(b'NOTIFY:0', output)
             self.assertNotIn('SISTEMA PREPARADO'.encode(), output)
+            self.assertFalse(audio_log.exists())
         finally:
             os.close(master)
             os.close(slave)

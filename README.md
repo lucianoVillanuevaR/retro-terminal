@@ -72,6 +72,8 @@ En Debian 13 local, cinco muestras de `retro-benchmark` con `TERM=dumb` dieron i
 
 `retro-experience on` activa la bienvenida en una sesión Fish interactiva nueva. `retro-experience off` la desactiva; es el valor inicial. `retro-experience preview` la muestra bajo demanda. No se ejecuta por SSH, en scripts, con entrada o salida redirigida ni con `TERM=dumb`. Las subshells en el mismo TTY no la repiten. Usa **Ctrl+C** para omitirla; la animación no lee ni consume teclas destinadas al shell. `NO_COLOR` desactiva el color decorativo.
 
+Animación, banner y sonido se seleccionan por separado: `retro-banner minimal` u `off` no impiden ver Core u Orbit. El sonido de inicio, si está activado, comienza con los primeros fotogramas. La animación se centra según el tamaño de la ventana y elige una variante compacta cuando corresponde. `retro-experience preview` y `retro-animation preview` explican el tamaño mínimo si la ventana es demasiado pequeña; el inicio automático permanece silencioso en ese caso. Los paneles internos de Workspace omiten la bienvenida y el sonido de inicio, pero conservan las notificaciones configuradas.
+
 | Comando | Acción |
 | --- | --- |
 | `retro-animation list` | Enumera Core y Orbit |

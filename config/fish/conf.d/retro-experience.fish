@@ -11,7 +11,7 @@ set -l prefs "$config_home/retro-terminal/preferences"
 if not set -q RETRO_WORKSPACE_PANEL; and test -r "$prefs/experience"; and test (string trim -- (cat "$prefs/experience")) = on
     if not set -q RETRO_EXPERIENCE_SEEN; or test "$RETRO_EXPERIENCE_SEEN" != (tty)
         set -gx RETRO_EXPERIENCE_SEEN (tty)
-        retro-experience preview
+        retro-experience preview --startup
     end
 end
 

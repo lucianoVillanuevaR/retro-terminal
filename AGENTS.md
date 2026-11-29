@@ -41,3 +41,4 @@
 - Retro Marks y Workspace se respaldan por separado de preferencias y temas. Los intercambios omiten rutas personales salvo opción explícita; validar enlaces, permisos, tamaño y campos antes de escribir.
 - Retro Search limita el alcance al directorio actual y respeta .gitignore; retro-jump y retro-search dirs cambian la shell Fish actual. Clipboard no persiste contenido ni requiere servicio residente.
 - Los paneles de Workspace omiten la bienvenida repetida de Retro Experience mediante una variable de sesión. Las pruebas Tmux usan socket y XDG temporales, sin tocar sesiones personales.
+- La animación, el banner y el sonido de Retro Experience son preferencias independientes. Los paneles Workspace solo omiten la bienvenida y el sonido de inicio; conservan avisos configurados. La animación restaura cursor y atributos tras Ctrl+C, y una previsualización manual explica si falta espacio en la terminal.

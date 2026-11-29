@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory() as temp:
             except OSError: break
     os.close(master)
     assert process.wait(timeout=3) == 0
-    assert b'\x1b[?25l' in output and b'\x1b[?25h' in output and b'\x1b[0m' in output
+    assert b'\x1b[?25l' in output and b'\x1b[?25h' in output and b'\x1b[0m' in output and b'\x1b[u' in output
     assert b'\x1b[?1049h' not in output
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 6, 15, 0, 0))
@@ -119,6 +119,67 @@ with tempfile.TemporaryDirectory() as temp:
     except OSError: tiny_output = b''
     os.close(master)
     assert b'\x1b[?25l' not in tiny_output
+    assert b'Ventana demasiado peque' in tiny_output
+    def run_pty(command, columns=90, rows=35, extra_env=None):
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
+        started = time.time_ns()
+        process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave,
+                                   env={**env, **(extra_env or {})})
+        os.close(slave)
+        output = bytearray()
+        deadline = time.monotonic() + 5
+        try:
+            while time.monotonic() < deadline:
+                readable, _, _ = select.select([master], [], [], .05)
+                if readable:
+                    try: output.extend(os.read(master, 65536))
+                    except OSError: break
+                if process.poll() is not None and not readable:
+                    break
+            assert process.wait(timeout=1) == 0, output[-1000:]
+        finally:
+            os.close(master)
+            if process.poll() is None:
+                process.kill(); process.wait()
+        return bytes(output), started, time.time_ns()
+    backend_dir = Path(temp) / 'fake-audio'
+    backend_dir.mkdir()
+    backend = backend_dir / 'pw-play'
+    backend.write_text('#!/bin/sh\ndate +%s%N > "$RETRO_AUDIO_LOG"\n')
+    backend.chmod(0o700)
+    audio_log = Path(temp) / 'startup-time'
+    sound_env = {'PATH': str(backend_dir) + os.pathsep + os.environ['PATH'],
+                 'RETRO_AUDIO_LOG': str(audio_log), 'NO_COLOR': '1'}
+    preferences.write('animation_duration', '200')
+    for kind in ('core', 'orbit', 'off'):
+        preferences.write('animation', kind)
+        for banner in ('retro', 'sevasto', 'minimal', 'off'):
+            preferences.write('banner', banner)
+            for sound_state in ('on', 'off'):
+                preferences.write('sound', sound_state)
+                if audio_log.exists(): audio_log.unlink()
+                output, _, ended = run_pty([*cli, 'experience', 'preview'],
+                                            extra_env={**sound_env, 'XDG_STATE_HOME': str(Path(temp) / f'state-{kind}-{banner}-{sound_state}')})
+                assert (b'\x1b[?25l' in output) == (kind != 'off'), (kind, banner, sound_state)
+                assert (b'SISTEMA PREPARADO' in output) == (banner != 'off'), (kind, banner, sound_state)
+                assert audio_log.exists() == (sound_state == 'on'), (kind, banner, sound_state, output[-500:])
+                if audio_log.exists() and kind != 'off':
+                    assert int(audio_log.read_text()) < ended - 50_000_000, (kind, banner)
+    preferences.write('sound', 'off')
+    preferences.write('animation', 'core')
+    preferences.write('banner', 'minimal')
+    centered, _, _ = run_pty([*cli, 'experience', 'preview'], columns=40, rows=18)
+    assert b'\x1b[3;5H' in centered
+    tiny_manual, _, _ = run_pty([*cli, 'experience', 'preview'], columns=15, rows=6)
+    assert b'Ventana demasiado peque' in tiny_manual and b'\x1b[?25l' not in tiny_manual
+    tiny_startup, _, _ = run_pty([*cli, 'experience', 'preview', '--startup'], columns=15, rows=6)
+    assert b'Ventana demasiado peque' not in tiny_startup
+    for kind in ('core', 'orbit'):
+        preferences.write('animation', kind)
+        startup, _, _ = run_pty(['fish', '-ic', 'echo TERMINAL_READY'])
+        assert b'\x1b[?25l' in startup and b'TERMINAL_READY' in startup, kind
+    preferences.write('animation_duration', '1400')
     preferences.write('experience', 'off')
     preferences.write('notify', 'on')
     preferences.write('notify_threshold', '5')
