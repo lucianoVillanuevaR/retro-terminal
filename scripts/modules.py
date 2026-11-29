@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import os
 
 import preferences
 
@@ -56,11 +57,12 @@ def candidate(name):
     pkg = package(name)
     if pkg is None:
         return None
+    env = {**os.environ, 'LC_ALL': 'C'}
     if manager() == 'apt':
-        result = subprocess.run(['apt-cache', 'policy', pkg], capture_output=True, text=True, check=True)
+        result = subprocess.run(['apt-cache', 'policy', pkg], capture_output=True, text=True, check=True, env=env)
         return next((line.split(':', 1)[1].strip() for line in result.stdout.splitlines()
                      if line.strip().startswith('Candidate:') and line.split(':', 1)[1].strip() != '(none)'), None)
-    result = subprocess.run(['pacman', '-Si', pkg], capture_output=True, text=True, check=False)
+    result = subprocess.run(['pacman', '-Si', pkg], capture_output=True, text=True, check=False, env=env)
     if result.returncode:
         return None
     return next((line.split(':', 1)[1].strip() for line in result.stdout.splitlines()

@@ -24,13 +24,8 @@ command_name "$tool"
 if command -v "$REPLY" >/dev/null 2>&1; then log "$tool ya está instalado."; exit; fi
 pm=$(detect_pm)
 pkg=$(package_map "$pm" "$tool")
-if [[ $pm == apt ]]; then
-    candidate=$(apt-cache policy "$pkg" | awk '/Candidate:/{print $2; exit}')
-    [[ -n $candidate && $candidate != '(none)' ]] || fail "No disponible en apt: $pkg"
-else
-    candidate=$(pacman -Si "$pkg" 2>/dev/null | awk '/^Version[[:space:]]*:/{print $3; exit}')
-    [[ -n $candidate ]] || fail "No disponible en pacman: $pkg"
-fi
+candidate=$(package_candidate "$pm" "$pkg")
+[[ -n $candidate && $candidate != '(none)' ]] || fail "No disponible en $pm: $pkg"
 log "Disponible: $pkg $candidate"
 [[ $action == check ]] && exit
 command -v sudo >/dev/null || fail 'sudo es necesario para instalar paquetes.'

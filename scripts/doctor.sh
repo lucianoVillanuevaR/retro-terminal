@@ -45,9 +45,20 @@ for tool in fastfetch btop lazygit yazi nvim tmux; do
 done
 if command -v fc-match >/dev/null 2>&1; then
     family=$(fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono')
-    if [[ $family == *'JetBrainsMono Nerd Font Mono'* ]]; then report Fuente "$family"; else report Fuente "fallback: $family"; fi
+    if [[ $family == *'JetBrainsMono Nerd Font Mono'* ]]; then report Fuente "$family"
+    else report Fuente "JetBrains Mono Nerd Font ausente; fallback: $family"; fi
 else
-    report Fuente 'fontconfig no disponible; usa monospace'
+    report Fuente 'fontconfig no disponible; no se puede comprobar la fuente'
+fi
+font_preference=$CONFIG_HOME/retro-terminal/preferences/font
+if [[ -f $font_preference && ! -L $font_preference ]]; then
+    selected_font=$(< "$font_preference")
+    report 'Fuente elegida' "$selected_font"
+    if [[ $selected_font != 'JetBrainsMono Nerd Font Mono' ]]; then
+        report 'Consejo fuente' 'Fuente alternativa elegida: comprueba glifos y espaciado en el emulador.'
+    elif [[ ${family:-} != *'JetBrainsMono Nerd Font Mono'* ]]; then
+        report 'Consejo fuente' 'Instala la fuente con scripts/install-font.sh o elige monospace en retro-settings.'
+    fi
 fi
 login_shell=$(getent passwd "$(id -un)" | awk -F: '{print $7}' || true)
 active_shell=$(readlink -f -- "/proc/$PPID/exe" 2>/dev/null || true)
@@ -68,17 +79,60 @@ for emulator in kitty konsole alacritty ghostty wezterm xfce; do
         report "Versión $emulator" "${version:-no disponible en el gestor}"
     fi
 done
+current_emulator=desconocido
 case ${TERM_PROGRAM:-} in
-    vscode) report 'Terminal actual' 'VS Code' ;;
-    *) if [[ -n ${KONSOLE_VERSION:-} ]]; then report 'Terminal actual' Konsole
-       elif [[ -n ${GHOSTTY_RESOURCES_DIR:-} ]]; then report 'Terminal actual' Ghostty
-       elif [[ -n ${KITTY_WINDOW_ID:-} ]]; then report 'Terminal actual' Kitty
-       else report 'Terminal actual' "${TERM_PROGRAM:-${TERM:-desconocida}}"; fi ;;
+    vscode) current_emulator='VS Code';;
+    *[Kk]itty*) current_emulator=Kitty;;
+    *[Ww]ez[Tt]erm*) current_emulator=WezTerm;;
+    *[Aa]lacritty*) current_emulator=Alacritty;;
 esac
+if [[ -n ${KONSOLE_VERSION:-} ]]; then current_emulator=Konsole
+elif [[ -n ${GHOSTTY_RESOURCES_DIR:-} ]]; then current_emulator=Ghostty
+elif [[ -n ${KITTY_WINDOW_ID:-} ]]; then current_emulator=Kitty
+elif [[ $current_emulator == desconocido ]]; then
+    # TERM describes terminal capabilities; inspect the process ancestry instead.
+    ancestor=$PPID
+    for ((depth=0; depth<12 && ancestor>1; depth++)); do
+        ancestor_name=$(ps -p "$ancestor" -o comm= 2>/dev/null || true)
+        case $ancestor_name in
+            konsole|konsole-*) current_emulator=Konsole; break;;
+            kitty|kitty-*) current_emulator=Kitty; break;;
+            xfce4-terminal|xfce4-terminal.*) current_emulator='XFCE Terminal'; break;;
+            alacritty) current_emulator=Alacritty; break;;
+            ghostty) current_emulator=Ghostty; break;;
+            wezterm-gui) current_emulator=WezTerm; break;;
+        esac
+        ancestor=$(ps -p "$ancestor" -o ppid= 2>/dev/null || true)
+        [[ $ancestor =~ ^[[:space:]]*[0-9]+[[:space:]]*$ ]] || break
+    done
+fi
+report 'Terminal actual' "$current_emulator"
+report 'TERM (capacidad)' "${TERM:-desconocida}"
+selected_emulator=$CONFIG_HOME/retro-terminal/preferences/emulator
+if [[ -f $selected_emulator && ! -L $selected_emulator ]]; then
+    report 'Emulador Retro' "$(< "$selected_emulator")"
+else
+    report 'Emulador Retro' 'sin preferencia gestionada'
+fi
 if command -v kreadconfig6 >/dev/null 2>&1; then
     report 'Perfil Konsole' "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile --default 'sin seleccionar')"
-    report 'Terminal KDE' "$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication --default 'sin seleccionar')"
 fi
+case ${XDG_CURRENT_DESKTOP:-} in
+    *KDE*)
+        if command -v kreadconfig6 >/dev/null 2>&1; then
+            desktop_terminal=$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication --default 'sin seleccionar')
+        else desktop_terminal='no se puede consultar (falta kreadconfig6)'; fi;;
+    *XFCE*)
+        desktop_terminal=$(python3 - "$CONFIG_HOME/xfce4/helpers.rc" <<'PY'
+import configparser, pathlib, sys
+p = pathlib.Path(sys.argv[1]); c = configparser.ConfigParser(interpolation=None)
+if p.is_file(): c.read(p)
+print(c.get('Default Applications', 'TerminalEmulator', fallback='sin seleccionar'))
+PY
+        );;
+    *) desktop_terminal='escritorio no identificado';;
+esac
+report 'Terminal escritorio' "$desktop_terminal"
 current=$CONFIG_HOME/retro-terminal/current
 if [[ -L $current && -d $current ]] && managed_target "$current" &&
    { [[ $(readlink -f -- "$current") == "$ROOT/themes/retro-"* ]] ||

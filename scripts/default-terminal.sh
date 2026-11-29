@@ -7,13 +7,15 @@ if [[ $action == set && -z $choice ]]; then
     choice=$(python3 "$ROOT/scripts/preferences.py" get emulator)
     choice=${choice:-kitty}
 fi
-if [[ $action == set && $choice != kitty && $choice != konsole ]]; then
-    fail 'Elige kitty o konsole: --set-default-terminal kitty|konsole.'
+if [[ $action == set && $choice != kitty && $choice != konsole && $choice != xfce && $choice != alacritty && $choice != ghostty && $choice != wezterm ]]; then
+    fail 'Emulador no compatible con esta opción.'
 fi
 file=$CONFIG_HOME/xfce4/helpers.rc
 backup=$STATE_DIR/xfce-helpers.rc.before
 marker=$STATE_DIR/xfce-terminal-created
+xfce_choice=$STATE_DIR/xfce-terminal-choice
 if [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]]; then
+    if [[ $action == set && $choice != kitty && $choice != konsole ]]; then fail 'KDE admite kitty o konsole.'; fi
     command -v kwriteconfig6 >/dev/null || fail 'KDE requiere kwriteconfig6.'
     command -v kreadconfig6 >/dev/null || fail 'KDE requiere kreadconfig6.'
     kde_file=$CONFIG_HOME/kdeglobals
@@ -75,28 +77,46 @@ if [[ ${XDG_CURRENT_DESKTOP:-} != *XFCE* ]]; then
     fail 'Esta opción admite XFCE y KDE. En Hyprland configura el atajo del terminal en tu compositor.'
 fi
 if [[ $action == set ]]; then
-    [[ $choice == kitty ]] || fail 'XFCE solo ofrece helper instalado para Kitty; Konsole requiere un helper de XFCE.'
-    command -v kitty >/dev/null || fail 'Kitty no está instalado.'
-    [[ -f /usr/share/xfce4/helpers/kitty.desktop ]] || fail 'Falta el helper de Kitty para XFCE.'
-    [[ -e $backup || -e $marker ]] && { log 'Terminal XFCE ya gestionada.'; exit; }
+    case $choice in xfce) helper=xfce4-terminal;; *) helper=$choice;; esac
+    command -v "$helper" >/dev/null || fail "$helper no está instalado."
+    [[ -f /usr/share/xfce4/helpers/$helper.desktop ]] || fail "Falta el helper de $helper para XFCE."
+    [[ ! -L $file && ! -L $backup && ! -L $marker && ! -L $xfce_choice ]] || fail 'Estado XFCE enlazado inesperadamente.'
+    if [[ -e $backup || -e $marker ]]; then
+        old_choice=kitty
+        [[ -f $xfce_choice ]] && old_choice=$(< "$xfce_choice")
+        current_choice=$(python3 - "$file" <<'PY'
+import configparser,sys
+c=configparser.ConfigParser(interpolation=None)
+c.read(sys.argv[1]);print(c.get('Default Applications','TerminalEmulator',fallback=''))
+PY
+        )
+        [[ $current_choice == "$old_choice" ]] || fail 'La terminal XFCE cambió fuera de Retro Terminal; se conserva.'
+        [[ $old_choice != "$helper" ]] || { log "Terminal XFCE ya gestionada: $helper."; exit; }
+    else
     if [[ -e $file ]]; then run mkdir -p -- "$STATE_DIR"; run cp -a -- "$file" "$backup";
     else run mkdir -p -- "$STATE_DIR"; run touch "$marker"; fi
-    if (( DRY_RUN )); then log "DRY-RUN: establecer Kitty en $file"; exit; fi
+    fi
+    if (( DRY_RUN )); then log "DRY-RUN: establecer $helper en $file"; exit; fi
     mkdir -p -- "$(dirname -- "$file")"
-    python3 - "$file" <<'PY'
+    python3 - "$file" "$helper" <<'PY'
 import configparser,pathlib,sys
 p=pathlib.Path(sys.argv[1]);c=configparser.ConfigParser(interpolation=None);c.optionxform=str
 if p.exists(): c.read(p)
 if not c.has_section('Default Applications'): c.add_section('Default Applications')
-c.set('Default Applications','TerminalEmulator','kitty')
+c.set('Default Applications','TerminalEmulator',sys.argv[2])
 with p.open('w') as f: c.write(f)
 PY
-    log 'Kitty establecida como terminal preferida de XFCE.'
+    printf '%s\n' "$helper" > "$xfce_choice"
+    chmod 600 "$xfce_choice"
+    log "$helper establecida como terminal preferida de XFCE."
 elif [[ $action == restore ]]; then
     [[ -e $backup || -e $marker ]] || fail 'No hay cambio de terminal gestionado.'
-    if [[ -f $file ]] && ! grep -Eq '^TerminalEmulator[[:space:]]*=[[:space:]]*kitty[[:space:]]*$' "$file"; then fail 'La preferencia cambió; se conserva la configuración actual.'; fi
+    managed_choice=kitty
+    [[ -f $xfce_choice ]] && managed_choice=$(< "$xfce_choice")
+    if [[ -f $file ]] && ! grep -Eq "^TerminalEmulator[[:space:]]*=[[:space:]]*${managed_choice}[[:space:]]*$" "$file"; then fail 'La preferencia cambió; se conserva la configuración actual.'; fi
     if [[ -e $backup ]]; then run mv -- "$backup" "$file"; else run rm -- "$file"; fi
     [[ -e $marker ]] && run rm -- "$marker"
+    [[ -e $xfce_choice ]] && run rm -- "$xfce_choice"
     log 'Preferencia anterior restaurada.'
 else
     fail 'Uso: default-terminal.sh set|restore'

@@ -2,6 +2,10 @@
 
 ## 0.9.0 - 2026-11-29
 
+- Corregida la consulta de candidatos APT/Pacman con `LC_ALL=C` y el aviso de dependencias faltantes sin candidato; añadida regresión con locales español e inglés.
+- Doctor distingue la terminal del escritorio, la integración Retro y el emulador actual sin deducir este último de `$TERM`; mejora el diagnóstico de fuentes alternativas.
+- La selección reversible de terminal predeterminada de XFCE admite los emuladores con helper instalado y conserva la elección original al alternar.
+- Registradas pruebas reales de CachyOS XFCE/X11 y Debian 13 KDE/X11. Wayland permanece pendiente.
 - Corregido el perfil gestionado de Konsole para iniciar Fish y validar su integridad; selección automática y reversible como perfil predeterminado en ventanas nuevas.
 - La terminal predeterminada de KDE admite Kitty o Konsole y conserva la elección previa al cambiar entre ambas. `retro-doctor` distingue shell activa, shell de login y `$SHELL`.
 - Los ajustes gestionados de Alacritty, Ghostty y WezTerm fijan Fish con sus opciones nativas; pruebas de regresión cubren tema, reinstalación, reparación con respaldo y restauración.

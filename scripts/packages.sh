@@ -13,6 +13,14 @@ package_map() {
         *:*) echo "$2";;
     esac
 }
+package_candidate() {
+    local pm=$1 pkg=$2
+    if [[ $pm == apt ]]; then
+        LC_ALL=C apt-cache policy "$pkg" | awk '/^[[:space:]]*Candidate:/{print $2; exit}'
+    else
+        LC_ALL=C pacman -Si "$pkg" 2>/dev/null | awk '/^Version[[:space:]]*:/{print $3; exit}'
+    fi
+}
 install_packages() {
     local mode=$1 emulator=${2:-kitty} pm logical pkg candidate
     pm=$(detect_pm)
@@ -24,21 +32,17 @@ install_packages() {
         *) fail "Emulador inválido: $emulator" ;;
     esac
     [[ $mode == full ]] && names+=(fastfetch btop lazygit yazi neovim tmux)
-    local missing=()
+    local missing=() unavailable=()
     for logical in "${names[@]}"; do
         case $logical in ripgrep) command -v rg >/dev/null && continue;; neovim) command -v nvim >/dev/null && continue;; bat) command -v bat >/dev/null || command -v batcat >/dev/null && continue;; fd) command -v fd >/dev/null || command -v fdfind >/dev/null && continue;; *) command -v "$logical" >/dev/null && continue;; esac
         pkg=$(package_map "$pm" "$logical")
-        if [[ $pm == apt ]]; then
-            candidate=$(apt-cache policy "$pkg" | awk '/Candidate:/{print $2; exit}')
-            [[ -n $candidate && $candidate != '(none)' ]] || { log "No disponible en apt: $pkg"; continue; }
-        else
-            candidate=$(pacman -Si "$pkg" 2>/dev/null | awk '/^Version[[:space:]]*:/{print $3; exit}')
-            [[ -n $candidate ]] || { log "No disponible en pacman: $pkg"; continue; }
-        fi
+        candidate=$(package_candidate "$pm" "$pkg")
+        [[ -n $candidate && $candidate != '(none)' ]] || { log "No disponible en $pm: $pkg"; unavailable+=("$pkg"); continue; }
         log "Disponible: $pkg $candidate"
         missing+=("$pkg")
     done
-    ((${#missing[@]})) || { log 'Dependencias solicitadas ya instaladas.'; return; }
+    if ((${#unavailable[@]})); then log "Paquetes faltantes sin candidato: ${unavailable[*]}"; fi
+    ((${#missing[@]})) || { ((${#unavailable[@]})) || log 'Dependencias solicitadas ya instaladas.'; return; }
     if (( DRY_RUN )); then log "DRY-RUN paquetes: ${missing[*]}"; return; fi
     [[ ${INSTALL_PACKAGES:-0} == 1 ]] || { log "Faltan paquetes: ${missing[*]} (usa --packages)"; return; }
     command -v sudo >/dev/null || fail 'sudo es necesario para paquetes; ejecuta solo ese paso con privilegios.'

@@ -22,6 +22,7 @@ jobs:
       - name: Pruebas
         run: |
           ./tests/check-syntax.sh
+          ./tests/test-package-locales.sh
           ./tests/test-install.sh
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
@@ -54,6 +55,7 @@ jobs:
       - name: Pruebas
         run: |
           ./tests/check-syntax.sh
+          ./tests/test-package-locales.sh
           ./tests/test-install.sh
           ./tests/test-modularity.sh
           ./tests/test-shell.sh

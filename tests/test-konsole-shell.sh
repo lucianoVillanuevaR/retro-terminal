@@ -36,6 +36,12 @@ doctor=$("$root/scripts/doctor.sh")
 [[ $doctor == *'Perfil Fish      OK Konsole ejecuta Fish'* ]]
 [[ $doctor == *'Variable SHELL   /bin/bash'* ]]
 [[ $doctor == *'Shell activa     '*bash* ]]
+[[ $doctor == *'Emulador Retro   konsole'* ]]
+[[ $doctor == *'Terminal escritorio '* ]]
+[[ $doctor == *'TERM (capacidad) '* ]]
+identified=$(TERM=xterm-256color KONSOLE_VERSION=260803 "$root/scripts/doctor.sh")
+[[ $identified == *'Terminal actual  Konsole'* ]]
+[[ $identified == *'TERM (capacidad) xterm-256color'* ]]
 fish_doctor=$(fish -ic 'retro-doctor' || true)
 [[ $fish_doctor == *'Shell activa     '*fish* ]]
 printf '[Appearance]\nColorScheme=RetroTerminal\n\n[General]\nCommand=%s\nName=RetroTerminal\nParent=FALLBACK/\n' "$(command -v fish)" > "$profile"

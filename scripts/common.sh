@@ -217,6 +217,12 @@ apply_configs() {
 }
 remove_configs() {
     [[ -f $MANIFEST ]] || { log 'No hay enlaces gestionados.'; return; }
+    if [[ -f $STATE_DIR/kde-terminal-previous ]]; then
+        XDG_CURRENT_DESKTOP=KDE DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" restore
+    fi
+    if [[ -f $STATE_DIR/xfce-helpers.rc.before || -f $STATE_DIR/xfce-terminal-created ]]; then
+        XDG_CURRENT_DESKTOP=XFCE DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" restore
+    fi
     if [[ -f $STATE_DIR/konsole-default-profile.previous ]]; then
         DRY_RUN=$DRY_RUN "$ROOT/scripts/konsole-default-profile.sh" restore
     fi

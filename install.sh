@@ -5,7 +5,7 @@ source "$ROOT/scripts/packages.sh"
 source "$ROOT/scripts/emulators.sh"
 usage() {
 cat <<'HELP'
-Uso: ./install.sh [--core|--minimal|--full|--config-only|--check|--doctor|--backup|--restore|--uninstall] [--emulator kitty|konsole|alacritty|ghostty|wezterm|xfce|none] [--detect-emulators] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-shell|--restore-default-shell] [--set-default-terminal [kitty|konsole]|--restore-default-terminal]
+Uso: ./install.sh [--core|--minimal|--full|--config-only|--check|--doctor|--backup|--restore|--uninstall] [--emulator kitty|konsole|alacritty|ghostty|wezterm|xfce|none] [--detect-emulators] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-shell|--restore-default-shell] [--set-default-terminal [EMULADOR]|--restore-default-terminal]
 Sin argumentos: menú interactivo.
 --replace respalda y sustituye configuraciones existentes.
 --packages autoriza instalar paquetes disponibles mediante sudo (solo el gestor usa privilegios).

@@ -1,5 +1,15 @@
 # Validación manual en CachyOS
 
+## Resultados reales de 0.9.0
+
+Pruebas comunicadas por el usuario el 2026-11-29:
+
+- CachyOS: XFCE sobre X11, Fish 4.9.3, Starship 1.27.0, Konsole 26.08.3 y PipeWire mediante `pw-play`. Había ocho dependencias principales y seis herramientas opcionales instaladas. Retro Doctor informó cero problemas. Core, Orbit, sonidos, menús y temas funcionaron. Mediciones: inicio Fish 82 ms; inicialización Starship 8 ms, zoxide 5 ms y fzf 8 ms; prompt Starship 38 ms.
+- Debian 13: KDE sobre X11. El usuario informó que realizó pruebas reales, sin versiones, mediciones ni desglose de resultados adicionales; no se atribuyen los resultados de CachyOS a Debian.
+- Wayland: pendiente de prueba real en ambas distribuciones.
+
+Estas observaciones corresponden al estado probado por el usuario antes de las correcciones finales de detección de paquetes, Doctor y terminal predeterminada XFCE. Las pruebas automatizadas de este cambio se registran por separado.
+
 El CI usa un contenedor Arch Linux. Comprueba Bash, Fish y paquetes de Arch, pero no la sesión gráfica, los repositorios ni los ajustes propios de CachyOS. Registra aquí los resultados de una prueba real antes de afirmar compatibilidad completa.
 
 1. En una instalación de prueba, registra la versión de CachyOS, el emulador y si la sesión usa Wayland o X11. Conserva tus respaldos y preferencias XDG.

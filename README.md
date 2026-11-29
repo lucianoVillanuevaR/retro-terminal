@@ -292,7 +292,7 @@ Si actualizas desde una versión anterior que aún no tiene `retro-update`, ejec
 
 `./install.sh --backup` conserva su función anterior de copiar configuraciones; `./install.sh --restore` o `--uninstall` retira únicamente enlaces gestionados y recupera los archivos originales respaldados con `--replace`. Las rutas modificadas después de instalar se conservan.
 
-En KDE, `--set-default-terminal kitty|konsole` establece la aplicación elegida tras guardar los valores previos; sin argumento toma el emulador seleccionado en Retro Terminal. Se puede cambiar entre Kitty y Konsole sin perder el valor anterior. `--restore-default-terminal` lo restaura. XFCE conserva el helper instalado de Kitty; Konsole requiere un helper de XFCE no incluido. Elegir la integración Konsole y elegir la aplicación predeterminada de KDE son ajustes distintos. En KDE, el atajo global de terminal se gestiona aparte:
+En KDE, `--set-default-terminal kitty|konsole` establece la aplicación elegida tras guardar los valores previos. En XFCE admite Kitty, XFCE Terminal (`xfce`) y cualquier otro emulador compatible cuyo helper esté instalado en `/usr/share/xfce4/helpers/` (por ejemplo Alacritty). Konsole solo se ofrece si XFCE tiene su helper. Sin argumento toma la integración seleccionada en Retro Terminal. Se puede alternar entre emuladores compatibles sin perder el valor previo; `--restore-default-terminal` lo recupera. La terminal predeterminada del escritorio, la integración seleccionada en Retro Terminal y el emulador de la ventana actual son tres ajustes distintos. En KDE, el atajo global de terminal se gestiona aparte:
 
 ```bash
 ./install.sh --set-default-terminal konsole
@@ -304,7 +304,7 @@ En KDE, `--set-default-terminal kitty|konsole` establece la aplicación elegida 
 
 `terminal-shortcut.py` necesita el módulo Python `dbus` de la sesión KDE. Conserva la asignación anterior de `Ctrl+Alt+T` (por ejemplo, Konsole) en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/terminal-shortcut.json` y respalda `kglobalshortcutsrc`. Su operación `restore` devuelve la asignación previa. Solo modifica este atajo de terminal. En Hyprland, configura el atajo del terminal en los ajustes del compositor. No se alteran otros atajos, compositor, drivers ni sesión.
 
-`retro-doctor` muestra por separado el ejecutable del shell que lo invocó, la shell de login de la cuenta y la variable `$SHELL`. También valida que el perfil Konsole gestionado siga ejecutando Fish, e informa del perfil predeterminado de Konsole y de la aplicación terminal elegida en KDE. Cambiar un tema o reaplicar una actualización regenera los ajustes visuales sin quitar `Command=fish`.
+`retro-doctor` muestra por separado el ejecutable del shell que lo invocó, la shell de login de la cuenta y la variable `$SHELL`. También valida el perfil Konsole gestionado e informa de la terminal predeterminada de KDE o XFCE, la integración Retro y el emulador actual. Identifica este último mediante variables propias del emulador o procesos ancestros; si no hay evidencia, muestra «desconocido». `$TERM` solo describe capacidades, por lo que aparece aparte. La fuente configurada se muestra junto al resultado de fontconfig y una sugerencia si se eligió una alternativa o falta Nerd Font. Cambiar un tema o reaplicar una actualización regenera los ajustes visuales sin quitar `Command=fish`.
 
 ## Verificación y problemas frecuentes
 
@@ -330,7 +330,7 @@ En KDE, `--set-default-terminal kitty|konsole` establece la aplicación elegida 
 
 `retro-doctor` también está disponible dentro de Fish. Es un diagnóstico de solo lectura: muestra dependencias y versiones, fuente o fallback, shell de login, emuladores disponibles, tema, configuraciones y enlaces gestionados. Devuelve código distinto de cero cuando falta una dependencia principal o hay un enlace dañado. No instala paquetes ni toca el historial.
 
-GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, 0.6.0 y 0.7.0, perfiles, temas personales, completado, respaldos, módulos, menús y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; sigue la [guía manual de CachyOS](docs/cachyos-validation.md). La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
+GitHub Actions ejecuta sintaxis, ShellCheck, paletas, instalación limpia, modularidad, simulación de `chsh`, preferencias, portabilidad, migración desde 0.5.0, 0.6.0 y 0.7.0, perfiles, temas personales, completado, respaldos, módulos, menús, detección de paquetes con locales español e inglés y actualización contra un remoto Git local en Debian 13 y Arch Linux. La prueba de Arch no equivale a una validación completa de CachyOS; consulta los [resultados reales de CachyOS y Debian](docs/cachyos-validation.md). Wayland sigue pendiente de prueba real. La fuente oficial se comprueba localmente con `tests/test-font.sh` cuando está instalada; el CI no la descarga.
 
 - Si aparece **Conflicto**, inspecciona la ruta y usa `--replace` solo después del dry-run.
 - Si faltan `bat` o `fd` en Debian, usa `batcat` y `fdfind`; las funciones ya los detectan.
