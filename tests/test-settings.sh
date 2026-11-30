@@ -71,8 +71,9 @@ if python3 "$root/scripts/snapshot.py" restore "$snapshot" > "$test_home/invalid
     echo 'Se aceptó una preferencia inválida en el respaldo' >&2; exit 1
 fi
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/emulator") == konsole ]]
-printf '5\ncompact\n0\n' | python3 "$root/scripts/settings.py" > "$test_home/menu.log"
+printf '2\n1\nstandard\nn\n0\n0\n' | python3 "$root/scripts/settings.py" > "$test_home/menu.log"
 grep -q 'Personalizar prompt' "$test_home/menu.log"
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
 python3 "$root/scripts/settings.py" --optional list > "$test_home/optional.log"
 "$root/scripts/doctor.sh" > "$test_home/doctor.log"
 "$root/scripts/benchmark.sh" 2 > "$test_home/benchmark.log"

@@ -26,7 +26,7 @@ COMMANDS = (
     ('sound', 'Sonidos', 'Eventos electrónicos originales'),
     ('banner', 'Bienvenida', 'Estilo retro, sevasto o minimal'),
     ('notify', 'Notificaciones', 'Avisos de tareas largas'),
-    ('workspace', 'Espacios', 'Sesiones Tmux y distribuciones de paneles'),
+    ('workspace', 'Retro Workspace', 'Sesiones Tmux y distribuciones de paneles'),
     ('mark', 'Marcadores', 'Guardar rutas frecuentes'),
     ('jump', 'Ir a marcador', 'Cambiar el directorio de Fish'),
     ('search-files', 'Buscar archivos', 'Abrir un archivo del proyecto'),
@@ -38,14 +38,14 @@ COMMANDS = (
 )
 
 CATEGORIES = (
-    ('workspace', '01. Workspace', 'Sesiones, distribución y paneles', ('workspace', 'tmux')),
-    ('projects', '02. Projects', 'Marcadores y directorios', ('mark', 'jump')),
-    ('search', '03. Search', 'Archivos, carpetas y contenido', ('search-files', 'search-dirs', 'search-content')),
-    ('appearance', '04. Appearance', 'Temas, prompt y ajustes', ('settings', 'theme', 'profile')),
-    ('experience', '05. Experience', 'Animación, sonido y bienvenida', ('experience', 'animation', 'sound', 'banner', 'notify')),
-    ('tools', '06. Tools & Modules', 'Herramientas opcionales', ('module', 'clipboard', 'copy', 'paste')),
-    ('system', '07. System', 'Información, diagnóstico y actualización', ('info', 'doctor', 'update', 'benchmark', 'help')),
-    ('backup', '08. Backup & Restore', 'Respaldos e intercambio', ('backup', 'restore', 'export', 'import')),
+    ('workspace', '01. Retro Workspace', 'Sesiones, distribución y paneles', ('workspace',)),
+    ('projects', '02. Proyectos', 'Marcadores y directorios', ('mark', 'jump')),
+    ('search', '03. Búsqueda', 'Archivos, carpetas y contenido', ('search-files', 'search-dirs', 'search-content')),
+    ('appearance', '04. Apariencia', 'Temas, prompt y ajustes', ('settings', 'theme', 'profile')),
+    ('experience', '05. Retro Experience', 'Galería, animación y sonido', ('experience', 'animation', 'sound', 'banner', 'notify')),
+    ('tools', '06. Herramientas y módulos', 'Herramientas opcionales', ('module', 'clipboard', 'copy', 'paste')),
+    ('system', '07. Sistema', 'Información, diagnóstico y actualización', ('info', 'doctor', 'update', 'benchmark', 'help')),
+    ('backup', '08. Respaldos y datos', 'Respaldos e intercambio', ('backup', 'restore', 'export', 'import')),
 )
 
 

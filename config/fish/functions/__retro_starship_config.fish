@@ -7,7 +7,9 @@ function __retro_starship_config --description 'Elegir prompt Retro Terminal sin
     if test -r "$preference"
         read prompt < "$preference"
     end
-    if test "$prompt" = compact; and test -r "$current/starship-compact.toml"
+    if set -q COLUMNS; and test "$COLUMNS" -lt 64; and test -r "$current/starship-narrow.toml"
+        set -gx STARSHIP_CONFIG "$current/starship-narrow.toml"
+    else if test "$prompt" = compact; and test -r "$current/starship-compact.toml"
         set -gx STARSHIP_CONFIG "$current/starship-compact.toml"
     else if test -r "$current/starship.toml"
         set -gx STARSHIP_CONFIG "$current/starship.toml"

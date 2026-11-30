@@ -12,6 +12,7 @@ MARKS = CONFIG / 'marks.json'
 WORKSPACES = CONFIG / 'workspaces.json'
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,39}\Z')
 WINDOW = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _-]{0,39}\Z')
+LAYOUT = re.compile(r'[0-9a-f]{4},[0-9x,{}\[\]]{1,1024}\Z')
 LIMIT = 65536
 
 
@@ -22,7 +23,7 @@ def check_name(value, window=False):
 
 
 def directory(value, *, must_exist=True):
-    if not isinstance(value, str) or not value or '\x00' in value or len(value) > 4096:
+    if not isinstance(value, str) or not value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value) or len(value) > 4096:
         raise ValueError('Ruta inválida')
     path = Path(value).expanduser().absolute()
     if must_exist and not path.is_dir():
@@ -127,9 +128,13 @@ def validate_workspaces(data, *, check_paths=True):
         seen = set()
         for window in windows:
             fields = {'name', 'panes'} if data['version'] == 1 else {'name', 'panes', 'path', 'panel_paths', 'panel_names', 'active_pane'}
-            if not isinstance(window, dict) or set(window) != fields or type(window['panes']) is not int or window['panes'] not in (1, 2, 4):
+            if not isinstance(window, dict) or not (set(window) == fields or
+                    data['version'] == 2 and set(window) == fields | {'layout'}) or type(window['panes']) is not int or window['panes'] not in (1, 2, 4):
                 raise ValueError('Paneles inválidos')
             if data['version'] == 2:
+                if 'layout' in window and (not isinstance(window['layout'], str) or
+                                           not LAYOUT.fullmatch(window['layout'])):
+                    raise ValueError('Distribución Tmux inválida')
                 if type(window['active_pane']) is not int or not 0 <= window['active_pane'] < window['panes']:
                     raise ValueError('Panel activo inválido')
                 if not isinstance(window['panel_paths'], list) or len(window['panel_paths']) != window['panes'] or not isinstance(window['panel_names'], list) or len(window['panel_names']) != window['panes']:

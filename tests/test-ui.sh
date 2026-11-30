@@ -15,11 +15,17 @@ PY
 "$root/install.sh" --dry-run --config-only --minimal --emulator none > "$work/dry-run.log"
 [[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences ]]
 "$root/install.sh" --config-only --minimal --emulator none > "$work/install.log"
+# shellcheck disable=SC2016 # La expansión corresponde a Fish.
+fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship-narrow.toml'
+# shellcheck disable=SC2016 # La expansión corresponde a Fish.
+fish -ic 'set -g COLUMNS 100; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship.toml'
 python3 "$root/scripts/theme.py" duplicate personal forest > /dev/null
 python3 - "$root/scripts" <<'PY'
 import io, os, sys
 sys.path.insert(0, sys.argv[1])
 import ui
+assert ui.menu_height(2, 24) == 7
+assert ui.menu_height(20, 10) == 10
 os.environ['COLUMNS'] = '24'
 items = [('one', 'Una opción larga', 'Descripción que excede el ancho')]
 stream = io.StringIO()
@@ -33,12 +39,14 @@ PY
 printf '0\n' | python3 "$root/scripts/theme.py" choose > "$work/choice.log" 2> "$work/menu.log"
 [[ ! -s $work/choice.log ]]
 grep -q 'personal' "$work/menu.log"
-printf '1\n\n0\n' | python3 "$root/scripts/settings.py" > "$work/settings.log"
+printf '1\n1\n\n0\n0\n' | python3 "$root/scripts/settings.py" > "$work/settings.log"
+grep -q '01. Apariencia' "$work/settings.log"
+grep -q '07. Respaldos y datos' "$work/settings.log"
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$root/themes/retro-dark" ]]
-printf '15\n\n0\n' | python3 "$root/scripts/settings.py" > "$work/cancel.log"
+printf '7\n4\n\n0\n0\n' | python3 "$root/scripts/settings.py" > "$work/cancel.log"
 printf '0\n' | python3 "$root/scripts/palette.py" choose > "$work/control.log" 2> "$work/control-menu.log"
-grep -q '01. Workspace' "$work/control-menu.log"
-grep -q '08. Backup & Restore' "$work/control-menu.log"
+grep -q '01. Retro Workspace' "$work/control-menu.log"
+grep -q '08. Respaldos y datos' "$work/control-menu.log"
 printf '1\n1\n0\n0\n' | python3 "$root/scripts/palette.py" choose > "$work/control-back.log" 2> "$work/control-back-menu.log"
 grep -q 'Menú principal' "$work/control-back-menu.log"
 python3 - "$root/scripts" <<'PY'
@@ -49,6 +57,20 @@ try:
     process = subprocess.Popen([sys.executable, '-c', code], stdin=slave, stdout=slave, stderr=slave)
     time.sleep(.2)
     os.write(master, b'\x1b')
+    assert process.wait(timeout=3) == 0
+finally:
+    os.close(master)
+    os.close(slave)
+code = "import sys;sys.path.insert(0,%r);import ui;ui.shutil.which=lambda _:None;assert ui.select([('one','Uno','Primero'),('two','Dos','Segundo')],'Prueba') == 'two'" % sys.argv[1]
+master, slave = pty.openpty()
+try:
+    process = subprocess.Popen([sys.executable, '-c', code], stdin=slave, stdout=slave, stderr=slave)
+    time.sleep(.2)
+    os.write(master, b'\x1b[B')
+    time.sleep(.1)
+    os.write(master, b'\x1b[B')
+    time.sleep(.1)
+    os.write(master, b'\r')
     assert process.wait(timeout=3) == 0
 finally:
     os.close(master)

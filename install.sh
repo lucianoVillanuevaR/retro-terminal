@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# shellcheck source=scripts/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/scripts/common.sh"
+# shellcheck source=scripts/packages.sh
 source "$ROOT/scripts/packages.sh"
+# shellcheck source=scripts/emulators.sh
 source "$ROOT/scripts/emulators.sh"
 usage() {
 cat <<'HELP'

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Small terminal menu shared by Retro's on-demand commands."""
 import os
+import select as io_select
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,21 @@ def play_event(event):
 
 def width():
     return max(24, min(shutil.get_terminal_size(fallback=(80, 24)).columns, 100))
+
+
+def heading(title):
+    version = (Path(__file__).resolve().parent.parent / 'VERSION').read_text().strip()
+    try:
+        import theme
+        active = theme.active() or 'sin tema'
+    except (OSError, ValueError):
+        active = 'sin tema'
+    return f'Retro Terminal {version} · {active} | {title}'
+
+
+def menu_height(count, rows=None):
+    rows = rows or shutil.get_terminal_size(fallback=(80, 24)).lines
+    return max(1, min(rows, count + 5))
 
 
 def shorten(value, size):
@@ -50,15 +66,17 @@ def tint(value, hex_color, stream):
     return f'\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m{value}\x1b[0m'
 
 
-def display(items, title, stream):
+def display(items, title, stream, selected=None, max_rows=None):
     size = width()
     palette = colors() if stream.isatty() else None
     accent = palette['yellow'] if palette else None
-    print(tint(shorten(title, size), accent, stream), file=stream)
+    print(tint(shorten(heading(title), size), accent, stream), file=stream)
     print(tint('-' * min(size, 60), accent, stream), file=stream)
-    for index, (_, label, description) in enumerate(items, 1):
+    visible = max(1, max_rows - 5) if max_rows else len(items)
+    start = max(0, min(selected or 0, len(items) - visible))
+    for index, (_, label, description) in enumerate(items[start:start + visible], start + 1):
         label = ''.join(ch if ch.isprintable() else ' ' for ch in label)
-        prefix = f'{index:>2}. '
+        prefix = f'{">" if selected == index - 1 else " "}{index:>2}.'
         available = size - len(prefix)
         if available >= 36:
             label_width = min(22, max(12, available // 3))
@@ -66,6 +84,8 @@ def display(items, title, stream):
         else:
             line = shorten(label, available)
         print(tint(prefix, accent, stream) + line, file=stream)
+    instruction = ('↑↓: desplazar · ' if len(items) > visible else '') + 'Enter/0: volver · número: elegir · /texto: buscar · Ctrl+C: cancelar'
+    print(shorten(instruction, size), file=stream)
 
 
 def select(items, title, stream=sys.stderr, preview=None):
@@ -73,8 +93,9 @@ def select(items, title, stream=sys.stderr, preview=None):
         raise ValueError('No hay opciones disponibles')
     if sys.stdin.isatty() and shutil.which('fzf'):
         palette = colors()
-        options = ['--height=80%', '--reverse', '--border', '--delimiter=\t',
-                   '--with-nth=2', '--prompt=Retro > ', '--header=' + title]
+        options = [f'--height={menu_height(len(items))}', '--reverse', '--border', '--delimiter=\t',
+                   '--with-nth=2', '--prompt=Retro > ',
+                   '--header=' + shorten(heading(title) + ' · ↑↓ elegir · Enter abrir · Esc volver', width())]
         if palette:
             options.append('--color=fg:{foreground},bg:{background},hl:{yellow},fg+:{foreground},bg+:{background_alt},hl+:{yellow},prompt:{yellow},border:{foreground_dim},header:{cyan}'.format(**palette))
         elif os.environ.get('NO_COLOR') is not None or os.environ.get('TERM') == 'dumb':
@@ -90,20 +111,30 @@ def select(items, title, stream=sys.stderr, preview=None):
             return result.stdout.split('\t', 1)[0]
         return None
     current = items
+    cursor = None
     while True:
-        display(current, title, stream)
+        display(current, title, stream, selected=cursor,
+                max_rows=shutil.get_terminal_size(fallback=(80, 24)).lines if sys.stdin.isatty() else None)
         print('Número, /texto para buscar, 0 para cancelar: ', end='', file=stream, flush=True)
         try:
             answer = read_answer(stream)
         except KeyboardInterrupt:
             print(file=stream)
             return None
+        if answer in ('\x1b[A', '\x1b[B'):
+            cursor = ((cursor if cursor is not None else (0 if answer == '\x1b[A' else -1))
+                      + (-1 if answer == '\x1b[A' else 1)) % len(current)
+            continue
+        if answer == '' and cursor is not None:
+            play_event('navigation')
+            return current[cursor][0]
         if answer in ('', '0', '\x1b'):
             return None
         if answer.startswith('/'):
             matches = [item for item in items if answer[1:].casefold() in ' '.join(item).casefold()]
             if matches:
                 current = matches
+                cursor = None
             else:
                 print('Sin coincidencias. La lista no cambió.', file=stream)
             continue
@@ -119,22 +150,34 @@ def read_answer(stream):
         return sys.stdin.readline().strip()
     descriptor = sys.stdin.fileno()
     previous = termios.tcgetattr(descriptor)
-    chars = []
+    chars = bytearray()
     try:
         tty.setcbreak(descriptor)
         while True:
-            char = sys.stdin.read(1)
-            if char in ('\x1b', '\x03'):
-                return ''
-            if char in ('\r', '\n', ''):
+            char = os.read(descriptor, 1)
+            if char == b'\x1b':
+                if io_select.select([descriptor], [], [], 0.04)[0] and os.read(descriptor, 1) == b'[':
+                    direction = os.read(descriptor, 1)
+                    if direction in (b'A', b'B'):
+                        return '\x1b[' + direction.decode()
+                return '\x1b'
+            if char == b'\x03':
+                return '\x1b'
+            if char in (b'\r', b'\n', b''):
                 print(file=stream)
-                return ''.join(chars).strip()
-            if char in ('\x7f', '\b'):
+                return chars.decode('utf-8', errors='replace').strip()
+            if char in (b'\x7f', b'\b'):
                 if chars:
-                    chars.pop()
+                    last = chars.pop()
+                    if last & 0xc0 == 0x80:
+                        while chars and chars[-1] & 0xc0 == 0x80:
+                            chars.pop()
+                        if chars:
+                            chars.pop()
                     print('\b \b', end='', file=stream, flush=True)
-            elif char.isprintable():
-                chars.append(char)
-                print(char, end='', file=stream, flush=True)
+            elif char >= b' ':
+                chars.extend(char)
+                stream.buffer.write(char)
+                stream.flush()
     finally:
         termios.tcsetattr(descriptor, termios.TCSADRAIN, previous)

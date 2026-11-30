@@ -14,6 +14,9 @@ end
 if command -q starship
     starship init fish | source
 end
+function __retro_prompt_resize --on-variable COLUMNS
+    __retro_starship_config
+end
 if command -q zoxide
     zoxide init fish | source
 end
