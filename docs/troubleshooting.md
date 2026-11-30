@@ -10,3 +10,8 @@
 - **Actualización interrumpida:** usa `retro-update --recover` antes de repetir `--check` o `--apply`.
 
 Para reproducir el inicio del núcleo frente a otra versión usa `python3 scripts/benchmark-refinement.py RUTA_BASE RUTA_CANDIDATA --samples 9`; crea XDG temporal y no toca preferencias personales.
+
+- **El nombre del panel cambia o muestra una ruta:** recrea la sesión tras editar la definición (`retro-workspace stop NOMBRE` con confirmación, luego `open`). Los nombres 0.11.1 se guardan en `@retro_panel_name`; sin nombre se muestra el directorio actual. `save` recupera el metadato, no el título OSC de la shell.
+- **Los paneles aparecen en otro orden:** usa los índices 1 superior izquierdo, 2 superior derecho, 3 inferior izquierdo y 4 inferior derecho. Si se reorganiza manualmente en una forma no representable, `save` la rechaza. Ajusta a cuadrícula antes de guardar.
+- **El título de ventana no muestra Retro Workspace:** comprueba la opción de títulos de Konsole o Kitty y que estás adjunto a la sesión Retro. Tmux no puede garantizar restaurar el título exacto anterior al desconectar en todos los emuladores.
+- **Prompt cortado:** bajo 64 columnas Fish selecciona `starship-narrow.toml` automáticamente; abre un prompt nuevo después de redimensionar. No altera el formato estándar o compacto guardado.

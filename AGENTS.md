@@ -45,3 +45,7 @@
 - En 0.11.0, `retro` organiza los comandos existentes en ocho categorías; los comandos directos siguen disponibles y los menús comparten `scripts/ui.py`.
 - Workspace acepta definiciones 0.10.0 versión 1 y las normaliza al editarlas. La versión 2 solo guarda nombres, directorios, paneles, selección y ratón; `save` lee únicamente sesiones Retro marcadas en el socket privado. Las exportaciones omiten rutas raíz, de ventana y de panel salvo `--include-paths`.
 - La galería de Retro Experience previsualiza bajo demanda y exige confirmación para escribir. La comparación de inicio frente a 0.10.0 usa dos instalaciones XDG temporales y excluye la duración estética de la animación.
+
+- En 0.11.1, los índices de cuatro paneles siguen el orden visual superior izquierdo, superior derecho, inferior izquierdo e inferior derecho. Los nombres persistentes usan `@retro_panel_name`, nunca `pane_title`.
+- `retro-workspace save` valida que la geometría Tmux se pueda recrear y guarda solo la distribución, rutas, nombres y selección. Los títulos se solicitan únicamente desde el servidor Tmux privado.
+- El prompt estrecho se genera desde las paletas oficiales y se selecciona por `COLUMNS` sin modificar la preferencia del usuario ni añadir procesos por prompt.

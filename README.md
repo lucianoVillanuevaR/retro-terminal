@@ -1,6 +1,6 @@
 # Retro Terminal
 
-[![Versión 0.11.0](https://img.shields.io/badge/version-0.11.0-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
+[![Versión 0.11.1](https://img.shields.io/badge/version-0.11.1-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![GitHub Actions](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
 
 Entorno de terminal modular para Debian 13 y Arch/CachyOS. El núcleo funcional usa Fish, Starship, fzf, zoxide, eza, bat, ripgrep y fd. Kitty es el emulador recomendado, pero el núcleo funciona sin él. Las integraciones visuales admiten Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal. Retro Workspace permite guardar y recuperar distribuciones Tmux opcionales. Retro Experience conserva sus animaciones y sonidos opcionales, desactivados por defecto.
 
@@ -18,7 +18,13 @@ fish
 
 Dentro de Fish, ejecuta `retro` para abrir la paleta. `0` o Enter cancelan los menús numéricos. El instalador no cambia tu shell de login ni instala paquetes sin `--packages`.
 
-## Retro Workspace 0.11.0
+## Ajustes y mantenimiento 0.11.1
+
+`retro` ofrece ocho categorías y `retro-settings` siete submenús. Los menús muestran versión, tema y categoría; fzf adapta su altura al contenido. Sin fzf se usan números, búsqueda con `/texto` y flechas. Enter o 0 vuelven, Esc y Ctrl+C cancelan. Los cambios visuales se confirman antes de aplicarse.
+
+En paneles de menos de 64 columnas, Fish selecciona un prompt Starship reducido de dos líneas, con ruta corta e información Git. Al ampliar la terminal vuelve al formato estándar o compacto elegido; no cambia la preferencia XDG. Este ajuste se hace en el inicio y al cambiar `COLUMNS`, sin procesos adicionales por prompt.
+
+## Retro Workspace 0.11.1
 
 `retro-workspace` abre un menú con fzf o números. Tmux es opcional y solo se inicia con `open`; usa un servidor privado en `${XDG_STATE_HOME:-~/.local/state}/retro-terminal/workspace-tmux.sock`. Nunca gestiona sesiones del servidor Tmux habitual. Cada panel abre Fish y recibe una marca para omitir la bienvenida, animación y sonido de inicio repetidos. La definición XDG se conserva tras reiniciar; los procesos de la sesión activa sobreviven al cierre del emulador, pero **no** al reinicio del equipo.
 
@@ -40,7 +46,7 @@ retro-workspace remove nuevo-nombre
 
 `minimal` crea un panel; `developer` crea ventanas frontend, backend, Git y auxiliar; `system` crea terminal, monitor y registros; `custom` empieza con una ventana que se puede editar. Todas abren Fish sin arrancar servidores, Docker, npm ni monitores automáticamente. Las ventanas admiten 1, 2 o 4 paneles. `edit` cambia la definición persistente; si la sesión está activa, se aplica al crearla de nuevo tras `stop` con confirmación. `remove` elimina la definición y deja intacta la sesión activa. `stop` termina los procesos de la sesión Retro indicada tras confirmar; `--yes` permite hacerlo explícitamente en scripts. `open` recupera una sesión existente sin duplicar paneles. Si ya estás dentro de otro servidor Tmux, sal de él antes de adjuntarte al servidor Retro.
 
-Las definiciones 0.11.0 admiten ruta por ventana, ruta y título por panel, ventana y panel activos, orden y ratón opcional. `retro-workspace` abre el editor numérico o fzf; `retro-workspace edit NOMBRE` muestra sus opciones. Ejemplos:
+Las definiciones 0.11.1 admiten ruta por ventana, ruta y título por panel, ventana y panel activos, orden y ratón opcional. `retro-workspace` abre el editor numérico o fzf; `retro-workspace edit NOMBRE` muestra sus opciones. Ejemplos:
 
 ```fish
 retro-workspace edit mi-proyecto --window-path frontend '/ruta/frontend'
@@ -420,6 +426,30 @@ GitHub Actions está configurado para ejecutar sintaxis, ShellCheck, paletas, in
 
 ## Capturas reales
 
-No se incluye una captura nueva de 0.11.0. `assets/screenshots/` no contiene una imagen verificable en esta rama; las capturas de la interfaz actual quedan pendientes de una sesión gráfica real con XDG temporal y revisión de datos personales. No se usan imágenes simuladas.
+No se incluye una captura nueva de 0.11.1. `assets/screenshots/` no contiene una imagen verificable en esta rama; las capturas de la interfaz actual quedan pendientes de una sesión gráfica real con XDG temporal y revisión de datos personales. No se usan imágenes simuladas.
 
 La base 0.9.0 recibió pruebas reales en CachyOS XFCE/X11 y Debian 13 KDE/X11, documentadas en [resultados manuales](docs/cachyos-validation.md). Las funciones nuevas de 0.10.0 se validaron localmente con XDG y Tmux aislados; su uso gráfico real en CachyOS, Debian y Wayland queda pendiente de pruebas del usuario. El CI de Arch Linux no equivale a una prueba completa de CachyOS.
+
+## Validación aislada de 0.11.1
+
+Las siguientes órdenes usan un HOME y directorios XDG nuevos. No seleccionan una terminal predeterminada ni cambian la shell de login:
+
+```bash
+sandbox=$(mktemp -d -t retro-0111.XXXXXXXX)
+git clone --branch fix/retro-polish --single-branch https://github.com/lucianoVillanuevaR/retro-terminal.git "$sandbox/repo"
+mkdir -p "$sandbox/home"
+export HOME="$sandbox/home" XDG_CONFIG_HOME="$sandbox/config" XDG_DATA_HOME="$sandbox/data" XDG_STATE_HOME="$sandbox/state" XDG_CACHE_HOME="$sandbox/cache"
+cd "$sandbox/repo"
+./install.sh --dry-run --config-only --minimal --emulator none
+./install.sh --config-only --minimal --emulator none
+fish -ic 'retro-info; retro-settings --show'
+./tests/check-syntax.sh
+./tests/test-ui.sh
+python3 tests/test-workspace.py
+```
+
+Para comprobar Tmux manualmente, crea un proyecto ficticio dentro de `"$sandbox"` y usa `retro-workspace create tesis --path "$sandbox/proyecto"`; los índices 1–4 corresponden a superior izquierdo, superior derecho, inferior izquierdo e inferior derecho. Las rutas con espacios deben ir entre comillas. `retro-workspace stop tesis --yes` afecta solo a la sesión privada de esa definición de prueba.
+
+En una medición local de siete muestras por versión, con `TERM=xterm-256color`, el mismo equipo y XDG aislado, la mediana de Fish fue 66 ms en 0.11.0 y 62 ms en 0.11.1. Starship init: 6/5 ms; zoxide init: 4/3 ms; fzf init: 6/5 ms; prompt Starship: 40/43 ms. El prompt tuvo una degradación observada de 3 ms en esa corrida; estas cifras no son umbrales ni sustituyen la prueba gráfica. La animación no forma parte del tiempo de inicio medido. No se inicia Tmux, Python ni red al cargar Fish.
+
+Pruebas manuales pendientes de 0.11.1: en Debian 13 KDE/X11, abrir Konsole con XDG temporal y revisar los nombres de cuatro paneles, clic, redimensionado, guardar, recrear y título tras detach; en CachyOS, repetir instalación aislada y las mismas acciones en el emulador elegido; en Wayland real, revisar título, ratón, tamaño de prompt, galería, cursor tras Ctrl+C y audio. El CI de Arch Linux cubre pruebas automatizadas, no la sesión gráfica CachyOS. No se declara validación gráfica nueva de 0.11.1 ni captura nueva.

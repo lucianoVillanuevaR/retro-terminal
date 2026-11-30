@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.1 - 2026-11-30
+
+- Menús de Control Center y Retro Settings con encabezado común, siete categorías de ajustes, altura adaptable, navegación por flechas y cancelación segura.
+- Nombres de panel guardados como metadatos Tmux independientes del título de Fish; cuatro paneles en orden superior izquierdo, superior derecho, inferior izquierdo e inferior derecho.
+- `save` conserva la geometría Tmux de distribuciones compatibles y rechaza cuadrículas no representables. El título de la sesión privada identifica Retro Workspace cuando el emulador admite títulos de terminal.
+- Prompt de dos líneas reducido automáticamente en paneles de menos de 64 columnas, sin alterar la preferencia personal.
+- Pruebas de regresión con XDG y Tmux aislados para nombres, orden, rutas con espacios y recuperación.
+
 ## 0.11.0 - 2026-11-29
 
 - Agrupado `retro` en ocho categorías con submenús fzf o numéricos, navegación atrás y cancelación segura; conservados los comandos directos.

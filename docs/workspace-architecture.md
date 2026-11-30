@@ -1,4 +1,4 @@
-# Arquitectura de Retro Workspace 0.11.0
+# Arquitectura de Retro Workspace 0.11.1
 
 El inicio de Fish conserva el núcleo 0.9.0. Las funciones nuevas se enlazan durante la instalación y cargan Python solo cuando se invocan. `retro-experience.fish` comprueba `RETRO_WORKSPACE_PANEL` tras confirmar TTY interactiva; no inicia procesos nuevos por esta opción.
 
@@ -19,3 +19,9 @@ Las definiciones versión 2 contienen un directorio raíz, una lista ordenada de
 ## Ciclo de vida y compatibilidad
 
 El instalador enlaza las funciones nuevas mediante el descubrimiento de `config/fish/functions/*.fish`; `--dry-run` sigue sin escribir y `--uninstall` retira los enlaces gestionados. Los datos personales JSON permanecen en XDG para reinstalación. `snapshot.py` incluye ambos archivos y acepta respaldos 0.9.0 sin ellos. `portable.py` conserva el formato 1 de preferencias y ofrece formato 2 cuando se solicita `--include-workspace`; las rutas se omiten por defecto. Las cuatro paletas generan `tmux.conf`, incluidos los temas personales. Las integraciones de emulador no modifican este estado.
+
+## Orden, nombres y geometría en 0.11.1
+
+La creación divide primero en columnas y luego cada columna en dos filas. Los índices persistidos son 1 superior izquierdo, 2 superior derecho, 3 inferior izquierdo y 4 inferior derecho, independientemente del índice interno de Tmux. `save` ordena por coordenadas visuales, comprueba la cuadrícula y conserva rutas, nombres y panel activo con esa asociación. Para una distribución redimensionada guarda la cadena de geometría de Tmux validada; al recrearla verifica que no reordene los paneles. Las definiciones anteriores sin geometría siguen siendo válidas. Una distribución de dos paneles verticales o una de cuatro que no sea cuadrícula se rechaza al guardar.
+
+Cada nombre personalizado vive en la opción de panel `@retro_panel_name`. El borde y la barra de la sesión privada la leen; si falta, muestran el nombre del directorio actual. `pane_title` puede cambiar por Fish, aplicaciones u OSC y ya no se usa como fuente de datos. El título de ventana se solicita mediante `set-titles` en el servidor privado con un nombre validado ASCII; al salir, la restauración exacta depende del emulador. Konsole y Kitty deben verificarse en una sesión gráfica real; otros emuladores pueden ignorar la solicitud. Ningún ajuste permanente del emulador se escribe para esta función.
