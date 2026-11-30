@@ -40,6 +40,7 @@ jobs:
           ./tests/test-ui.sh
           ./tests/test-konsole-shell.sh
           python3 tests/test-experience.py
+          python3 tests/test-sound.py
           python3 tests/test-workspace.py
 
   arch-linux:
@@ -76,4 +77,5 @@ jobs:
           ./tests/test-ui.sh
           ./tests/test-konsole-shell.sh
           python3 tests/test-experience.py
+          python3 tests/test-sound.py
           python3 tests/test-workspace.py

@@ -114,6 +114,8 @@ def set_value(key, value, replace=False):
     else:
         raise ValueError('Ajuste desconocido')
     print(f'Ajuste aplicado: {key} = {value}')
+    if key != 'theme':
+        ui.play_event('confirm')
 
 
 def show():
@@ -134,7 +136,7 @@ def show():
 def choose():
     catalog = {entry[0]: entry for entry in MENU}
     while True:
-        category = ui.select([(key, label, f'{len(options)} opciones')
+        category = ui.select([(key, label, f'{len(options)} opción' + ('es' if len(options) != 1 else ''))
                               for key, label, options in CATEGORIES],
                              'Retro Settings / Categorías', stream=sys.stdout)
         if category is None:
@@ -154,8 +156,6 @@ def choose():
 
 def confirm(message):
     accepted = input(f'{message} [s/N]: ').strip().casefold() == 's'
-    if accepted:
-        ui.play_event('confirm')
     return accepted
 
 
@@ -285,6 +285,7 @@ def menu():
                         preferences.delete(key)
                     preferences.render_existing()
                     print('Apariencia predeterminada restaurada')
+                    ui.play_event('confirm')
             elif choice == '26':
                 if active_emulator() != 'kitty':
                     print(f'Forma del cursor no disponible en {active_emulator()}; esta integración solo superpone opciones verificadas')
@@ -299,6 +300,7 @@ def menu():
                 print(file=sys.stderr)
                 return
             print(f'Error: {exc}', file=sys.stderr)
+            ui.play_event('error')
 
 
 def main():
@@ -336,6 +338,7 @@ def main():
         else:
             menu()
     except (ValueError, subprocess.CalledProcessError) as exc:
+        ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
 
 

@@ -177,7 +177,21 @@ if [[ -d $preferences && -f $preferences/.managed && ! -L $preferences ]]; then
         for backend in pw-play paplay aplay; do
             if command -v "$backend" >/dev/null 2>&1; then audio_backend=$backend; break; fi
         done
-        report 'Audio backend' "$audio_backend"
+        if [[ $audio_backend == ninguno ]]; then
+            missing 'Audio backend' 'faltan pw-play, paplay y aplay'
+        else
+            report 'Audio backend' "$audio_backend"
+        fi
+        if [[ -f $preferences/sound_volume && $(< "$preferences/sound_volume") == 0 ]]; then
+            missing 'Audio volumen' '0%; los efectos están silenciados'
+        fi
+        if [[ $audio_backend == pw-play && -n ${XDG_RUNTIME_DIR:-} ]] && command -v pw-cli >/dev/null 2>&1; then
+            if timeout 2 pw-cli info 0 >/dev/null 2>&1; then
+                report 'Audio PipeWire' 'servidor accesible (sin reproducir sonido)'
+            else
+                missing 'Audio PipeWire' 'el servidor no responde; prueba retro-sound test startup'
+            fi
+        fi
     fi
     for overlay in kitty.conf konsole.profile alacritty.wrapper.toml ghostty.wrapper wezterm.wrapper.lua; do
         if [[ -f $preferences/$overlay ]]; then

@@ -19,22 +19,38 @@ PY
 fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship-narrow.toml'
 # shellcheck disable=SC2016 # La expansión corresponde a Fish.
 fish -ic 'set -g COLUMNS 100; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship.toml'
+long_dir="$work/abcdefghijklmnopqrstuvwx-really-long-directory"
+mkdir -p "$long_dir"
+# shellcheck disable=SC2016 # La expansión corresponde a Fish.
+short_result=$(RETRO_TEST_DIR="$long_dir" fish -ic 'cd "$RETRO_TEST_DIR"; set -g COLUMNS 40; __retro_starship_config; printf "%s|%s\n" "$RETRO_SHORT_PWD" "$STARSHIP_CONFIG"')
+[[ $short_result == *'…|'*'starship-narrow.toml' ]]
+python3 "$root/scripts/preferences.py" set prompt compact
+# shellcheck disable=SC2016 # La expansión corresponde a Fish.
+fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship-compact-narrow.toml'
+python3 "$root/scripts/preferences.py" set prompt standard
 python3 "$root/scripts/theme.py" duplicate personal forest > /dev/null
 python3 - "$root/scripts" <<'PY'
 import io, os, sys
 sys.path.insert(0, sys.argv[1])
 import ui
-assert ui.menu_height(2, 24) == 7
+assert ui.menu_height(2, 24) == 8
 assert ui.menu_height(20, 10) == 10
 os.environ['COLUMNS'] = '24'
 items = [('one', 'Una opción larga', 'Descripción que excede el ancho')]
 stream = io.StringIO()
 ui.display(items, 'Retro Terminal / Comandos', stream)
 assert all(len(line) <= 24 for line in stream.getvalue().splitlines())
+assert 'Enter abrir · Esc/0' in stream.getvalue()
+os.environ['COLUMNS'] = '55'
+stream = io.StringIO()
+ui.display(items, 'Retro Terminal / Comandos', stream)
+assert 'N elegir · Enter/0 volver · / buscar · Ctrl+C salir' in stream.getvalue()
 os.environ['COLUMNS'] = '80'
 stream = io.StringIO()
 ui.display(items, 'Retro Terminal / Comandos', stream)
 assert 'Descripción que excede el ancho' in stream.getvalue()
+os.environ['COLUMNS'] = '120'
+assert ui.width() == 120
 PY
 printf '0\n' | python3 "$root/scripts/theme.py" choose > "$work/choice.log" 2> "$work/menu.log"
 [[ ! -s $work/choice.log ]]
@@ -42,6 +58,7 @@ grep -q 'personal' "$work/menu.log"
 printf '1\n1\n\n0\n0\n' | python3 "$root/scripts/settings.py" > "$work/settings.log"
 grep -q '01. Apariencia' "$work/settings.log"
 grep -q '07. Respaldos y datos' "$work/settings.log"
+grep -q '1 opción' "$work/settings.log"
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$root/themes/retro-dark" ]]
 printf '7\n4\n\n0\n0\n' | python3 "$root/scripts/settings.py" > "$work/cancel.log"
 printf '0\n' | python3 "$root/scripts/palette.py" choose > "$work/control.log" 2> "$work/control-menu.log"

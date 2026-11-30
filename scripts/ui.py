@@ -12,33 +12,39 @@ from pathlib import Path
 
 
 def play_event(event):
-    if not sys.stdout.isatty() or not sys.stdin.isatty():
+    if not sys.stdin.isatty() or not (sys.stdout.isatty() or sys.stderr.isatty()):
         return
     home = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
     path = home / 'retro-terminal/preferences/sound'
-    if path.is_file() and not path.is_symlink() and path.read_text().strip() == 'on':
-        subprocess.run([sys.executable, str(Path(__file__).with_name('experience.py')),
-                        'sound', 'play', event], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=4, check=False)
+    event_path = path.with_name('sound_' + event)
+    enabled = not event_path.is_file() or (not event_path.is_symlink() and event_path.read_text().strip() == 'on')
+    if enabled and path.is_file() and not path.is_symlink() and path.read_text().strip() == 'on':
+        subprocess.Popen([sys.executable, str(Path(__file__).with_name('experience.py')),
+                          'sound', 'play', event], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, close_fds=True)
 
 
 def width():
-    return max(24, min(shutil.get_terminal_size(fallback=(80, 24)).columns, 100))
+    return max(12, shutil.get_terminal_size(fallback=(80, 24)).columns)
+
+
+def active_theme():
+    try:
+        import theme
+        return theme.active() or 'sin tema'
+    except (OSError, ValueError):
+        return 'sin tema'
 
 
 def heading(title):
     version = (Path(__file__).resolve().parent.parent / 'VERSION').read_text().strip()
-    try:
-        import theme
-        active = theme.active() or 'sin tema'
-    except (OSError, ValueError):
-        active = 'sin tema'
-    return f'Retro Terminal {version} · {active} | {title}'
+    return f'Retro Terminal {version} · {active_theme()} | {title}'
 
 
 def menu_height(count, rows=None):
     rows = rows or shutil.get_terminal_size(fallback=(80, 24)).lines
-    return max(1, min(rows, count + 5))
+    return max(1, min(rows, count + 6))
 
 
 def shorten(value, size):
@@ -70,9 +76,15 @@ def display(items, title, stream, selected=None, max_rows=None):
     size = width()
     palette = colors() if stream.isatty() else None
     accent = palette['yellow'] if palette else None
-    print(tint(shorten(heading(title), size), accent, stream), file=stream)
+    if size < 55:
+        version = (Path(__file__).resolve().parent.parent / 'VERSION').read_text().strip()
+        print(tint(shorten(f'Retro Terminal {version}', size), accent, stream), file=stream)
+        print(tint(shorten(f'Tema: {active_theme()}', size), accent, stream), file=stream)
+        print(tint(shorten(title.rsplit('/', 1)[-1].strip(), size), accent, stream), file=stream)
+    else:
+        print(tint(shorten(heading(title), size), accent, stream), file=stream)
     print(tint('-' * min(size, 60), accent, stream), file=stream)
-    visible = max(1, max_rows - 5) if max_rows else len(items)
+    visible = max(1, max_rows - (8 if size < 55 else 5)) if max_rows else len(items)
     start = max(0, min(selected or 0, len(items) - visible))
     for index, (_, label, description) in enumerate(items[start:start + visible], start + 1):
         label = ''.join(ch if ch.isprintable() else ' ' for ch in label)
@@ -84,18 +96,28 @@ def display(items, title, stream, selected=None, max_rows=None):
         else:
             line = shorten(label, available)
         print(tint(prefix, accent, stream) + line, file=stream)
-    instruction = ('↑↓: desplazar · ' if len(items) > visible else '') + 'Enter/0: volver · número: elegir · /texto: buscar · Ctrl+C: cancelar'
-    print(shorten(instruction, size), file=stream)
+    if size < 55:
+        instructions = (('↑↓/N elegir', 'Enter/0', '^C salir') if size < 21 else
+                        ('↑↓/número elegir', 'Enter abrir · Esc/0', '/buscar · ^C cancelar'))
+        for instruction in instructions:
+            print(instruction, file=stream)
+    else:
+        instruction = ('↑↓ desplazar · ' if len(items) > visible else '') + 'N elegir · Enter/0 volver · / buscar · Ctrl+C salir'
+        if len(instruction) > size:
+            instruction = 'N elegir · Enter/0 volver · / buscar · ^C salir'
+        print(instruction, file=stream)
 
 
-def select(items, title, stream=sys.stderr, preview=None):
+def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True):
     if not items:
         raise ValueError('No hay opciones disponibles')
     if sys.stdin.isatty() and shutil.which('fzf'):
         palette = colors()
         options = [f'--height={menu_height(len(items))}', '--reverse', '--border', '--delimiter=\t',
                    '--with-nth=2', '--prompt=Retro > ',
-                   '--header=' + shorten(heading(title) + ' · ↑↓ elegir · Enter abrir · Esc volver', width())]
+                   '--header=' + shorten(heading(title), width()) + '\n' +
+                   ('↑↓/Enter · Esc' if width() < 40 else
+                    '↑↓ elegir · Enter abrir · Esc volver')]
         if palette:
             options.append('--color=fg:{foreground},bg:{background},hl:{yellow},fg+:{foreground},bg+:{background_alt},hl+:{yellow},prompt:{yellow},border:{foreground_dim},header:{cyan}'.format(**palette))
         elif os.environ.get('NO_COLOR') is not None or os.environ.get('TERM') == 'dumb':
@@ -107,7 +129,8 @@ def select(items, title, stream=sys.stderr, preview=None):
         result = subprocess.run(['fzf', *options], input=lines, text=True,
                                 capture_output=True, check=False)
         if result.returncode == 0:
-            play_event('navigation')
+            if navigation_sound:
+                play_event('navigation')
             return result.stdout.split('\t', 1)[0]
         return None
     current = items
@@ -115,7 +138,8 @@ def select(items, title, stream=sys.stderr, preview=None):
     while True:
         display(current, title, stream, selected=cursor,
                 max_rows=shutil.get_terminal_size(fallback=(80, 24)).lines if sys.stdin.isatty() else None)
-        print('Número, /texto para buscar, 0 para cancelar: ', end='', file=stream, flush=True)
+        prompt = 'Número, /texto para buscar, 0 para cancelar: ' if width() >= 55 else 'Número/0: '
+        print(prompt, end='', file=stream, flush=True)
         try:
             answer = read_answer(stream)
         except KeyboardInterrupt:
@@ -126,7 +150,8 @@ def select(items, title, stream=sys.stderr, preview=None):
                       + (-1 if answer == '\x1b[A' else 1)) % len(current)
             continue
         if answer == '' and cursor is not None:
-            play_event('navigation')
+            if navigation_sound:
+                play_event('navigation')
             return current[cursor][0]
         if answer in ('', '0', '\x1b'):
             return None
@@ -139,10 +164,10 @@ def select(items, title, stream=sys.stderr, preview=None):
                 print('Sin coincidencias. La lista no cambió.', file=stream)
             continue
         if answer.isdigit() and 1 <= int(answer) <= len(current):
-            play_event('navigation')
+            if navigation_sound:
+                play_event('navigation')
             return current[int(answer) - 1][0]
         print('Opción inválida; escribe un número de la lista.', file=stream)
-        play_event('error')
 
 
 def read_answer(stream):

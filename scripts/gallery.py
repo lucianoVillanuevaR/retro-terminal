@@ -21,8 +21,8 @@ FIELDS = (
 )
 
 
-def command(*args):
-    subprocess.run([sys.executable, str(EXPERIENCE), *args], check=True)
+def command(*args, check=True):
+    return subprocess.run([sys.executable, str(EXPERIENCE), *args], check=check).returncode
 
 
 def menu():
@@ -42,9 +42,10 @@ def menu():
         if choice in ('core', 'orbit'):
             command('animation', 'preview', choice)
         elif choice == 'sounds':
-            event = ui.select([(event, event.title(), 'Escuchar WAV original') for event in EVENTS], 'Sonidos')
+            event = ui.select([(event, event.title(), 'Escuchar WAV original') for event in EVENTS],
+                              'Sonidos', navigation_sound=False)
             if event:
-                command('sound', 'test', event)
+                command('sound', 'test', event, '--preview', check=False)
         elif choice == 'full':
             command('experience', 'preview')
         else:
@@ -74,3 +75,4 @@ def menu():
                 preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
                                                              'cinematic': 2600}[value]))
             print('Ajuste aplicado')
+            ui.play_event('confirm')
