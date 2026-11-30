@@ -53,9 +53,12 @@ class WorkspaceTests(unittest.TestCase):
                 time.sleep(0.2)
 
     def run_script(self, script, *args, input=None, check=True, env=None, cwd=None):
-        return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], input=input,
-                              text=True, capture_output=True, check=check, env=env or self.env,
-                              cwd=cwd or self.project)
+        result = subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], input=input,
+                                text=True, capture_output=True, check=False, env=env or self.env,
+                                cwd=cwd or self.project)
+        if check:
+            self.assertEqual(result.returncode, 0, f'{script} {args}: {result.stderr}')
+        return result
 
     def tmux(self, *args):
         return subprocess.run(['tmux', '-S', str(self.socket), *args], text=True,
@@ -132,6 +135,12 @@ class WorkspaceTests(unittest.TestCase):
         saved = json.loads((self.config / 'retro-terminal/workspaces.json').read_text())
         self.assertEqual(saved['workspaces']['tesis']['windows'][0]['panel_names'], list(names))
         self.assertEqual(saved['workspaces']['tesis']['windows'][0]['layout'], layout)
+        portable = self.base / 'thesis-portable.json'
+        self.run_script('workspace.py', 'export', portable)
+        self.assertNotIn('layout', json.loads(portable.read_text())['workspaces']['tesis']['windows'][0])
+        full_export = self.base / 'full-portable.json'
+        self.run_script('portable.py', 'export', full_export, '--include-workspace')
+        self.assertNotIn('layout', json.loads(full_export.read_text())['workspaces']['workspaces']['tesis']['windows'][0])
         self.run_script('workspace.py', 'stop', 'tesis', '--yes')
         self.run_script('workspace.py', 'open', 'tesis', '--no-attach')
         self.assertEqual(self.tmux('display-message', '-p', '-t', 'retro-tesis:terminal',

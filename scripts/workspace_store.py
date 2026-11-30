@@ -16,6 +16,43 @@ LAYOUT = re.compile(r'[0-9a-f]{4},[0-9x,{}\[\]]{1,1024}\Z')
 LIMIT = 65536
 
 
+def validate_layout(value, pane_count):
+    """Accept only geometry produced by classic tmux or tmux 3.8 JSON layouts."""
+    if not isinstance(value, str) or len(value) > 4096:
+        raise ValueError('Distribución Tmux inválida')
+    if LAYOUT.fullmatch(value):
+        return
+    try:
+        data = json.loads(value, object_pairs_hook=pairs)
+    except (ValueError, TypeError) as exc:
+        raise ValueError('Distribución Tmux inválida') from exc
+    if not isinstance(data, dict) or set(data) != {'V', 'L'} or data['V'] != 2:
+        raise ValueError('Distribución Tmux inválida')
+
+    def visit(node, depth=0):
+        if depth > 4 or not isinstance(node, dict) or node.get('t') not in ('p', 'h', 'v'):
+            raise ValueError('Distribución Tmux inválida')
+        if set(node) - {'t', 'w', 'h', 'x', 'y', 'a', 'l', 'i', 'I', 'c'} or not {'t', 'w', 'h', 'x', 'y'} <= set(node):
+            raise ValueError('Distribución Tmux inválida')
+        for key in ('w', 'h', 'x', 'y'):
+            if type(node[key]) is not int or not 0 <= node[key] <= 10000:
+                raise ValueError('Distribución Tmux inválida')
+        if 'a' in node and type(node['a']) is not bool:
+            raise ValueError('Distribución Tmux inválida')
+        if 'l' in node and (type(node['l']) is not int or not 0 <= node['l'] <= 4):
+            raise ValueError('Distribución Tmux inválida')
+        if node['t'] == 'p':
+            if 'c' in node or type(node.get('i')) is not int or not 0 <= node['i'] < pane_count or not re.fullmatch(r'%[0-9]+', node.get('I', '')):
+                raise ValueError('Distribución Tmux inválida')
+            return 1
+        if 'i' in node or 'I' in node or not isinstance(node.get('c'), list) or not 2 <= len(node['c']) <= pane_count:
+            raise ValueError('Distribución Tmux inválida')
+        return sum(visit(child, depth + 1) for child in node['c'])
+
+    if visit(data['L']) != pane_count:
+        raise ValueError('Distribución Tmux inválida')
+
+
 def check_name(value, window=False):
     if not isinstance(value, str) or not (WINDOW if window else NAME).fullmatch(value):
         raise ValueError('Nombre inválido: usa letras ASCII, números, guion o guion bajo; en ventanas también espacios')
@@ -132,9 +169,8 @@ def validate_workspaces(data, *, check_paths=True):
                     data['version'] == 2 and set(window) == fields | {'layout'}) or type(window['panes']) is not int or window['panes'] not in (1, 2, 4):
                 raise ValueError('Paneles inválidos')
             if data['version'] == 2:
-                if 'layout' in window and (not isinstance(window['layout'], str) or
-                                           not LAYOUT.fullmatch(window['layout'])):
-                    raise ValueError('Distribución Tmux inválida')
+                if 'layout' in window:
+                    validate_layout(window['layout'], window['panes'])
                 if type(window['active_pane']) is not int or not 0 <= window['active_pane'] < window['panes']:
                     raise ValueError('Panel activo inválido')
                 if not isinstance(window['panel_paths'], list) or len(window['panel_paths']) != window['panes'] or not isinstance(window['panel_names'], list) or len(window['panel_names']) != window['panes']:

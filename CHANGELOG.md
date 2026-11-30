@@ -4,7 +4,7 @@
 
 - Menús de Control Center y Retro Settings con encabezado común, siete categorías de ajustes, altura adaptable, navegación por flechas y cancelación segura.
 - Nombres de panel guardados como metadatos Tmux independientes del título de Fish; cuatro paneles en orden superior izquierdo, superior derecho, inferior izquierdo e inferior derecho.
-- `save` conserva la geometría Tmux de distribuciones compatibles y rechaza cuadrículas no representables. El título de la sesión privada identifica Retro Workspace cuando el emulador admite títulos de terminal.
+- `save` conserva la geometría Tmux local de distribuciones compatibles (incluido Tmux 3.8) y rechaza cuadrículas no representables; los intercambios portables omiten esa geometría específica de versión. El título de la sesión privada identifica Retro Workspace cuando el emulador admite títulos de terminal.
 - Prompt de dos líneas reducido automáticamente en paneles de menos de 64 columnas, sin alterar la preferencia personal.
 - Pruebas de regresión con XDG y Tmux aislados para nombres, orden, rutas con espacios y recuperación.
 

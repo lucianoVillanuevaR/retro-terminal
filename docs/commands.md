@@ -15,7 +15,7 @@
 
 Para capturar una distribución, abre una definición con `retro-workspace open NOMBRE`, organiza sus ventanas y paneles en el servidor Retro y ejecuta `retro-workspace save NOMBRE` desde otra terminal o desde un panel. Solo se capturan nombres, directorios, número de paneles y selección. `--panel-path VENTANA N RUTA`, `--panel-name VENTANA N NOMBRE`, `--window-path VENTANA RUTA`, `--active-window N`, `--active-pane VENTANA N` y `--mouse on|off` editan la definición. Las ediciones se aplican a la próxima sesión nueva.
 
-`retro-workspace export` y `retro-export --include-workspace` omiten todas las rutas personales salvo que se use `--include-paths`. La importación de rutas absolutas exige `--allow-absolute-paths`.
+`retro-workspace export` y `retro-export --include-workspace` omiten todas las rutas personales salvo que se use `--include-paths`. La importación de rutas absolutas exige `--allow-absolute-paths`. Los intercambios portables omiten la geometría específica de Tmux; los respaldos locales sí la conservan.
 
 ## Posiciones y navegación
 

@@ -57,3 +57,5 @@ Use a feature branch, preserve XDG isolation in tests, and run the checks in `.g
 ## Isolated validation
 
 Use a fresh temporary HOME and XDG directories before running `./install.sh --config-only --minimal --emulator none`, `./tests/check-syntax.sh`, `./tests/test-ui.sh`, and `python3 tests/test-workspace.py`. The Spanish README has exact copyable commands. A local seven-sample comparison under matching isolated conditions measured Fish startup at 66/62 ms and Starship prompt at 40/43 ms for 0.11.0/0.11.1. The prompt was 3 ms slower in that run. New graphical checks on Debian KDE/X11, CachyOS and real Wayland remain pending; Arch CI does not validate CachyOS graphics.
+
+Portable Workspace exports omit Tmux-version-specific geometry; local definitions and backups retain it. Names, pane order, selection and permitted paths remain portable.

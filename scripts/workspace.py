@@ -24,6 +24,9 @@ TEMPLATES = {
 
 def portable_data(data, include_paths=False):
     exported = copy.deepcopy(data)
+    for item in exported['workspaces'].values():
+        for window in item['windows']:
+            window.pop('layout', None)  # Tmux 3.8 JSON geometry is not portable to older Tmux.
     if not include_paths:
         for item in exported['workspaces'].values():
             item['path'] = None
@@ -425,6 +428,7 @@ def main():
                 for window in item['windows']:
                     window['panel_paths'] = [imported_path(path, args.allow_absolute_paths) if path else None
                                              for path in window['panel_paths']]
+                    window.pop('layout', None)
                 if key in items and items[key] != item:
                     raise ValueError(f'Espacio existente distinto: {key}')
             items.update(imported['workspaces'])
