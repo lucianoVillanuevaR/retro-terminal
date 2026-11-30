@@ -111,10 +111,12 @@ Animación, banner y sonido se seleccionan por separado: `retro-banner minimal` 
 | `retro-sound on\|off` | Activa o silencia los sonidos originales |
 | `retro-sound volume 0-100` | Ajusta el volumen antes de reproducir |
 | `retro-sound event EVENTO on\|off` | Controla `startup`, `navigation`, `confirm`, `error`, `complete` o `theme` |
-| `retro-sound test [EVENTO]` | Previsualiza un WAV |
+| `retro-sound test [EVENTO] [--preview]` | Diagnostica backend, volumen y resultado; `--preview` ignora solo el interruptor guardado |
 | `retro-notify on\|off [SEGUNDOS]` | Avisa al terminar comandos de 5 a 3600 s; 30 s por defecto |
 
 Las dos animaciones usan fotogramas ASCII precalculados a 24 FPS y colores de la paleta activa, incluso de temas personales. `retro-sound` prueba los backends disponibles en orden `pw-play`, `paplay` y `aplay`; ajusta las muestras PCM antes de reproducir para que el volumen funcione con los tres. No instala audio ni reproduce teclas. Los avisos de tareas largas usan `fish_postexec`, distinguen éxito y error y conservan el código de salida. Todos los ajustes viven en preferencias XDG y se incluyen en exportaciones, importaciones y respaldos. Archivos de intercambio de 0.8.0 siguen siendo válidos.
+
+Los eventos corresponden a acciones concretas: `startup` al abrir una terminal interactiva con Experience, `navigation` al seleccionar un menú, `confirm` al aplicar un ajuste, `theme` al cambiar de tema, `complete` al terminar correctamente una tarea larga y `error` ante un fallo de Retro Theme, Retro Settings, Retro Workspace o una tarea larga. Cada evento se puede desactivar por separado. `retro-sound test startup` informa el resultado y devuelve un código distinto para desactivado, volumen cero, backend ausente, concurrencia o fallo. La galería usa `--preview` para probar un WAV sin guardar cambios. Un backend que devuelve 0 no demuestra que el sonido se haya oído: compruébalo en la salida de audio real. El umbral de `retro-notify` es de 5 a 3600 segundos; Ctrl+C no genera aviso.
 
 La bienvenida muestra el nombre, la versión de `VERSION`, progreso visual y «SISTEMA PREPARADO»; no presenta diagnósticos ficticios. Los fotogramas y WAV se regeneran con `python3 scripts/build-experience.py` y se comprueban en las pruebas. El núcleo no carga esos activos cuando la experiencia está desactivada.
 

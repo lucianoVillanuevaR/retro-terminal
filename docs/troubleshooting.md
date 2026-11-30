@@ -2,7 +2,9 @@
 
 - **Menú sin fzf:** `retro` usa automáticamente números. Enter, 0, Esc o Ctrl+C cancelan. `NO_COLOR=1 retro` evita color.
 - **No se ve la animación:** comprueba una TTY interactiva con espacio suficiente; `retro-animation preview core` explica el tamaño mínimo. No aparece en SSH ni en paneles internos de Workspace.
-- **No se oye un sonido:** `retro-sound test startup` requiere `pw-play`, `paplay` o `aplay`; el sonido está desactivado inicialmente.
+- **No se oye un sonido:** ejecuta `retro-sound status`, `retro-doctor` y `retro-sound test startup`. La prueba informa si está desactivado, silenciado, ocupado por otro efecto, sin backend o si el backend falló. Usa `retro-sound test startup --preview` para probar sin activar preferencias. El código 0 confirma solo que el reproductor aceptó el WAV; verifica el volumen físico y la salida elegida escuchando. Se usan `pw-play`, `paplay` o `aplay` en ese orden.
+
+La auditoría del código de 0.10.0 (`3bed214`), 0.11.0 (`a27087e`) y el estado previo de 0.11.1 (`8fd7919`) halló que `sound test` descartaba el resultado del reproductor y terminaba con código 0. El inicio de 0.10.0 esperaba al sonido; 0.11.0 lo movió a un hilo durante la animación, pero esperaba la finalización del hilo antes de regresar. Además, el menú invocado desde Fish capturaba stdout, por lo que su guardia TTY omitía `navigation`. La versión corregida diagnostica el resultado, reproduce los eventos desde sus acciones y lanza el inicio sin esperar al reproductor. Los seis WAV originales no cambiaron.
 - **Workspace no abre:** instala Tmux opcional y Fish. `retro-doctor` revisa enlaces, permisos y socket. Sal de un Tmux ajeno antes de adjuntar Retro. Las definiciones persisten tras reiniciar, pero los procesos no.
 - **Ruta de panel ausente:** corrige la definición con `retro-workspace edit NOMBRE --panel-path VENTANA N RUTA`; no se ejecuta un proceso alternativo automáticamente.
 - **Portapapeles ausente:** `retro-clipboard status` indica el backend o la dependencia necesaria para X11 o Wayland.
@@ -11,7 +13,9 @@
 
 Para reproducir el inicio del núcleo frente a otra versión usa `python3 scripts/benchmark-refinement.py RUTA_BASE RUTA_CANDIDATA --samples 9`; crea XDG temporal y no toca preferencias personales.
 
+La comparación local del árbol previo de 0.11.1 (`8fd7919`) con estas correcciones, nueve muestras con `TERM=dumb` y XDG aislado, midió Fish interactivo 58,0 → 52,2 ms de mediana. Con el mismo entorno aislado y `TERM=xterm-256color`, Starship estándar midió 38,3 → 32,9 ms. El sonido se prueba por separado: la duración estética de Core y Orbit no se incluye como costo del núcleo Fish desactivado. Las diferencias pueden variar por equipo y carga.
+
 - **El nombre del panel cambia o muestra una ruta:** recrea la sesión tras editar la definición (`retro-workspace stop NOMBRE` con confirmación, luego `open`). Los nombres 0.11.1 se guardan en `@retro_panel_name`; sin nombre se muestra el directorio actual. `save` recupera el metadato, no el título OSC de la shell.
 - **Los paneles aparecen en otro orden:** usa los índices 1 superior izquierdo, 2 superior derecho, 3 inferior izquierdo y 4 inferior derecho. Si se reorganiza manualmente en una forma no representable, `save` la rechaza. Ajusta a cuadrícula antes de guardar.
-- **El título de ventana no muestra Retro Workspace:** comprueba la opción de títulos de Konsole o Kitty y que estás adjunto a la sesión Retro. Tmux no puede garantizar restaurar el título exacto anterior al desconectar en todos los emuladores.
+- **El título de ventana no muestra Retro Workspace:** en Konsole, `%n` muestra el programa (`python3` durante el arranque) y `%w` muestra el título dinámico. Al adjuntar, Retro cambia temporalmente solo el formato de la pestaña actual mediante DBus y lo restaura al salir. Necesita las variables DBus de una sesión Konsole vigente y `qdbus6` o `qdbus`; si faltan o apuntan a una instancia cerrada, conserva el formato previo. Abre una pestaña nueva de Konsole para renovar esas variables. En Kitty y otros emuladores, revisa si aceptan títulos OSC; la restauración visual exacta depende del emulador.
 - **Prompt cortado:** bajo 64 columnas Fish selecciona `starship-narrow.toml` automáticamente; abre un prompt nuevo después de redimensionar. No altera el formato estándar o compacto guardado.

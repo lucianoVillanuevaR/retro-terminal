@@ -1,0 +1,57 @@
+# Generated from Retro Forest palette.toml
+add_newline = false
+format = "${env_var.RETRO_SHORT_PWD}$git_branch$status\n[└─](#91A08E)$character"
+command_timeout = 500
+
+[custom.ssh]
+when = 'test -n "$SSH_CONNECTION"'
+format = '[ssh ](#D2BA80)'
+
+[username]
+show_always = true
+format = '[$user](#D3D9C0)'
+
+[hostname]
+ssh_only = false
+format = '[$hostname](#91A08E)'
+
+[directory]
+style = 'bold #94BDAA'
+truncation_length = 1
+truncate_to_repo = false
+truncation_symbol = '…/'
+format = '[$path]($style) '
+
+[git_branch]
+truncation_length = 12
+truncation_symbol = '…'
+symbol = 'git:'
+style = '#B89EB5'
+format = '[$symbol$branch]($style) '
+
+[git_status]
+style = '#D2BA80'
+format = '([$conflicted$modified$staged]($style) )'
+
+[python]
+format = '[py:$virtualenv](#A9C487) '
+
+[nodejs]
+format = '[node:$version](#A9C487) '
+detect_extensions = ['js', 'cjs', 'mjs', 'ts', 'jsx', 'tsx']
+detect_files = ['package.json', '.node-version', '.nvmrc']
+
+[cmd_duration]
+min_time = 2000
+format = '[$duration](#91A08E) '
+
+[status]
+disabled = false
+format = '[exit:$status](#C98778) '
+
+[character]
+success_symbol = '[>](#A9C487 bold) '
+error_symbol = '[>](#C98778 bold) '
+
+[env_var.RETRO_SHORT_PWD]
+format = '[$env_value](#94BDAA bold) '

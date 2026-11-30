@@ -1,6 +1,6 @@
 # Generated from Retro Amber palette.toml
 add_newline = false
-format = "$directory$git_branch$git_status$status\n[└─](#AA926C)$character"
+format = "${env_var.RETRO_SHORT_PWD}$git_branch$git_status$status\n[└─](#AA926C)$character"
 command_timeout = 500
 
 [custom.ssh]
@@ -52,3 +52,6 @@ format = '[exit:$status](#CC8975) '
 [character]
 success_symbol = '[>](#B8C590 bold) '
 error_symbol = '[>](#CC8975 bold) '
+
+[env_var.RETRO_SHORT_PWD]
+format = '[$env_value](#C1BA91 bold) '

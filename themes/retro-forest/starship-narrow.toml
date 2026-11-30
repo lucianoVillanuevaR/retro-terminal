@@ -1,6 +1,6 @@
 # Generated from Retro Forest palette.toml
 add_newline = false
-format = "$directory$git_branch$git_status$status\n[└─](#91A08E)$character"
+format = "${env_var.RETRO_SHORT_PWD}$git_branch$git_status$status\n[└─](#91A08E)$character"
 command_timeout = 500
 
 [custom.ssh]
@@ -52,3 +52,6 @@ format = '[exit:$status](#C98778) '
 [character]
 success_symbol = '[>](#A9C487 bold) '
 error_symbol = '[>](#C98778 bold) '
+
+[env_var.RETRO_SHORT_PWD]
+format = '[$env_value](#94BDAA bold) '

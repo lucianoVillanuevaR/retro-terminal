@@ -68,6 +68,32 @@ class WorkspaceTests(unittest.TestCase):
         subprocess.run([str(ROOT / 'install.sh'), '--config-only', '--emulator', 'none'],
                        env=self.env, capture_output=True, check=True)
 
+    def test_konsole_tab_title_is_temporary(self):
+        qdbus = self.bin / 'qdbus6'
+        qdbus.write_text('#!/bin/sh\n'
+                         'if [ "$3" = org.kde.konsole.Session.tabTitleFormat ]; then\n'
+                         '  printf "%s\\n" "%d : %n"\n'
+                         'else\n'
+                         '  printf "%s\\t%s\\n" "$3" "$5" >> "$RETRO_DBUS_LOG"\n'
+                         'fi\n')
+        qdbus.chmod(0o700)
+        log = self.base / 'dbus.log'
+        env = {**self.env, 'KONSOLE_VERSION': '250402', 'KONSOLE_DBUS_SERVICE': ':1.42',
+               'KONSOLE_DBUS_SESSION': '/Sessions/2', 'RETRO_DBUS_LOG': str(log)}
+        code = ('import sys\nsys.path.insert(0, %r)\nimport workspace\n'
+                'with workspace.konsole_tab_title():\n    print("adjunto")\n' % str(SCRIPTS))
+        result = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True,
+                                text=True, check=True)
+        self.assertIn('adjunto', result.stdout)
+        self.assertEqual(log.read_text().splitlines(), [
+            'org.kde.konsole.Session.setTabTitleFormat\t%w',
+            'org.kde.konsole.Session.setTabTitleFormat\t%d : %n'])
+        log.unlink()
+        invalid = {**env, 'KONSOLE_DBUS_SERVICE': ':1.42;unsafe'}
+        subprocess.run([sys.executable, '-c', code], env=invalid, capture_output=True,
+                       text=True, check=True)
+        self.assertFalse(log.exists())
+
     @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
     def test_panel_paths_names_save_and_legacy_upgrade(self):
         self.install()

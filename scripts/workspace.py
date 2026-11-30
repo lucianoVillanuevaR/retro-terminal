@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Tmux workspaces in a private server; definitions never contain commands."""
 import argparse
+from contextlib import contextmanager
 import copy
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +93,48 @@ def fish():
     return command
 
 
+@contextmanager
+def konsole_tab_title():
+    """Show Tmux's OSC title in this Konsole tab, then restore its prior format."""
+    service = os.environ.get('KONSOLE_DBUS_SERVICE', '')
+    session_path = os.environ.get('KONSOLE_DBUS_SESSION', '')
+    qdbus = shutil.which('qdbus6') or shutil.which('qdbus')
+    if not (os.environ.get('KONSOLE_VERSION') and qdbus and
+            re.fullmatch(r':1\.[0-9]+', service) and
+            re.fullmatch(r'/Sessions/[0-9]+', session_path)):
+        yield
+        return
+    command = [qdbus, service, session_path, 'org.kde.konsole.Session.']
+    try:
+        previous = subprocess.run([*command[:3], command[3] + 'tabTitleFormat', '0'],
+                                  capture_output=True, text=True, timeout=2, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        yield
+        return
+    title_format = previous.stdout.rstrip('\n')
+    if previous.returncode or len(title_format) > 120 or any(ord(char) < 32 for char in title_format):
+        yield
+        return
+    if title_format == '%w':
+        yield
+        return
+    setter = [*command[:3], command[3] + 'setTabTitleFormat', '0']
+    try:
+        changed = subprocess.run([*setter, '%w'], capture_output=True,
+                                 timeout=2, check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        changed = False
+    try:
+        yield
+    finally:
+        if changed:
+            try:
+                subprocess.run([*setter, title_format], capture_output=True,
+                               timeout=2, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+
 def visual_panes(wid):
     """Return pane IDs in visual order, independent of tmux's pane indices."""
     rows = tmux('list-panes', '-t', wid, '-F',
@@ -174,7 +218,8 @@ def attach(name, no_attach=False):
             tmux('switch-client', '-t', session(name), capture=False)
             return
         raise ValueError('Ya estás dentro de otro Tmux; sal con detach antes de abrir este espacio')
-    tmux('attach-session', '-t', session(name), capture=False)
+    with konsole_tab_title():
+        tmux('attach-session', '-t', session(name), capture=False)
 
 
 def edit(item, args):
@@ -493,6 +538,7 @@ def main():
     except (EOFError, KeyboardInterrupt):
         return
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
 
 
