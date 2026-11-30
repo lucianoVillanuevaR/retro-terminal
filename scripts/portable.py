@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Portable, versioned Retro Terminal preferences."""
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import preferences
 import theme
 import workspace_store as workspace
 
-KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'experience', 'animation',
+KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'cursor_shape', 'experience', 'animation',
         'animation_speed', 'animation_duration', 'banner', 'sound', 'sound_volume',
         'notify', 'notify_threshold', 'sound_startup', 'sound_navigation',
         'sound_confirm', 'sound_error', 'sound_complete', 'sound_theme')
@@ -80,12 +81,16 @@ def export(target, include_workspace=False, include_paths=False):
             'theme': {'name': name, 'palette': None if name in theme.CHOICES else theme.palette(name)}}
     if include_workspace:
         marks = workspace.load_marks()
-        spaces = workspace.load_workspaces()
+        spaces = workspace.upgrade_workspaces(workspace.load_workspaces())
         data['marks'] = {'format': 'retro-marks', 'version': 1,
                          'marks': marks['marks'] if include_paths else {key: None for key in marks['marks']}}
-        data['workspaces'] = {'format': 'retro-workspaces', 'version': 1,
-                              'workspaces': {key: {**item, 'path': item['path'] if include_paths else None}
-                                             for key, item in spaces['workspaces'].items()}}
+        data['workspaces'] = copy.deepcopy(spaces)
+        if not include_paths:
+            for item in data['workspaces']['workspaces'].values():
+                item['path'] = None
+                for window in item['windows']:
+                    window['path'] = None
+                    window['panel_paths'] = [None] * window['panes']
     descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
         stream.write(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
@@ -99,16 +104,24 @@ def import_file(source, allow_absolute_paths=False):
         for path in data['marks']['marks'].values():
             if path is not None and Path(path).is_absolute() and not allow_absolute_paths:
                 raise ValueError('Las rutas absolutas requieren --allow-absolute-paths')
+        workspace.upgrade_workspaces(data['workspaces'])
         for item in data['workspaces']['workspaces'].values():
-            path = item['path']
-            if path is not None and Path(path).is_absolute() and not allow_absolute_paths:
-                raise ValueError('Las rutas absolutas requieren --allow-absolute-paths')
-            item['path'] = workspace.imported_directory(path or os.getcwd())
+            for holder, key in [(item, 'path'), *[(window, 'path') for window in item['windows']]]:
+                path = holder[key]
+                if path is not None and Path(path).is_absolute() and not allow_absolute_paths:
+                    raise ValueError('Las rutas absolutas requieren --allow-absolute-paths')
+                holder[key] = workspace.imported_directory(path) if path is not None else None
+            item['path'] = item['path'] or workspace.directory(os.getcwd())
+            for window in item['windows']:
+                for index, path in enumerate(window['panel_paths']):
+                    if path is not None and Path(path).is_absolute() and not allow_absolute_paths:
+                        raise ValueError('Las rutas absolutas requieren --allow-absolute-paths')
+                    window['panel_paths'][index] = workspace.imported_directory(path) if path else None
         for key, path in data['marks']['marks'].items():
             if path is not None:
                 data['marks']['marks'][key] = workspace.imported_directory(path)
         existing_marks = workspace.load_marks()['marks']
-        existing_spaces = workspace.load_workspaces()['workspaces']
+        existing_spaces = workspace.upgrade_workspaces(workspace.load_workspaces())['workspaces']
         if any(key in existing_marks and existing_marks[key] != path for key, path in data['marks']['marks'].items() if path is not None):
             raise ValueError('Marcador existente distinto')
         if any(key in existing_spaces and existing_spaces[key] != value for key, value in data['workspaces']['workspaces'].items()):
@@ -130,7 +143,7 @@ def import_file(source, allow_absolute_paths=False):
         marks = workspace.load_marks()
         marks['marks'].update({key: path for key, path in data['marks']['marks'].items()
                                if key not in marks['marks'] or path is not None})
-        spaces = workspace.load_workspaces()
+        spaces = workspace.upgrade_workspaces(workspace.load_workspaces())
         spaces['workspaces'].update(data['workspaces']['workspaces'])
         workspace.write_file(workspace.MARKS, marks)
         workspace.write_file(workspace.WORKSPACES, spaces)

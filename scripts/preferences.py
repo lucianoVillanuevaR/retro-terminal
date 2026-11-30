@@ -20,6 +20,7 @@ VALID = {
     'opacity': lambda v: bool(re.fullmatch(r'(?:0\.[5-9][0-9]?|1(?:\.0+)?)', v)) and .5 <= float(v) <= 1,
     'font_size': lambda v: bool(re.fullmatch(r'(?:[6-9]|[12][0-9]|3[0-2])(?:\.\d)?', v)),
     'font': lambda v: bool(re.fullmatch(r'[\w .+\-]{1,80}', v, re.UNICODE)) and ',' not in v,
+    'cursor_shape': lambda v: v in ('block', 'beam', 'underline'),
 }
 VALID.update({f'module_{name}': lambda value: value in ('on', 'off') for name in
               ('atuin', 'delta', 'lazydocker', 'tldr', 'dust', 'duf', 'procs', 'jq', 'yq', 'hyperfine', 'tmux')})
@@ -97,12 +98,29 @@ def write(key, value):
     atomic(DIR / key, value + '\n')
 
 
+def delete(key):
+    if key not in VALID:
+        raise ValueError('Preferencia desconocida')
+    if not DIR.exists():
+        return
+    prepare()
+    path = DIR / key
+    if path.is_symlink():
+        raise ValueError('Preferencia enlazada inesperadamente')
+    if path.exists() and not path.is_file():
+        raise ValueError('Preferencia ajena')
+    path.unlink(missing_ok=True)
+
+
 def render_kitty():
     lines = [MARKER.rstrip()]
-    for key, directive in (('opacity', 'background_opacity'), ('font', 'font_family'), ('font_size', 'font_size')):
+    for key, directive in (('opacity', 'background_opacity'), ('font', 'font_family'), ('font_size', 'font_size'),
+                           ('cursor_shape', 'cursor_shape')):
         value = read(key)
         if value:
             lines.append(f'{directive} {value}')
+    if read('cursor_shape'):
+        lines.append('shell_integration no-cursor')
     atomic(DIR / 'kitty.conf', '\n'.join(lines) + '\n', managed=True)
 
 

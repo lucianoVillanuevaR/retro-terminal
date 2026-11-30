@@ -38,7 +38,7 @@ if fish -ic 'retro list' | grep -q 'Herramienta: jq'; then
     echo 'La paleta carga un módulo deshabilitado' >&2; exit 1
 fi
 fish -ic 'retro search respaldo' | grep -q 'Respaldo'
-printf '/doctor\n1\n' | fish -ic retro > "$work/numeric.log" 2> "$work/numeric-menu.log"
+printf '7\n3\n' | fish -ic retro > "$work/numeric.log" 2> "$work/numeric-menu.log"
 grep -q 'Resultado' "$work/numeric.log"
 grep -q 'Número, /texto' "$work/numeric-menu.log"
 if command -v fish >/dev/null; then

@@ -37,6 +37,17 @@ COMMANDS = (
     ('paste', 'Pegar', 'Salida apta para pipelines'),
 )
 
+CATEGORIES = (
+    ('workspace', '01. Workspace', 'Sesiones, distribución y paneles', ('workspace', 'tmux')),
+    ('projects', '02. Projects', 'Marcadores y directorios', ('mark', 'jump')),
+    ('search', '03. Search', 'Archivos, carpetas y contenido', ('search-files', 'search-dirs', 'search-content')),
+    ('appearance', '04. Appearance', 'Temas, prompt y ajustes', ('settings', 'theme', 'profile')),
+    ('experience', '05. Experience', 'Animación, sonido y bienvenida', ('experience', 'animation', 'sound', 'banner', 'notify')),
+    ('tools', '06. Tools & Modules', 'Herramientas opcionales', ('module', 'clipboard', 'copy', 'paste')),
+    ('system', '07. System', 'Información, diagnóstico y actualización', ('info', 'doctor', 'update', 'benchmark', 'help')),
+    ('backup', '08. Backup & Restore', 'Respaldos e intercambio', ('backup', 'restore', 'export', 'import')),
+)
+
 
 def entries():
     result = list(COMMANDS)
@@ -64,6 +75,22 @@ def choose(items):
     return ui.select(items, 'Retro Terminal / Comandos')
 
 
+def control_center():
+    catalog = {entry[0]: entry for entry in entries()}
+    while True:
+        category = ui.select([(key, label, description) for key, label, description, _ in CATEGORIES],
+                             'Retro Control Center')
+        if not category:
+            return None
+        _, label, _, commands = next(row for row in CATEGORIES if row[0] == category)
+        options = [(key, catalog[key][1], catalog[key][2]) for key in commands if key in catalog]
+        if category == 'tools':
+            options += [entry for entry in entries() if entry[0] not in catalog]
+        selected = ui.select([('back', 'Volver', 'Menú principal'), *options], label)
+        if selected and selected != 'back':
+            return selected
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('list', 'search', 'choose'))
@@ -77,7 +104,7 @@ def main():
                 raise ValueError('Indica un término de búsqueda')
             display(search(args.term), sys.stdout)
         else:
-            chosen = choose(search(args.term) if args.term else entries())
+            chosen = choose(search(args.term)) if args.term else control_center()
             if chosen:
                 print(chosen)
     except ValueError as exc:

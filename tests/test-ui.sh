@@ -36,6 +36,28 @@ grep -q 'personal' "$work/menu.log"
 printf '1\n\n0\n' | python3 "$root/scripts/settings.py" > "$work/settings.log"
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$root/themes/retro-dark" ]]
 printf '15\n\n0\n' | python3 "$root/scripts/settings.py" > "$work/cancel.log"
+printf '0\n' | python3 "$root/scripts/palette.py" choose > "$work/control.log" 2> "$work/control-menu.log"
+grep -q '01. Workspace' "$work/control-menu.log"
+grep -q '08. Backup & Restore' "$work/control-menu.log"
+printf '1\n1\n0\n0\n' | python3 "$root/scripts/palette.py" choose > "$work/control-back.log" 2> "$work/control-back-menu.log"
+grep -q 'Menú principal' "$work/control-back-menu.log"
+python3 - "$root/scripts" <<'PY'
+import os, pty, subprocess, sys, time
+code = "import sys;sys.path.insert(0,%r);import ui;ui.shutil.which=lambda _:None;assert ui.select([('one','Uno','Elegir')],'Prueba') is None" % sys.argv[1]
+master, slave = pty.openpty()
+try:
+    process = subprocess.Popen([sys.executable, '-c', code], stdin=slave, stdout=slave, stderr=slave)
+    time.sleep(.2)
+    os.write(master, b'\x1b')
+    assert process.wait(timeout=3) == 0
+finally:
+    os.close(master)
+    os.close(slave)
+PY
+printf '0\n' | python3 "$root/scripts/experience.py" experience gallery > "$work/gallery.log" 2> "$work/gallery-menu.log"
+[[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences/animation_duration ]]
+printf '5\n1\n1\nn\n0\n' | python3 "$root/scripts/experience.py" experience gallery > "$work/gallery-cancel.log" 2> "$work/gallery-cancel-menu.log"
+[[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences/animation ]]
 [[ ! -d $XDG_STATE_HOME/retro-terminal/snapshots ]]
 fish -ic 'retro doctor' > "$work/doctor.log"
 grep -q 'Resultado' "$work/doctor.log"

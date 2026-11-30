@@ -17,7 +17,7 @@ def choose(marks):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('add', 'list', 'remove', 'rename', 'edit', 'jump', 'export', 'import'))
+    parser.add_argument('action', nargs='?', choices=('add', 'list', 'remove', 'rename', 'edit', 'jump', 'export', 'import'))
     parser.add_argument('name', nargs='?')
     parser.add_argument('value', nargs='?')
     parser.add_argument('--include-paths', action='store_true')
@@ -28,6 +28,25 @@ def main():
         data = store.load_marks()
         marks = data['marks']
         action, name = args.action, args.name
+        if action is None:
+            action = ui.select([('list', 'Listar', f'{len(marks)} marcadores'),
+                                ('add', 'Añadir', 'Guardar un directorio'),
+                                ('edit', 'Editar', 'Cambiar una ruta'),
+                                ('rename', 'Renombrar', 'Cambiar nombre'),
+                                ('remove', 'Eliminar', 'Quitar definición')], 'Retro Marks')
+            if not action:
+                return
+            if action in ('edit', 'rename', 'remove'):
+                name = choose(marks)
+                if not name:
+                    return
+            elif action == 'add':
+                name = input('Nombre (Enter cancela): ').strip() or None
+                if not name:
+                    return
+                args.value = input('Directorio (Enter usa el actual): ').strip() or os.getcwd()
+            if action == 'rename':
+                args.value = input('Nuevo nombre (Enter cancela): ').strip() or None
         if action == 'list':
             for key, path in sorted(marks.items()):
                 print(f'{key}\t{path or "ruta pendiente"}{" [ausente]" if path and not Path(path).is_dir() else ""}')
@@ -104,7 +123,7 @@ def main():
                 raise ValueError('Marcador inexistente')
             del marks[name]
         store.write_file(store.MARKS, data)
-    except EOFError:
+    except (EOFError, KeyboardInterrupt):
         return
     except (ValueError, OSError, UnicodeError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')

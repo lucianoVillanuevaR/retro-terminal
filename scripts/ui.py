@@ -4,7 +4,9 @@ import os
 import shutil
 import subprocess
 import sys
+import termios
 import textwrap
+import tty
 from pathlib import Path
 
 
@@ -91,8 +93,12 @@ def select(items, title, stream=sys.stderr, preview=None):
     while True:
         display(current, title, stream)
         print('Número, /texto para buscar, 0 para cancelar: ', end='', file=stream, flush=True)
-        answer = sys.stdin.readline().strip()
-        if answer in ('', '0'):
+        try:
+            answer = read_answer(stream)
+        except KeyboardInterrupt:
+            print(file=stream)
+            return None
+        if answer in ('', '0', '\x1b'):
             return None
         if answer.startswith('/'):
             matches = [item for item in items if answer[1:].casefold() in ' '.join(item).casefold()]
@@ -106,3 +112,29 @@ def select(items, title, stream=sys.stderr, preview=None):
             return current[int(answer) - 1][0]
         print('Opción inválida; escribe un número de la lista.', file=stream)
         play_event('error')
+
+
+def read_answer(stream):
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().strip()
+    descriptor = sys.stdin.fileno()
+    previous = termios.tcgetattr(descriptor)
+    chars = []
+    try:
+        tty.setcbreak(descriptor)
+        while True:
+            char = sys.stdin.read(1)
+            if char in ('\x1b', '\x03'):
+                return ''
+            if char in ('\r', '\n', ''):
+                print(file=stream)
+                return ''.join(chars).strip()
+            if char in ('\x7f', '\b'):
+                if chars:
+                    chars.pop()
+                    print('\b \b', end='', file=stream, flush=True)
+            elif char.isprintable():
+                chars.append(char)
+                print(char, end='', file=stream, flush=True)
+    finally:
+        termios.tcsetattr(descriptor, termios.TCSADRAIN, previous)

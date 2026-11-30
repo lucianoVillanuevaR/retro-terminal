@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""On-demand previews and confirmed Retro Experience changes."""
+import subprocess
+import sys
+from pathlib import Path
+
+import preferences
+import ui
+
+EXPERIENCE = Path(__file__).with_name('experience.py')
+EVENTS = ('startup', 'navigation', 'confirm', 'error', 'complete', 'theme')
+FIELDS = (
+    ('animation', 'Animación', ('core', 'orbit', 'off')),
+    ('animation_speed', 'Velocidad', ('fast', 'normal', 'cinematic')),
+    ('animation_duration', 'Duración en ms', None),
+    ('sound', 'Sonido general', ('on', 'off')),
+    ('sound_volume', 'Volumen 0-100', None),
+    ('banner', 'Bienvenida', ('retro', 'sevasto', 'minimal', 'off')),
+    ('experience', 'Inicio automático', ('on', 'off')),
+    *((f'sound_{event}', f'Evento {event}', ('on', 'off')) for event in EVENTS),
+)
+
+
+def command(*args):
+    subprocess.run([sys.executable, str(EXPERIENCE), *args], check=True)
+
+
+def menu():
+    while True:
+        try:
+            choice = ui.select([('core', 'Previsualizar Retro Core', 'Sin guardar cambios'),
+                            ('orbit', 'Previsualizar Retro Orbit', 'Sin guardar cambios'),
+                            ('sounds', 'Escuchar sonidos', 'Seis eventos originales'),
+                            ('full', 'Experiencia completa', 'Usa preferencias actuales'),
+                            ('configure', 'Configurar', 'Aplicación con confirmación')],
+                           'Retro Experience / Galería')
+        except (KeyboardInterrupt, EOFError):
+            print()
+            return
+        if not choice:
+            return
+        if choice in ('core', 'orbit'):
+            command('animation', 'preview', choice)
+        elif choice == 'sounds':
+            event = ui.select([(event, event.title(), 'Escuchar WAV original') for event in EVENTS], 'Sonidos')
+            if event:
+                command('sound', 'test', event)
+        elif choice == 'full':
+            command('experience', 'preview')
+        else:
+            selected = ui.select([(key, title, f'Actual: {preferences.read(key, "predeterminado")}')
+                                  for key, title, _ in FIELDS], 'Opciones de Experience')
+            if not selected:
+                continue
+            _, title, choices = next(row for row in FIELDS if row[0] == selected)
+            try:
+                value = (ui.select([(entry, entry, title) for entry in choices], title) if choices else
+                         input(f'{title} (Enter cancela): ').strip())
+            except (KeyboardInterrupt, EOFError):
+                print()
+                continue
+            if not value:
+                continue
+            preferences.validate(selected, value)
+            try:
+                accepted = input(f'Aplicar {title} = {value}? [s/N]: ').strip().casefold() == 's'
+            except (KeyboardInterrupt, EOFError):
+                print()
+                continue
+            if not accepted:
+                continue
+            preferences.write(selected, value)
+            if selected == 'animation_speed':
+                preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
+                                                             'cinematic': 2600}[value]))
+            print('Ajuste aplicado')
