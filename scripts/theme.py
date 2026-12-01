@@ -222,6 +222,8 @@ def main():
             shutil.rmtree(directory)
         else:
             parser.print_help(); return
+    except KeyboardInterrupt:
+        return 130
     except (ValueError, OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         import ui
         ui.play_event('error')
@@ -229,4 +231,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

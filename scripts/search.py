@@ -85,7 +85,7 @@ def choose(entries, title):
                                         for entry in entries]))
         preview = ' '.join(shlex.quote(part) for part in
                            (sys.executable, str(Path(__file__).resolve()), 'preview', str(manifest))) + ' {1}'
-        selected = ui.select(items, title + ' | Enter: abrir | Esc/Ctrl+C: volver', preview=preview)
+        selected = ui.select(items, title, preview=preview)
     return entries[int(selected)] if selected is not None else None
 
 
@@ -164,9 +164,11 @@ def main():
             sys.stdout.buffer.write(os.fsencode(selected[0]) + b'\0')
         else:
             editor(selected[0], selected[1] if len(selected) > 1 else 0)
+    except KeyboardInterrupt:
+        return 130
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

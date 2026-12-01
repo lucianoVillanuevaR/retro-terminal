@@ -70,7 +70,10 @@ EXPERIENCE_KEYS = {key for key, _, _ in EXPERIENCE_OPTIONS}
 
 
 def run(*args):
-    subprocess.run([str(arg) for arg in args], check=True)
+    result = subprocess.run([str(arg) for arg in args], check=False)
+    if result.returncode == 130:
+        raise KeyboardInterrupt
+    result.check_returncode()
 
 
 def active_emulator():
@@ -133,14 +136,15 @@ def show():
     print(f'Marcadores: {len(workspace_store.load_marks()["marks"])}; espacios: {len(workspace_store.load_workspaces()["workspaces"])}')
 
 
-def choose():
+def choose(selected_category=None, selected_option=None):
     catalog = {entry[0]: entry for entry in MENU}
     while True:
         category = ui.select([(key, label, f'{len(options)} opción' + ('es' if len(options) != 1 else ''))
                               for key, label, options in CATEGORIES],
-                             'Retro Settings / Categorías', stream=sys.stdout)
+                             'Retro Settings / Categorías', stream=sys.stdout,
+                             selected_key=selected_category, escape='salir')
         if category is None:
-            return None
+            return None, selected_category
         _, label, options = next(row for row in CATEGORIES if row[0] == category)
         entries = []
         for key in options:
@@ -149,9 +153,11 @@ def choose():
                           '5': 'prompt', '7': 'emulator', '12': 'profile', '26': 'cursor_shape'}.get(key)
             state = f'Actual: {preferences.read(preference, "predeterminado")}' if preference else description
             entries.append((key, title, state))
-        selected = ui.select(entries, f'Retro Settings / {label}', stream=sys.stdout)
+        selected = ui.select(entries, f'Retro Settings / {label}', stream=sys.stdout,
+                             selected_key=selected_option if category == selected_category else None)
         if selected is not None:
-            return selected
+            return selected, category
+        selected_category = category
 
 
 def confirm(message):
@@ -160,11 +166,14 @@ def confirm(message):
 
 
 def menu():
+    selected_category = None
+    selected_option = None
     while True:
         try:
-            choice = choose()
+            choice, selected_category = choose(selected_category, selected_option)
             if choice is None:
                 return
+            selected_option = choice
             if choice == '1':
                 run(sys.executable, SCRIPTS / 'theme.py', 'list')
                 value = input('Tema (Enter para cancelar): ').strip()
@@ -295,8 +304,8 @@ def menu():
                     set_value('cursor-shape', value)
             else:
                 print('Opción inválida')
-        except (ValueError, subprocess.CalledProcessError, EOFError, KeyboardInterrupt) as exc:
-            if isinstance(exc, (EOFError, KeyboardInterrupt)):
+        except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
+            if isinstance(exc, EOFError):
                 print(file=sys.stderr)
                 return
             print(f'Error: {exc}', file=sys.stderr)
@@ -337,10 +346,13 @@ def main():
             run(sys.executable, SCRIPTS / 'clipboard.py', *args.clipboard)
         else:
             menu()
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        return 130
     except (ValueError, subprocess.CalledProcessError) as exc:
         ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

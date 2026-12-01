@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+export RETRO_TEST_ROOT=$root
 work=$(mktemp -d -t retro-ui.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 export HOME=$work/home XDG_CONFIG_HOME=$work/home/config XDG_STATE_HOME=$work/home/state XDG_DATA_HOME=$work/home/data
@@ -40,17 +41,83 @@ items = [('one', 'Una opción larga', 'Descripción que excede el ancho')]
 stream = io.StringIO()
 ui.display(items, 'Retro Terminal / Comandos', stream)
 assert all(len(line) <= 24 for line in stream.getvalue().splitlines())
-assert 'Enter abrir · Esc/0' in stream.getvalue()
+assert 'Enter abrir · Esc volver' in stream.getvalue()
 os.environ['COLUMNS'] = '55'
 stream = io.StringIO()
 ui.display(items, 'Retro Terminal / Comandos', stream)
-assert 'N elegir · Enter/0 volver · / buscar · Ctrl+C salir' in stream.getvalue()
+assert 'N elegir · Enter abrir · Esc volver · ^C salir' in stream.getvalue()
 os.environ['COLUMNS'] = '80'
 stream = io.StringIO()
 ui.display(items, 'Retro Terminal / Comandos', stream)
 assert 'Descripción que excede el ancho' in stream.getvalue()
 os.environ['COLUMNS'] = '120'
 assert ui.width() == 120
+stream = io.StringIO()
+ui.display(items, 'Control Center', stream, escape='salir')
+assert 'Esc salir' in stream.getvalue()
+PY
+printf '7\n2\n0\n0\n' | fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; function retro-info; echo INFO_EXECUTED; end; retro' > "$work/navigation.out" 2> "$work/navigation.err"
+[[ $(grep -c 'INFO_EXECUTED' "$work/navigation.out") == 1 ]]
+[[ $(grep -c '07. Sistema' "$work/navigation.err") -ge 2 ]]
+[[ $(grep -c 'Retro Control Center' "$work/navigation.err") -ge 2 ]]
+[[ $(fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; function retro-theme; echo DIRECT:$argv; end; retro theme forest') == DIRECT:forest ]]
+printf '7\n\033\n\033\n' | fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; retro' > "$work/escape.out" 2> "$work/escape.err"
+[[ $(grep -c 'Retro Control Center' "$work/escape.err") -ge 2 ]]
+if printf '\003\n' | fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; retro' > "$work/interrupt.out" 2> "$work/interrupt.err"; then
+    echo 'Ctrl+C no interrumpió Retro' >&2; exit 1
+fi
+printf '1\n\033\n\033\n' | python3 "$root/scripts/settings.py" > "$work/settings-escape.log"
+[[ $(grep -c 'Retro Settings / Categorías' "$work/settings-escape.log") -ge 2 ]]
+python3 - "$root/scripts" <<'PY'
+import os, pty, select, signal, subprocess, sys, time
+script_dir = sys.argv[1]
+for module, arguments in [('palette', "['navigate']"), ('settings', '[]'),
+                          ('experience', "['experience', 'gallery']")]:
+    code = (f"import sys;sys.path.insert(0,{script_dir!r});import ui;"
+            f"ui.shutil.which=lambda _:None;import {module};"
+            f"sys.argv=['{module}',*{arguments}];sys.exit({module}.main())")
+    master, slave = pty.openpty()
+    process = subprocess.Popen([sys.executable, '-c', code], stdin=slave, stdout=slave,
+                               stderr=slave, env={**os.environ, 'NO_COLOR': '1'})
+    os.close(slave)
+    try:
+        output = bytearray()
+        deadline = time.monotonic() + 3
+        while b'para cancelar' not in output and time.monotonic() < deadline:
+            if select.select([master], [], [], .1)[0]:
+                output.extend(os.read(master, 4096))
+        assert b'para cancelar' in output, (module, output)
+        time.sleep(.1)
+        process.send_signal(signal.SIGINT)
+        assert process.wait(timeout=3) == 130, module
+    finally:
+        os.close(master)
+        if process.poll() is None:
+            process.kill(); process.wait()
+PY
+python3 - "$root/scripts" <<'PY'
+import builtins, sys
+sys.path.insert(0, sys.argv[1])
+import gallery
+for answer, expected_writes, expected_sounds in [('n', [], []), ('s', [('animation', 'core')], ['confirm'])]:
+    selections = iter(['configure', 'animation', 'core', None, None])
+    writes, sounds = [], []
+    original_select, original_input = gallery.ui.select, builtins.input
+    original_read, original_write = gallery.preferences.read, gallery.preferences.write
+    original_sound = gallery.ui.play_event
+    try:
+        gallery.ui.select = lambda *args, **kwargs: next(selections)
+        builtins.input = lambda prompt: answer
+        gallery.preferences.read = lambda key, default=None: default
+        gallery.preferences.write = lambda key, value: writes.append((key, value))
+        gallery.ui.play_event = sounds.append
+        gallery.menu()
+    finally:
+        gallery.ui.select, builtins.input = original_select, original_input
+        gallery.preferences.read, gallery.preferences.write = original_read, original_write
+        gallery.ui.play_event = original_sound
+    assert writes == expected_writes, writes
+    assert sounds == expected_sounds, sounds
 PY
 printf '0\n' | python3 "$root/scripts/theme.py" choose > "$work/choice.log" 2> "$work/menu.log"
 [[ ! -s $work/choice.log ]]

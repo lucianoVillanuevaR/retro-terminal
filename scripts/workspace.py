@@ -535,7 +535,9 @@ def main():
                     return
             edit(items[name], args)
         store.write_file(store.WORKSPACES, data)
-    except (EOFError, KeyboardInterrupt):
+    except KeyboardInterrupt:
+        return 130
+    except EOFError:
         return
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         ui.play_event('error')
@@ -543,4 +545,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

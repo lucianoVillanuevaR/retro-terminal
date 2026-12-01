@@ -22,10 +22,17 @@ FIELDS = (
 
 
 def command(*args, check=True):
-    return subprocess.run([sys.executable, str(EXPERIENCE), *args], check=check).returncode
+    result = subprocess.run([sys.executable, str(EXPERIENCE), *args], check=False)
+    if result.returncode == 130:
+        raise KeyboardInterrupt
+    if check:
+        result.check_returncode()
+    return result.returncode
 
 
 def menu():
+    selected_gallery = None
+    selected_field = None
     while True:
         try:
             choice = ui.select([('core', 'Previsualizar Retro Core', 'Sin guardar cambios'),
@@ -33,46 +40,54 @@ def menu():
                             ('sounds', 'Escuchar sonidos', 'Seis eventos originales'),
                             ('full', 'Experiencia completa', 'Usa preferencias actuales'),
                             ('configure', 'Configurar', 'Aplicación con confirmación')],
-                           'Retro Experience / Galería')
-        except (KeyboardInterrupt, EOFError):
+                           'Retro Experience / Galería', selected_key=selected_gallery)
+        except EOFError:
             print()
             return
         if not choice:
             return
+        selected_gallery = choice
         if choice in ('core', 'orbit'):
             command('animation', 'preview', choice)
         elif choice == 'sounds':
-            event = ui.select([(event, event.title(), 'Escuchar WAV original') for event in EVENTS],
-                              'Sonidos', navigation_sound=False)
-            if event:
+            selected_event = None
+            while True:
+                event = ui.select([(event, event.title(), 'Escuchar WAV original') for event in EVENTS],
+                                  'Sonidos', navigation_sound=False, selected_key=selected_event)
+                if not event:
+                    break
+                selected_event = event
                 command('sound', 'test', event, '--preview', check=False)
         elif choice == 'full':
             command('experience', 'preview')
         else:
-            selected = ui.select([(key, title, f'Actual: {preferences.read(key, "predeterminado")}')
-                                  for key, title, _ in FIELDS], 'Opciones de Experience')
-            if not selected:
-                continue
-            _, title, choices = next(row for row in FIELDS if row[0] == selected)
-            try:
-                value = (ui.select([(entry, entry, title) for entry in choices], title) if choices else
-                         input(f'{title} (Enter cancela): ').strip())
-            except (KeyboardInterrupt, EOFError):
-                print()
-                continue
-            if not value:
-                continue
-            preferences.validate(selected, value)
-            try:
-                accepted = input(f'Aplicar {title} = {value}? [s/N]: ').strip().casefold() == 's'
-            except (KeyboardInterrupt, EOFError):
-                print()
-                continue
-            if not accepted:
-                continue
-            preferences.write(selected, value)
-            if selected == 'animation_speed':
-                preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
-                                                             'cinematic': 2600}[value]))
-            print('Ajuste aplicado')
-            ui.play_event('confirm')
+            while True:
+                selected = ui.select([(key, title, f'Actual: {preferences.read(key, "predeterminado")}')
+                                      for key, title, _ in FIELDS], 'Opciones de Experience',
+                                     selected_key=selected_field)
+                if not selected:
+                    break
+                selected_field = selected
+                _, title, choices = next(row for row in FIELDS if row[0] == selected)
+                try:
+                    value = (ui.select([(entry, entry, title) for entry in choices], title) if choices else
+                             input(f'{title} (Enter cancela): ').strip())
+                except EOFError:
+                    print()
+                    return
+                if not value:
+                    continue
+                preferences.validate(selected, value)
+                try:
+                    accepted = input(f'Aplicar {title} = {value}? [s/N]: ').strip().casefold() == 's'
+                except EOFError:
+                    print()
+                    return
+                if not accepted:
+                    continue
+                preferences.write(selected, value)
+                if selected == 'animation_speed':
+                    preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
+                                                                 'cinematic': 2600}[value]))
+                print('Ajuste aplicado')
+                ui.play_event('confirm')

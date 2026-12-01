@@ -72,7 +72,7 @@ def tint(value, hex_color, stream):
     return f'\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m{value}\x1b[0m'
 
 
-def display(items, title, stream, selected=None, max_rows=None):
+def display(items, title, stream, selected=None, max_rows=None, escape='volver'):
     size = width()
     palette = colors() if stream.isatty() else None
     accent = palette['yellow'] if palette else None
@@ -97,18 +97,19 @@ def display(items, title, stream, selected=None, max_rows=None):
             line = shorten(label, available)
         print(tint(prefix, accent, stream) + line, file=stream)
     if size < 55:
-        instructions = (('↑↓/N elegir', 'Enter/0', '^C salir') if size < 21 else
-                        ('↑↓/número elegir', 'Enter abrir · Esc/0', '/buscar · ^C cancelar'))
+        instructions = (('↑↓/N elegir', 'Enter abrir', f'Esc {escape}') if size < 21 else
+                        ('↑↓/número elegir', f'Enter abrir · Esc {escape}', '/buscar · ^C salir'))
         for instruction in instructions:
             print(instruction, file=stream)
     else:
-        instruction = ('↑↓ desplazar · ' if len(items) > visible else '') + 'N elegir · Enter/0 volver · / buscar · Ctrl+C salir'
+        instruction = ('↑↓ desplazar · ' if len(items) > visible else '') + f'N elegir · Enter abrir · Esc {escape} · / buscar · Ctrl+C salir'
         if len(instruction) > size:
-            instruction = 'N elegir · Enter/0 volver · / buscar · ^C salir'
+            instruction = f'N elegir · Enter abrir · Esc {escape} · ^C salir'
         print(instruction, file=stream)
 
 
-def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True):
+def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True,
+           selected_key=None, escape='volver'):
     if not items:
         raise ValueError('No hay opciones disponibles')
     if sys.stdin.isatty() and shutil.which('fzf'):
@@ -116,8 +117,11 @@ def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True)
         options = [f'--height={menu_height(len(items))}', '--reverse', '--border', '--delimiter=\t',
                    '--with-nth=2', '--prompt=Retro > ',
                    '--header=' + shorten(heading(title), width()) + '\n' +
-                   ('↑↓/Enter · Esc' if width() < 40 else
-                    '↑↓ elegir · Enter abrir · Esc volver')]
+                   (f'↑↓/Enter · Esc {escape}' if width() < 40 else
+                    f'↑↓ elegir · Enter abrir · Esc {escape} · Ctrl+C salir')]
+        if selected_key is not None:
+            index = next((i for i, item in enumerate(items) if item[0] == selected_key), 0)
+            options.extend(['--sync', '--bind', f'start:pos({index + 1})'])
         if palette:
             options.append('--color=fg:{foreground},bg:{background},hl:{yellow},fg+:{foreground},bg+:{background_alt},hl+:{yellow},prompt:{yellow},border:{foreground_dim},header:{cyan}'.format(**palette))
         elif os.environ.get('NO_COLOR') is not None or os.environ.get('TERM') == 'dumb':
@@ -132,11 +136,13 @@ def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True)
             if navigation_sound:
                 play_event('navigation')
             return result.stdout.split('\t', 1)[0]
+        if result.returncode == 130:
+            raise KeyboardInterrupt
         return None
     current = items
-    cursor = None
+    cursor = next((i for i, item in enumerate(items) if item[0] == selected_key), None)
     while True:
-        display(current, title, stream, selected=cursor,
+        display(current, title, stream, selected=cursor, escape=escape,
                 max_rows=shutil.get_terminal_size(fallback=(80, 24)).lines if sys.stdin.isatty() else None)
         prompt = 'Número, /texto para buscar, 0 para cancelar: ' if width() >= 55 else 'Número/0: '
         print(prompt, end='', file=stream, flush=True)
@@ -144,7 +150,7 @@ def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True)
             answer = read_answer(stream)
         except KeyboardInterrupt:
             print(file=stream)
-            return None
+            raise
         if answer in ('\x1b[A', '\x1b[B'):
             cursor = ((cursor if cursor is not None else (0 if answer == '\x1b[A' else -1))
                       + (-1 if answer == '\x1b[A' else 1)) % len(current)
@@ -153,7 +159,7 @@ def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True)
             if navigation_sound:
                 play_event('navigation')
             return current[cursor][0]
-        if answer in ('', '0', '\x1b'):
+        if answer in ('0', '\x1b') or (answer == '' and cursor is None):
             return None
         if answer.startswith('/'):
             matches = [item for item in items if answer[1:].casefold() in ' '.join(item).casefold()]
@@ -172,7 +178,14 @@ def select(items, title, stream=sys.stderr, preview=None, navigation_sound=True)
 
 def read_answer(stream):
     if not sys.stdin.isatty():
-        return sys.stdin.readline().strip()
+        chars = bytearray()
+        while True:
+            char = os.read(sys.stdin.fileno(), 1)
+            if char in (b'', b'\n'):
+                return chars.decode('utf-8', errors='replace').strip() if char else '\x1b'
+            if char == b'\x03':
+                raise KeyboardInterrupt
+            chars.extend(char)
     descriptor = sys.stdin.fileno()
     previous = termios.tcgetattr(descriptor)
     chars = bytearray()
@@ -180,6 +193,8 @@ def read_answer(stream):
         tty.setcbreak(descriptor)
         while True:
             char = os.read(descriptor, 1)
+            if not char:
+                return '\x1b'
             if char == b'\x1b':
                 if io_select.select([descriptor], [], [], 0.04)[0] and os.read(descriptor, 1) == b'[':
                     direction = os.read(descriptor, 1)
@@ -187,7 +202,7 @@ def read_answer(stream):
                         return '\x1b[' + direction.decode()
                 return '\x1b'
             if char == b'\x03':
-                return '\x1b'
+                raise KeyboardInterrupt
             if char in (b'\r', b'\n', b''):
                 print(file=stream)
                 return chars.decode('utf-8', errors='replace').strip()

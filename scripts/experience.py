@@ -334,6 +334,9 @@ def main():
                 preferences.write('notify', values[0])
                 print(f'Notificaciones {"activadas" if values[0] == "on" else "desactivadas"}')
             else: raise ValueError('Uso: retro-notify on|off [umbral segundos]')
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        return 130
     except (ValueError, OSError, wave.Error, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
