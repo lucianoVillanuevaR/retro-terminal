@@ -56,13 +56,17 @@ stream = io.StringIO()
 ui.display(items, 'Control Center', stream, escape='salir')
 assert 'Esc salir' in stream.getvalue()
 PY
+# shellcheck disable=SC2016 # Fish expande las variables en su propio proceso.
 printf '7\n2\n0\n0\n' | fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; function retro-info; echo INFO_EXECUTED; end; retro' > "$work/navigation.out" 2> "$work/navigation.err"
 [[ $(grep -c 'INFO_EXECUTED' "$work/navigation.out") == 1 ]]
 [[ $(grep -c '07. Sistema' "$work/navigation.err") -ge 2 ]]
 [[ $(grep -c 'Retro Control Center' "$work/navigation.err") -ge 2 ]]
+# shellcheck disable=SC2016 # Fish expande las variables en su propio proceso.
 [[ $(fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; function retro-theme; echo DIRECT:$argv; end; retro theme forest') == DIRECT:forest ]]
+# shellcheck disable=SC2016 # Fish expande las variables en su propio proceso.
 printf '7\n\033\n\033\n' | fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; retro' > "$work/escape.out" 2> "$work/escape.err"
 [[ $(grep -c 'Retro Control Center' "$work/escape.err") -ge 2 ]]
+# shellcheck disable=SC2016 # Fish expande las variables en su propio proceso.
 if printf '\003\n' | fish -c 'source "$RETRO_TEST_ROOT/config/fish/functions/retro.fish"; retro' > "$work/interrupt.out" 2> "$work/interrupt.err"; then
     echo 'Ctrl+C no interrumpió Retro' >&2; exit 1
 fi
