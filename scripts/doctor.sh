@@ -123,13 +123,11 @@ case ${XDG_CURRENT_DESKTOP:-} in
             desktop_terminal=$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication --default 'sin seleccionar')
         else desktop_terminal='no se puede consultar (falta kreadconfig6)'; fi;;
     *XFCE*)
-        desktop_terminal=$(python3 - "$CONFIG_HOME/xfce4/helpers.rc" <<'PY'
-import configparser, pathlib, sys
-p = pathlib.Path(sys.argv[1]); c = configparser.ConfigParser(interpolation=None)
-if p.is_file(): c.read(p)
-print(c.get('Default Applications', 'TerminalEmulator', fallback='sin seleccionar'))
-PY
-        );;
+        desktop_terminal=$(python3 "$ROOT/scripts/xfce-helper.py" "$CONFIG_HOME/xfce4/helpers.rc") || {
+            report 'Aviso XFCE' 'No se pudo detectar la terminal predeterminada.'
+            desktop_terminal='no disponible'
+        }
+        ;;
     *) desktop_terminal='escritorio no identificado';;
 esac
 report 'Terminal escritorio' "$desktop_terminal"

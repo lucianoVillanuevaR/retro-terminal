@@ -23,10 +23,13 @@ init_state() {
     fi
 }
 managed_target() {
-    local dest=$1 target
+    local dest=$1 target old_root
     [[ -f $MANIFEST && -L $dest ]] || return 1
     target=$(readlink -- "$dest")
+    if [[ ${RETRO_PREVIOUS_ROOT+x} ]]; then old_root=$RETRO_PREVIOUS_ROOT
+    else old_root=$(previous_root); fi
     [[ $target == "$ROOT"/* || $target == "$CONFIG_HOME/retro-terminal/current/"* ||
+       ( -n $old_root && $target == "$old_root"/* ) ||
        $target == "$CONFIG_HOME/retro-terminal/themes/"* ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/konsole.profile" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/konsole.colorscheme" ||
@@ -35,6 +38,14 @@ managed_target() {
        $target == "$CONFIG_HOME/retro-terminal/preferences/ghostty.wrapper" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua" ]] || return 1
     awk -F '\t' -v path="$dest" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"
+}
+previous_root() {
+    local version=$CONFIG_HOME/retro-terminal/VERSION target
+    [[ -f $MANIFEST && -L $version ]] || return 0
+    awk -F '\t' -v path="$version" '$1 == path { found=1 } END { exit !found }' "$MANIFEST" || return 0
+    target=$(readlink -- "$version")
+    [[ $target == /*/VERSION ]] || return 0
+    printf '%s\n' "${target%/VERSION}"
 }
 backup_path() {
     local dest=$1 stamp=$2 rel
@@ -119,6 +130,7 @@ emulator_files() {
 }
 apply_configs() {
     local mode=${1:-minimal} emulator=${2:-kitty} stamp source dest conflicts=0 current emulator_list
+    RETRO_PREVIOUS_ROOT=$(previous_root)
     local konsole_pref=$CONFIG_HOME/retro-terminal/preferences/konsole.profile
     stamp=$(date +%Y%m%d-%H%M%S-%N)
     current=$CONFIG_HOME/retro-terminal/current
@@ -175,13 +187,22 @@ apply_configs() {
         fi
     done
     (( conflicts == 0 )) || return 2
-    if (( ! DRY_RUN )); then
-        python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"
-    fi
     init_state
-    if managed_target "$current" && { [[ $(readlink -- "$current") == "$ROOT/themes/retro-"* ]] ||
-       [[ $(readlink -- "$current") == "$CONFIG_HOME/retro-terminal/themes/"* ]]; }; then
+    local theme_target old_root
+    theme_target=$(readlink -- "$current" 2>/dev/null || true)
+    old_root=$RETRO_PREVIOUS_ROOT
+    if managed_target "$current" && [[ $theme_target == "$CONFIG_HOME/retro-terminal/themes/"* ]] &&
+       [[ -f $current/palette.toml ]]; then
         log "Tema conservado: $current"
+    elif managed_target "$current" && [[ $theme_target == "$ROOT/themes/retro-"* ]] &&
+         [[ ${theme_target##*/} =~ ^retro-(dark|amber|forest|midnight)$ ]]; then
+        log "Tema conservado: $current"
+    elif managed_target "$current" && [[ -n $old_root && $theme_target == "$old_root/themes/retro-"* ]] &&
+         [[ ${theme_target##*/} =~ ^retro-(dark|amber|forest|midnight)$ ]]; then
+        link_one "$ROOT/themes/${theme_target##*/}" "$current" "$stamp"
+        log "Tema migrado: ${theme_target##*/}"
+    elif managed_target "$current"; then
+        fail "Tema gestionado incompatible: $theme_target. Conserva el enlace y revisa la paleta antes de actualizar."
     else
         link_one "$ROOT/themes/retro-dark" "$current" "$stamp"
     fi

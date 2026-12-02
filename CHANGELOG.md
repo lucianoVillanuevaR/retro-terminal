@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin publicar
+
+- `retro-doctor` admite `helpers.rc` de XFCE con claves sin sección y avisa si falta, está vacío, es ilegible o contiene líneas inválidas; continúa el diagnóstico. El cambio explícito de terminal predeterminada conserva el formato de ese archivo.
+- El instalador reconoce enlaces gestionados de un checkout anterior y migra el tema integrado elegido al checkout actual. `--replace` respalda rutas ajenas sin restablecer preferencias; `--theme` explícito se aplica al instalar.
+- Regresiones con XDG aislado para XFCE y actualización desde 0.9.0 en otro checkout; incorporadas al CI Debian 13 y Arch Linux.
+
 ## 0.11.1 - 2026-11-30
 
 - Corregida la conexión de los seis eventos sonoros con acciones reales: inicio, selección, confirmación, fallo de tarea larga, tarea larga terminada y cambio de tema. Reproducción sin bloquear menús ni animación; bloqueo exclusivo evita superposiciones.

@@ -84,12 +84,7 @@ if [[ $action == set ]]; then
     if [[ -e $backup || -e $marker ]]; then
         old_choice=kitty
         [[ -f $xfce_choice ]] && old_choice=$(< "$xfce_choice")
-        current_choice=$(python3 - "$file" <<'PY'
-import configparser,sys
-c=configparser.ConfigParser(interpolation=None)
-c.read(sys.argv[1]);print(c.get('Default Applications','TerminalEmulator',fallback=''))
-PY
-        )
+        current_choice=$(python3 "$ROOT/scripts/xfce-helper.py" "$file")
         [[ $current_choice == "$old_choice" ]] || fail 'La terminal XFCE cambió fuera de Retro Terminal; se conserva.'
         [[ $old_choice != "$helper" ]] || { log "Terminal XFCE ya gestionada: $helper."; exit; }
     else
@@ -98,14 +93,7 @@ PY
     fi
     if (( DRY_RUN )); then log "DRY-RUN: establecer $helper en $file"; exit; fi
     mkdir -p -- "$(dirname -- "$file")"
-    python3 - "$file" "$helper" <<'PY'
-import configparser,pathlib,sys
-p=pathlib.Path(sys.argv[1]);c=configparser.ConfigParser(interpolation=None);c.optionxform=str
-if p.exists(): c.read(p)
-if not c.has_section('Default Applications'): c.add_section('Default Applications')
-c.set('Default Applications','TerminalEmulator',sys.argv[2])
-with p.open('w') as f: c.write(f)
-PY
+    python3 "$ROOT/scripts/xfce-helper.py" "$file" --set "$helper"
     printf '%s\n' "$helper" > "$xfce_choice"
     chmod 600 "$xfce_choice"
     log "$helper establecida como terminal preferida de XFCE."
