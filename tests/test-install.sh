@@ -75,13 +75,13 @@ if command -v kitty >/dev/null && [[ -f /usr/share/xfce4/helpers/kitty.desktop ]
     mkdir -p "$XDG_CONFIG_HOME/xfce4"
     printf '[Default Applications]\nTerminalEmulator=xterm\n' > "$XDG_CONFIG_HOME/xfce4/helpers.rc"
     "$root/install.sh" --set-default-terminal > "$test_home/xfce-set.log"
-    grep -q 'TerminalEmulator = kitty' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
+    grep -Eq '^TerminalEmulator[[:space:]]*=[[:space:]]*kitty$' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
     if [[ -f /usr/share/xfce4/helpers/xfce4-terminal.desktop ]]; then
         mkdir -p "$test_home/fake-bin"
         printf '#!/usr/bin/env bash\nexit 0\n' > "$test_home/fake-bin/xfce4-terminal"
         chmod +x "$test_home/fake-bin/xfce4-terminal"
         PATH="$test_home/fake-bin:$PATH" "$root/install.sh" --set-default-terminal xfce > "$test_home/xfce-switch.log"
-        grep -q 'TerminalEmulator = xfce4-terminal' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
+        grep -Eq '^TerminalEmulator[[:space:]]*=[[:space:]]*xfce4-terminal$' "$XDG_CONFIG_HOME/xfce4/helpers.rc"
     fi
     "$root/install.sh" --restore-default-terminal > "$test_home/xfce-restore.log"
     grep -q 'TerminalEmulator=xterm' "$XDG_CONFIG_HOME/xfce4/helpers.rc"

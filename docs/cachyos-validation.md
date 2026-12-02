@@ -1,5 +1,22 @@
 # Validación manual en CachyOS
 
+## Verificación de actualización 0.9.0 → 0.11.1
+
+En CachyOS XFCE/X11 con Konsole, desde el checkout actualizado en `fix/retro-polish`, usa un respaldo externo ya revisado y ejecuta:
+
+```fish
+set -l config_home "$HOME/.config"
+if set -q XDG_CONFIG_HOME; set config_home "$XDG_CONFIG_HOME"; end
+./install.sh --dry-run --minimal --emulator konsole --replace
+./install.sh --minimal --emulator konsole --replace
+readlink "$config_home/retro-terminal/current"
+python3 scripts/preferences.py get prompt
+python3 scripts/preferences.py get profile
+env XDG_CURRENT_DESKTOP=XFCE ./scripts/doctor.sh
+```
+
+El enlace `current` debe terminar en `themes/retro-forest` si esa era la selección anterior. Comprueba también las preferencias personales, marcadores, Workspace, funciones propias e historial en sus rutas XDG. La regresión automatizada usa un checkout 0.9.0 y XDG temporal; no sustituye la verificación gráfica ni la prueba real en CachyOS/Wayland.
+
 ## Resultados reales de 0.9.0
 
 Pruebas comunicadas por el usuario el 2026-11-29:

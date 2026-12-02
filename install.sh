@@ -36,7 +36,7 @@ while (($#)); do
         --packages) INSTALL_PACKAGES=1;;
         --emulator) [[ $# -ge 2 ]] || fail 'Falta nombre de emulador'; emulator=$2; emulator_explicit=1; shift;;
         --detect-emulators) mode=detect;;
-        --theme) [[ $# -ge 2 ]] || fail 'Falta nombre de tema'; theme_choice=$2; mode=theme; shift;;
+        --theme) [[ $# -ge 2 ]] || fail 'Falta nombre de tema'; theme_choice=$2; shift;;
         --set-default-terminal)
             mode=terminal-set
             if [[ $# -ge 2 && $2 != --* ]]; then terminal_choice=$2; shift; fi
@@ -48,6 +48,11 @@ while (($#)); do
     esac
     shift
 done
+if [[ -n $theme_choice && -z $mode ]]; then mode=theme; fi
+if [[ -n $theme_choice ]]; then
+    case $theme_choice in dark|amber|forest|midnight) ;; list) [[ $mode == theme ]] || fail 'Tema list solo admite consulta.' ;; *) fail 'Tema inválido (dark, amber, forest, midnight o list)' ;; esac
+    [[ $mode == theme || $mode == minimal || $mode == full ]] || fail '--theme solo admite instalación o selección de tema.'
+fi
 if [[ -z $mode ]]; then
     menu_width=${COLUMNS:-80}
     [[ $menu_width =~ ^[0-9]+$ ]] || menu_width=80
@@ -138,5 +143,9 @@ case $mode in
     minimal|full)
         if (( ! config_only )); then install_packages "$mode" "$emulator"; fi
         apply_configs "$mode" "$emulator"
+        if [[ -n $theme_choice ]]; then
+            if (( DRY_RUN )); then log "DRY-RUN tema: $theme_choice"
+            else python3 "$ROOT/scripts/theme.py" "$theme_choice"; fi
+        fi
         ;;
 esac
