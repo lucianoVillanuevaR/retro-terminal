@@ -53,9 +53,12 @@ class WorkspaceTests(unittest.TestCase):
                 time.sleep(0.2)
 
     def run_script(self, script, *args, input=None, check=True, env=None, cwd=None):
-        return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], input=input,
-                              text=True, capture_output=True, check=check, env=env or self.env,
-                              cwd=cwd or self.project)
+        result = subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], input=input,
+                                text=True, capture_output=True, check=False, env=env or self.env,
+                                cwd=cwd or self.project)
+        if check:
+            self.assertEqual(result.returncode, 0, f'{script} {args}: {result.stderr}')
+        return result
 
     def tmux(self, *args):
         return subprocess.run(['tmux', '-S', str(self.socket), *args], text=True,
@@ -64,6 +67,32 @@ class WorkspaceTests(unittest.TestCase):
     def install(self):
         subprocess.run([str(ROOT / 'install.sh'), '--config-only', '--emulator', 'none'],
                        env=self.env, capture_output=True, check=True)
+
+    def test_konsole_tab_title_is_temporary(self):
+        qdbus = self.bin / 'qdbus6'
+        qdbus.write_text('#!/bin/sh\n'
+                         'if [ "$3" = org.kde.konsole.Session.tabTitleFormat ]; then\n'
+                         '  printf "%s\\n" "%d : %n"\n'
+                         'else\n'
+                         '  printf "%s\\t%s\\n" "$3" "$5" >> "$RETRO_DBUS_LOG"\n'
+                         'fi\n')
+        qdbus.chmod(0o700)
+        log = self.base / 'dbus.log'
+        env = {**self.env, 'KONSOLE_VERSION': '250402', 'KONSOLE_DBUS_SERVICE': ':1.42',
+               'KONSOLE_DBUS_SESSION': '/Sessions/2', 'RETRO_DBUS_LOG': str(log)}
+        code = ('import sys\nsys.path.insert(0, %r)\nimport workspace\n'
+                'with workspace.konsole_tab_title():\n    print("adjunto")\n' % str(SCRIPTS))
+        result = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True,
+                                text=True, check=True)
+        self.assertIn('adjunto', result.stdout)
+        self.assertEqual(log.read_text().splitlines(), [
+            'org.kde.konsole.Session.setTabTitleFormat\t%w',
+            'org.kde.konsole.Session.setTabTitleFormat\t%d : %n'])
+        log.unlink()
+        invalid = {**env, 'KONSOLE_DBUS_SERVICE': ':1.42;unsafe'}
+        subprocess.run([sys.executable, '-c', code], env=invalid, capture_output=True,
+                       text=True, check=True)
+        self.assertFalse(log.exists())
 
     @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
     def test_panel_paths_names_save_and_legacy_upgrade(self):
@@ -84,7 +113,7 @@ class WorkspaceTests(unittest.TestCase):
         self.run_script('workspace.py', 'open', 'legacy', '--no-attach')
         paths = self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{pane_current_path}').splitlines()
         self.assertEqual(paths, [str(self.project), str(other)])
-        self.assertIn('logs', self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{pane_title}'))
+        self.assertIn('logs', self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{@retro_panel_name}'))
         self.assertEqual(self.tmux('show-options', '-v', '-t', 'retro-legacy', 'mouse').strip(), 'on')
         self.run_script('workspace.py', 'save', 'legacy')
         saved = json.loads(target.read_text())
@@ -93,6 +122,60 @@ class WorkspaceTests(unittest.TestCase):
         self.run_script('workspace.py', 'stop', 'legacy', '--yes')
         self.run_script('workspace.py', 'open', 'legacy', '--no-attach')
         self.assertEqual(len(self.tmux('list-panes', '-t', 'retro-legacy:terminal', '-F', '#{pane_id}').splitlines()), 2)
+
+    @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
+    def test_four_panel_visual_order_and_stable_names(self):
+        self.install()
+        paths = [self.project / name for name in ('frontend', 'backend', 'docs with spaces')]
+        for path in paths:
+            path.mkdir()
+        paths.append(self.project)
+        names = ('Frontend', 'Backend', 'Documentacion', 'Docker')
+        self.run_script('workspace.py', 'create', 'tesis', '--path', self.project)
+        self.run_script('workspace.py', 'edit', 'tesis', '--layout', 'terminal', '4')
+        self.assertNotEqual(self.run_script('workspace.py', 'edit', 'tesis', '--panel-name',
+                                           'terminal', '1', 'evil\x1b]0;title', check=False).returncode, 0)
+        for index, (name, path) in enumerate(zip(names, paths), 1):
+            self.run_script('workspace.py', 'edit', 'tesis', '--panel-path', 'terminal', index, path)
+            self.run_script('workspace.py', 'edit', 'tesis', '--panel-name', 'terminal', index, name)
+        self.run_script('workspace.py', 'edit', 'tesis', '--mouse', 'on')
+        self.run_script('workspace.py', 'open', 'tesis', '--no-attach')
+        rows = self.tmux('list-panes', '-t', 'retro-tesis:terminal', '-F',
+                         '#{pane_left}\t#{pane_top}\t#{pane_current_path}\t#{@retro_panel_name}').splitlines()
+        visual = sorted((int(left), int(top), path, name) for left, top, path, name
+                        in (row.split('\t') for row in rows))
+        visual = sorted(visual, key=lambda row: (row[1], row[0]))
+        self.assertEqual([(row[2], row[3]) for row in visual], list(zip(map(str, paths), names)))
+        self.assertEqual(self.tmux('show-options', '-v', '-t', 'retro-tesis', 'mouse').strip(), 'on')
+        self.assertIn('Retro Workspace', self.tmux('show-options', '-gv', 'set-titles-string'))
+        border = self.tmux('show-options', '-gv', 'pane-border-format')
+        self.assertIn('@retro_panel_name', border)
+        first = self.tmux('list-panes', '-t', 'retro-tesis:terminal', '-F', '#{pane_id}').splitlines()[0]
+        self.assertEqual(self.tmux('display-message', '-p', '-t', first,
+                                   '#{?@retro_panel_name,#{@retro_panel_name},#{b:pane_current_path}}').strip(),
+                         'Frontend')
+        self.tmux('select-pane', '-t', first, '-T', 'fish changed this')
+        self.tmux('resize-pane', '-t', first, '-R', '5')
+        layout = self.tmux('display-message', '-p', '-t', 'retro-tesis:terminal', '#{window_layout}').strip()
+        self.run_script('workspace.py', 'save', 'tesis')
+        saved = json.loads((self.config / 'retro-terminal/workspaces.json').read_text())
+        self.assertEqual(saved['workspaces']['tesis']['windows'][0]['panel_names'], list(names))
+        self.assertEqual(saved['workspaces']['tesis']['windows'][0]['layout'], layout)
+        portable = self.base / 'thesis-portable.json'
+        self.run_script('workspace.py', 'export', portable)
+        self.assertNotIn('layout', json.loads(portable.read_text())['workspaces']['tesis']['windows'][0])
+        full_export = self.base / 'full-portable.json'
+        self.run_script('portable.py', 'export', full_export, '--include-workspace')
+        self.assertNotIn('layout', json.loads(full_export.read_text())['workspaces']['workspaces']['tesis']['windows'][0])
+        self.run_script('workspace.py', 'stop', 'tesis', '--yes')
+        self.run_script('workspace.py', 'open', 'tesis', '--no-attach')
+        self.assertEqual(self.tmux('display-message', '-p', '-t', 'retro-tesis:terminal',
+                                   '#{window_layout}').strip(), layout)
+        recreated = self.tmux('list-panes', '-t', 'retro-tesis:terminal', '-F',
+                              '#{pane_left}\t#{pane_top}\t#{@retro_panel_name}').splitlines()
+        self.assertEqual([row[2] for row in sorted(((int(left), int(top), name)
+                         for left, top, name in (row.split('\t') for row in recreated)),
+                         key=lambda row: (row[1], row[0]))], list(names))
 
     @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
     def test_tmux_create_reopen_layout_foreign_and_stop(self):

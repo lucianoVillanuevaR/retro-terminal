@@ -85,6 +85,9 @@ def export(target, include_workspace=False, include_paths=False):
         data['marks'] = {'format': 'retro-marks', 'version': 1,
                          'marks': marks['marks'] if include_paths else {key: None for key in marks['marks']}}
         data['workspaces'] = copy.deepcopy(spaces)
+        for item in data['workspaces']['workspaces'].values():
+            for window in item['windows']:
+                window.pop('layout', None)
         if not include_paths:
             for item in data['workspaces']['workspaces'].values():
                 item['path'] = None
@@ -113,6 +116,7 @@ def import_file(source, allow_absolute_paths=False):
                 holder[key] = workspace.imported_directory(path) if path is not None else None
             item['path'] = item['path'] or workspace.directory(os.getcwd())
             for window in item['windows']:
+                window.pop('layout', None)
                 for index, path in enumerate(window['panel_paths']):
                     if path is not None and Path(path).is_absolute() and not allow_absolute_paths:
                         raise ValueError('Las rutas absolutas requieren --allow-absolute-paths')

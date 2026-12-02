@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """On-demand Retro Experience CLI. Never reads terminal input."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import gzip
 import json
@@ -9,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -16,6 +16,7 @@ import time
 import tomllib
 import wave
 import array
+from dataclasses import dataclass
 
 import preferences
 
@@ -24,6 +25,15 @@ ASSETS = ROOT / 'assets/experience'
 SPEED = {'fast': 800, 'normal': 1400, 'cinematic': 2600}
 EVENTS = ('startup', 'navigation', 'confirm', 'error', 'complete', 'theme')
 STOP = False
+
+
+@dataclass(frozen=True)
+class Playback:
+    status: str
+    event: str
+    volume: int
+    backend: str = 'ninguno'
+    detail: str = ''
 
 
 def read(key, default):
@@ -152,38 +162,33 @@ def banner_text(kind):
     return f'RETRO TERMINAL  v{(ROOT / "VERSION").read_text().strip()} · SISTEMA PREPARADO'
 
 
-def sound(event, force=False):
+def play_sound(event, preview=False):
     if event not in EVENTS:
         raise ValueError('Evento desconocido')
-    if not force and (read('sound', 'off') != 'on' or read('sound_'+event, 'on') != 'on'):
-        return False
+    volume = int(read('sound_volume', '35'))
+    if not preview and read('sound', 'off') != 'on':
+        return Playback('disabled', event, volume, detail='Sonido general desactivado')
+    if not preview and read('sound_'+event, 'on') != 'on':
+        return Playback('disabled', event, volume, detail=f'Evento {event} desactivado')
+    if volume == 0:
+        return Playback('muted', event, volume)
     backends = [name for name in ('pw-play', 'paplay', 'aplay') if shutil.which(name)]
     if not backends:
-        print('No hay backend de audio (pw-play, paplay, aplay).', file=sys.stderr)
-        return False
+        return Playback('unavailable', event, volume, detail='Faltan pw-play, paplay y aplay')
     state = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'retro-terminal'
-    if state.is_symlink():
+    if state.parent.is_symlink() or state.is_symlink() or (state.exists() and not state.is_dir()):
         raise ValueError('Estado de audio enlazado inesperadamente')
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     state.chmod(0o700)
     descriptor = os.open(state / 'audio.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, 'r+b') as lock:
+        details = os.fstat(lock.fileno())
+        if not stat.S_ISREG(details.st_mode) or details.st_uid != os.getuid() or details.st_mode & 0o077:
+            raise ValueError('Bloqueo de audio inseguro')
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return False
-        lock.seek(0)
-        try:
-            last = float(lock.read().decode() or '0')
-        except ValueError:
-            last = 0
-        now = time.monotonic()
-        if now - last < .12:
-            return False
-        lock.seek(0); lock.truncate(); lock.write(str(now).encode()); lock.flush()
-        volume = int(read('sound_volume', '35')) / 100
-        if volume == 0:
-            return False
+            return Playback('busy', event, volume, detail='Otro efecto está reproduciéndose')
         source = ASSETS / f'{event}.wav'
         # Scale PCM ourselves: all supported backends then have the same reliable volume.
         with wave.open(str(source), 'rb') as wav:
@@ -191,21 +196,49 @@ def sound(event, force=False):
             samples = array.array('h')
             samples.frombytes(wav.readframes(params.nframes))
             if sys.byteorder != 'little': samples.byteswap()
-            data = array.array('h', (round(sample * volume) for sample in samples))
+            data = array.array('h', (round(sample * volume / 100) for sample in samples))
             if sys.byteorder != 'little': data.byteswap()
+        errors = []
         with tempfile.NamedTemporaryFile(suffix='.wav') as temp:
             with wave.open(temp.name, 'wb') as wav:
                 wav.setparams(params); wav.writeframes(data.tobytes())
             for backend in backends:
                 try:
                     result = subprocess.run([backend, temp.name], stdout=subprocess.DEVNULL,
-                                            stderr=subprocess.DEVNULL, timeout=3, check=False)
+                                            stderr=subprocess.PIPE, text=True, timeout=4, check=False,
+                                            env={**os.environ, 'RETRO_SOUND_EVENT': event})
                 except subprocess.TimeoutExpired:
+                    errors.append(f'{backend}: tiempo agotado')
+                    continue
+                except OSError as exc:
+                    errors.append(f'{backend}: {exc.strerror or type(exc).__name__}')
                     continue
                 if result.returncode == 0:
-                    return True
-    print('No se pudo reproducir con los backends disponibles.', file=sys.stderr)
-    return False
+                    return Playback('played', event, volume, backend)
+                reason = ''.join(ch if ch.isprintable() else ' ' for ch in result.stderr).strip()[:160]
+                errors.append(f'{backend}: código {result.returncode}' + (f' ({reason})' if reason else ''))
+    return Playback('failed', event, volume, backends[-1], '; '.join(errors))
+
+
+def sound(event, force=False):
+    """Compatibility for the audiovisual preview and existing callers."""
+    return play_sound(event, preview=force).status == 'played'
+
+
+def sound_diagnostic(result, preview=False):
+    labels = {'played': 'reproducción aceptada por el backend', 'disabled': 'audio desactivado',
+              'muted': 'volumen cero', 'unavailable': 'backend no disponible',
+              'busy': 'evento omitido por concurrencia', 'failed': 'fallo de reproducción'}
+    global_state = read('sound', 'off')
+    event_state = read('sound_' + result.event, 'on')
+    print(f'Evento: {result.event}')
+    print(f'Backend: {result.backend}')
+    print(f'Volumen efectivo: {result.volume}%')
+    print(f'Preferencias: sonido {global_state}; evento {event_state}' +
+          ('; previsualización sin cambios' if preview else ''))
+    print(f'Resultado: {labels[result.status]}')
+    if result.detail:
+        print(f'Motivo: {result.detail}')
 
 
 def main():
@@ -213,6 +246,7 @@ def main():
     parser.add_argument('command', choices=('animation', 'sound', 'banner', 'experience', 'notify'))
     parser.add_argument('args', nargs='*')
     parser.add_argument('--startup', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--preview', action='store_true', help='Probar audio sin modificar preferencias')
     args = parser.parse_args()
     values = args.args
     try:
@@ -234,14 +268,22 @@ def main():
             else: raise ValueError('Uso: retro-animation list|core|orbit|off|preview [core|orbit]|speed fast|normal|cinematic|duration MS')
         elif args.command == 'sound':
             action = values[0] if values else 'status'
-            if action in ('on', 'off'): preferences.write('sound', action)
+            if action in ('on', 'off') and len(values) == 1: preferences.write('sound', action)
             elif action == 'volume' and len(values) == 1: print(f'{read("sound_volume", "35")}%')
             elif action == 'volume' and len(values) == 2: preferences.write('sound_volume', values[1])
             elif action == 'event' and len(values) == 3 and values[1] in EVENTS: preferences.write('sound_'+values[1], values[2])
-            elif action == 'test': sound(values[1] if len(values) > 1 else 'startup', force=True)
-            elif action == 'play': sound(values[1] if len(values) > 1 else 'confirm')
-            elif action == 'status': print(f'Sonido: {read("sound", "off")}; volumen: {read("sound_volume", "35")}%')
-            else: raise ValueError('Uso: retro-sound on|off|volume 0-100|event EVENTO on|off|test [EVENTO]')
+            elif action == 'test' and len(values) <= 2:
+                result = play_sound(values[1] if len(values) > 1 else 'startup', preview=args.preview)
+                sound_diagnostic(result, preview=args.preview)
+                return {'played': 0, 'disabled': 2, 'muted': 3, 'unavailable': 4,
+                        'busy': 5, 'failed': 6}[result.status]
+            elif action == 'play' and len(values) <= 2:
+                result = play_sound(values[1] if len(values) > 1 else 'confirm')
+                return 1 if result.status in ('unavailable', 'failed') else 0
+            elif action == 'status' and len(values) == 1:
+                print(f'Sonido: {read("sound", "off")}; volumen: {read("sound_volume", "35")}%')
+                print('Eventos: ' + ', '.join(f'{event}={read("sound_" + event, "on")}' for event in EVENTS))
+            else: raise ValueError('Uso: retro-sound on|off|volume 0-100|event EVENTO on|off|test [EVENTO] [--preview]')
         elif args.command == 'banner':
             if len(values) != 1: raise ValueError('Uso: retro-banner retro|sevasto|minimal|off')
             preferences.write('banner', values[0])
@@ -258,35 +300,46 @@ def main():
                 if values[1:]:
                     raise ValueError('Uso: retro-experience preview [--startup]')
                 if allowed():
-                    with ThreadPoolExecutor(max_workers=1) as audio:
-                        playback = None
-                        def start_sound():
-                            nonlocal playback
-                            if read('sound', 'off') == 'on' and read('sound_startup', 'on') == 'on' and any(shutil.which(name) for name in ('pw-play', 'paplay', 'aplay')):
-                                playback = audio.submit(sound, 'startup')
-                        if kind != 'off':
-                            animate(kind, int(read('animation_duration', '1400')),
-                                    explain_small=not automatic, on_start=start_sound)
-                            if playback is None and not STOP:
-                                start_sound()
-                        else:
+                    started = False
+                    def start_sound():
+                        nonlocal started
+                        if started:
+                            return
+                        started = True
+                        if read('sound', 'off') == 'on' and read('sound_startup', 'on') == 'on':
+                            subprocess.Popen([sys.executable, str(Path(__file__)), 'sound', 'play', 'startup'],
+                                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                             stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+                    if kind != 'off':
+                        animate(kind, int(read('animation_duration', '1400')),
+                                explain_small=not automatic, on_start=start_sound)
+                        if not started and not STOP:
                             start_sound()
-                        if not STOP:
-                            text = banner_text(banner)
-                            if text:
-                                print(text)
-                        if playback is not None:
-                            playback.result()
+                    else:
+                        start_sound()
+                    if not STOP:
+                        text = banner_text(banner)
+                        if text:
+                            print(text)
             elif action == 'status': print(f'Experiencia: {read("experience", "off")}; animación: {read("animation", "core")}; bienvenida: {read("banner", "retro")}')
             else: raise ValueError('Uso: retro-experience preview|on|off')
         else:
             if len(values) == 2 and values[0] in ('on', 'off') and values[1].isdecimal():
-                preferences.write('notify', values[0]); preferences.write('notify_threshold', values[1])
-            elif len(values) == 1 and values[0] in ('on', 'off'): preferences.write('notify', values[0])
+                if not 5 <= int(values[1]) <= 3600:
+                    raise ValueError('Umbral inválido: usa entre 5 y 3600 segundos')
+                preferences.write('notify_threshold', values[1])
+                preferences.write('notify', values[0])
+                print(f'Notificaciones {"activadas" if values[0] == "on" else "desactivadas"}; umbral: {values[1]} segundos')
+            elif len(values) == 1 and values[0] in ('on', 'off'):
+                preferences.write('notify', values[0])
+                print(f'Notificaciones {"activadas" if values[0] == "on" else "desactivadas"}')
             else: raise ValueError('Uso: retro-notify on|off [umbral segundos]')
-    except (ValueError, OSError) as exc:
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        return 130
+    except (ValueError, OSError, wave.Error, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

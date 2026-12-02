@@ -146,7 +146,8 @@ with tempfile.TemporaryDirectory() as temp:
     backend_dir = Path(temp) / 'fake-audio'
     backend_dir.mkdir()
     backend = backend_dir / 'pw-play'
-    backend.write_text('#!/bin/sh\ndate +%s%N > "$RETRO_AUDIO_LOG"\n')
+    backend.write_text('#!/bin/sh\ndate +%s%N > "$RETRO_AUDIO_LOG"\n'
+                       'if [ -n "$RETRO_AUDIO_EVENTS" ]; then printf "%s\\n" "$RETRO_SOUND_EVENT" >> "$RETRO_AUDIO_EVENTS"; fi\n')
     backend.chmod(0o700)
     audio_log = Path(temp) / 'startup-time'
     sound_env = {'PATH': str(backend_dir) + os.pathsep + os.environ['PATH'],
@@ -163,6 +164,10 @@ with tempfile.TemporaryDirectory() as temp:
                                             extra_env={**sound_env, 'XDG_STATE_HOME': str(Path(temp) / f'state-{kind}-{banner}-{sound_state}')})
                 assert (b'\x1b[?25l' in output) == (kind != 'off'), (kind, banner, sound_state)
                 assert (b'SISTEMA PREPARADO' in output) == (banner != 'off'), (kind, banner, sound_state)
+                if sound_state == 'on':
+                    until = time.monotonic() + 2
+                    while not audio_log.exists() and time.monotonic() < until:
+                        time.sleep(.01)
                 assert audio_log.exists() == (sound_state == 'on'), (kind, banner, sound_state, output[-500:])
                 if audio_log.exists() and kind != 'off':
                     assert int(audio_log.read_text()) < ended - 50_000_000, (kind, banner)
@@ -183,13 +188,17 @@ with tempfile.TemporaryDirectory() as temp:
     preferences.write('experience', 'off')
     preferences.write('notify', 'on')
     preferences.write('notify_threshold', '5')
+    preferences.write('sound', 'on')
+    notify_events = Path(temp) / 'notify-events'
+    notify_env = {**env, **sound_env, 'RETRO_AUDIO_EVENTS': str(notify_events),
+                  'XDG_STATE_HOME': str(Path(temp) / 'notify-state')}
     master, slave = pty.openpty()
     notify_command = ['fish', '-i']
     def controlling_tty():
         os.setsid()
         fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
     process = subprocess.Popen(notify_command, stdin=slave, stdout=slave, stderr=slave,
-                               env=env, preexec_fn=controlling_tty)
+                               env=notify_env, preexec_fn=controlling_tty)
     os.close(slave)
     output = bytearray()
     query_tail = bytearray()
@@ -222,16 +231,24 @@ with tempfile.TemporaryDirectory() as temp:
         run_line(b'echo RETRO_READY', b'RETRO_READY\r\n', 4)
         run_line(b'sh -c "sleep 5.1; exit 7"', b'Tarea fallida', 8)
         run_line(b'echo RETRO_STATUS:$status', b'RETRO_STATUS:7\r\n', 4)
+        run_line(b'sleep 6; and false', b'Tarea fallida', 9)
+        run_line(b'echo RETRO_AND_STATUS:$status', b'RETRO_AND_STATUS:1\r\n', 4)
         run_line(b'sleep 5.1', b'Tarea terminada', 8)
         run_line(b'echo RETRO_SUCCESS:$status', b'RETRO_SUCCESS:0\r\n', 4)
-        os.write(master, b'exit\n')
+        canceled_start = len(output)
+        os.write(master, b'sleep 6\n')
+        time.sleep(.5)
+        os.write(master, b'\x03')
+        await_output(b'\x1b[?2004h', 4, canceled_start)
+        assert b'Tarea fallida' not in output[canceled_start:] and b'Tarea terminada' not in output[canceled_start:]
+        os.write(master, b'exit 0\n')
         until = time.monotonic() + 3
         while process.poll() is None and time.monotonic() < until:
             readable, _, _ = select.select([master], [], [], .1)
             if readable:
                 try: output.extend(os.read(master, 65536))
                 except OSError: break
-        assert process.poll() == 0, f'Fish did not exit; output: {output[-2000:]!r}'
+        assert process.wait(timeout=3) == 0, f'Fish did not exit; output: {output[-2000:]!r}'
     finally:
         try: foreground = os.tcgetpgrp(master)
         except OSError: foreground = None
@@ -250,7 +267,12 @@ with tempfile.TemporaryDirectory() as temp:
                 except ProcessLookupError: pass
                 process.wait(timeout=2)
     assert b'RETRO_STATUS:7' in output, output[-1000:]
-    assert output.count(b'Tarea fallida') == 1, output[-1000:]
+    assert b'RETRO_AND_STATUS:1' in output, output[-1000:]
+    assert output.count(b'Tarea fallida') == 2, output[-1000:]
     assert b'RETRO_SUCCESS:0' in output, output[-1000:]
     assert output.count(b'Tarea terminada') == 1, output[-1000:]
+    until = time.monotonic() + 2
+    while (not notify_events.exists() or len(notify_events.read_text().splitlines()) < 3) and time.monotonic() < until:
+        time.sleep(.02)
+    assert notify_events.read_text().splitlines() == ['error', 'error', 'complete']
     print('Retro Experience: activos, preferencias y TTY OK')

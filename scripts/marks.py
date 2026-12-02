@@ -123,11 +123,13 @@ def main():
                 raise ValueError('Marcador inexistente')
             del marks[name]
         store.write_file(store.MARKS, data)
-    except (EOFError, KeyboardInterrupt):
+    except KeyboardInterrupt:
+        return 130
+    except EOFError:
         return
     except (ValueError, OSError, UnicodeError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

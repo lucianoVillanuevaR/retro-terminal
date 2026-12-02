@@ -1,0 +1,57 @@
+# Generated from Retro Amber palette.toml
+add_newline = false
+format = "${env_var.RETRO_SHORT_PWD}$git_branch$git_status$status\n[└─](#AA926C)$character"
+command_timeout = 500
+
+[custom.ssh]
+when = 'test -n "$SSH_CONNECTION"'
+format = '[ssh ](#E2B86B)'
+
+[username]
+show_always = true
+format = '[$user](#E0CAA0)'
+
+[hostname]
+ssh_only = false
+format = '[$hostname](#AA926C)'
+
+[directory]
+style = 'bold #C1BA91'
+truncation_length = 1
+truncate_to_repo = false
+truncation_symbol = '…/'
+format = '[$path]($style) '
+
+[git_branch]
+truncation_length = 12
+truncation_symbol = '…'
+symbol = 'git:'
+style = '#C0A0A4'
+format = '[$symbol$branch]($style) '
+
+[git_status]
+style = '#E2B86B'
+format = '([$conflicted$modified$staged]($style) )'
+
+[python]
+format = '[py:$virtualenv](#B8C590) '
+
+[nodejs]
+format = '[node:$version](#B8C590) '
+detect_extensions = ['js', 'cjs', 'mjs', 'ts', 'jsx', 'tsx']
+detect_files = ['package.json', '.node-version', '.nvmrc']
+
+[cmd_duration]
+min_time = 2000
+format = '[$duration](#AA926C) '
+
+[status]
+disabled = false
+format = '[exit:$status](#CC8975) '
+
+[character]
+success_symbol = '[>](#B8C590 bold) '
+error_symbol = '[>](#CC8975 bold) '
+
+[env_var.RETRO_SHORT_PWD]
+format = '[$env_value](#C1BA91 bold) '

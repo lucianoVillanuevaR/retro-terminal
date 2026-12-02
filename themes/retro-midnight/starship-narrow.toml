@@ -1,0 +1,57 @@
+# Generated from Retro Midnight palette.toml
+add_newline = false
+format = "${env_var.RETRO_SHORT_PWD}$git_branch$git_status$status\n[└─](#8F9EAD)$character"
+command_timeout = 500
+
+[custom.ssh]
+when = 'test -n "$SSH_CONNECTION"'
+format = '[ssh ](#CDBB8C)'
+
+[username]
+show_always = true
+format = '[$user](#CDD5DC)'
+
+[hostname]
+ssh_only = false
+format = '[$hostname](#8F9EAD)'
+
+[directory]
+style = 'bold #93BBC4'
+truncation_length = 1
+truncate_to_repo = false
+truncation_symbol = '…/'
+format = '[$path]($style) '
+
+[git_branch]
+truncation_length = 12
+truncation_symbol = '…'
+symbol = 'git:'
+style = '#B3A0C3'
+format = '[$symbol$branch]($style) '
+
+[git_status]
+style = '#CDBB8C'
+format = '([$conflicted$modified$staged]($style) )'
+
+[python]
+format = '[py:$virtualenv](#9DBDAA) '
+
+[nodejs]
+format = '[node:$version](#9DBDAA) '
+detect_extensions = ['js', 'cjs', 'mjs', 'ts', 'jsx', 'tsx']
+detect_files = ['package.json', '.node-version', '.nvmrc']
+
+[cmd_duration]
+min_time = 2000
+format = '[$duration](#8F9EAD) '
+
+[status]
+disabled = false
+format = '[exit:$status](#C88A86) '
+
+[character]
+success_symbol = '[>](#9DBDAA bold) '
+error_symbol = '[>](#C88A86 bold) '
+
+[env_var.RETRO_SHORT_PWD]
+format = '[$env_value](#93BBC4 bold) '

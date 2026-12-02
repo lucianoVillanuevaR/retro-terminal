@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Tmux workspaces in a private server; definitions never contain commands."""
 import argparse
+from contextlib import contextmanager
 import copy
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +26,9 @@ TEMPLATES = {
 
 def portable_data(data, include_paths=False):
     exported = copy.deepcopy(data)
+    for item in exported['workspaces'].values():
+        for window in item['windows']:
+            window.pop('layout', None)  # Tmux 3.8 JSON geometry is not portable to older Tmux.
     if not include_paths:
         for item in exported['workspaces'].values():
             item['path'] = None
@@ -88,6 +93,65 @@ def fish():
     return command
 
 
+@contextmanager
+def konsole_tab_title():
+    """Show Tmux's OSC title in this Konsole tab, then restore its prior format."""
+    service = os.environ.get('KONSOLE_DBUS_SERVICE', '')
+    session_path = os.environ.get('KONSOLE_DBUS_SESSION', '')
+    qdbus = shutil.which('qdbus6') or shutil.which('qdbus')
+    if not (os.environ.get('KONSOLE_VERSION') and qdbus and
+            re.fullmatch(r':1\.[0-9]+', service) and
+            re.fullmatch(r'/Sessions/[0-9]+', session_path)):
+        yield
+        return
+    command = [qdbus, service, session_path, 'org.kde.konsole.Session.']
+    try:
+        previous = subprocess.run([*command[:3], command[3] + 'tabTitleFormat', '0'],
+                                  capture_output=True, text=True, timeout=2, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        yield
+        return
+    title_format = previous.stdout.rstrip('\n')
+    if previous.returncode or len(title_format) > 120 or any(ord(char) < 32 for char in title_format):
+        yield
+        return
+    if title_format == '%w':
+        yield
+        return
+    setter = [*command[:3], command[3] + 'setTabTitleFormat', '0']
+    try:
+        changed = subprocess.run([*setter, '%w'], capture_output=True,
+                                 timeout=2, check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        changed = False
+    try:
+        yield
+    finally:
+        if changed:
+            try:
+                subprocess.run([*setter, title_format], capture_output=True,
+                               timeout=2, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+
+def visual_panes(wid):
+    """Return pane IDs in visual order, independent of tmux's pane indices."""
+    rows = tmux('list-panes', '-t', wid, '-F',
+                '#{pane_id}\t#{pane_left}\t#{pane_top}\t#{pane_width}\t#{pane_height}').stdout.splitlines()
+    panes = [(pane, int(left), int(top), int(width), int(height))
+             for pane, left, top, width, height in (row.split('\t') for row in rows)]
+    if len(panes) == 4:
+        lefts = sorted({pane[1] for pane in panes})
+        tops = sorted({pane[2] for pane in panes})
+        if len(lefts) != 2 or len(tops) != 2 or {(p[1], p[2]) for p in panes} != {
+                (left, top) for left in lefts for top in tops}:
+            raise ValueError('La distribución no es una cuadrícula de cuatro paneles; no se puede guardar fielmente')
+    elif len(panes) == 2 and len({pane[2] for pane in panes}) != 1:
+        raise ValueError('La distribución de dos paneles debe ser horizontal para guardarse')
+    return [pane[0] for pane in sorted(panes, key=lambda pane: (pane[2], pane[1]))]
+
+
 def configure(name, item):
     """Create a private session once; reopens never duplicate windows or panes."""
     if not shutil.which('tmux'):
@@ -104,6 +168,11 @@ def configure(name, item):
          startup=True)
     try:
         tmux('set-option', '-t', target, '@retro_workspace', '1')
+        tmux('set-option', '-t', target, '@retro_workspace_name', name)
+        tmux('set-option', '-g', 'set-titles', 'on')
+        tmux('set-option', '-g', 'set-titles-string', 'Retro Workspace — #{@retro_workspace_name}')
+        tmux('set-option', '-g', 'automatic-rename', 'off')
+        tmux('set-option', '-g', 'allow-rename', 'off')
         tmux('set-environment', '-t', target, 'RETRO_WORKSPACE_PANEL', '1')
         tmux('set-option', '-t', target, 'default-shell', shell)
         tmux('set-option', '-t', target, 'mouse', 'on' if item['mouse'] else 'off')
@@ -115,14 +184,23 @@ def configure(name, item):
                 tmux('new-window', '-d', '-t', target, '-c', panel_path(window, 0), '-n', window['name'], shell)
             rows = tmux('list-windows', '-t', target, '-F', '#{window_id}\t#{window_name}').stdout.splitlines()
             wid = next(row.split('\t', 1)[0] for row in rows if row.split('\t', 1)[1] == window['name'])
-            for index in range(1, window['panes']):
-                tmux('split-window', '-d', '-t', wid, '-c', panel_path(window, index), shell)
+            first = tmux('list-panes', '-t', wid, '-F', '#{pane_id}').stdout.splitlines()[0]
+            panes = [first]
             if window['panes'] > 1:
-                tmux('select-layout', '-t', wid, 'even-horizontal' if window['panes'] == 2 else 'tiled')
-            panes = tmux('list-panes', '-t', wid, '-F', '#{pane_id}').stdout.splitlines()
+                panes.append(tmux('split-window', '-d', '-h', '-P', '-F', '#{pane_id}', '-t', first,
+                                  '-c', panel_path(window, 1), shell).stdout.strip())
+            if window['panes'] == 4:
+                panes.append(tmux('split-window', '-d', '-v', '-P', '-F', '#{pane_id}', '-t', first,
+                                  '-c', panel_path(window, 2), shell).stdout.strip())
+                panes.append(tmux('split-window', '-d', '-v', '-P', '-F', '#{pane_id}', '-t', panes[1],
+                                  '-c', panel_path(window, 3), shell).stdout.strip())
+            if window.get('layout'):
+                tmux('select-layout', '-t', wid, window['layout'])
+                if visual_panes(wid) != panes:
+                    raise ValueError('La distribución guardada alteró el orden de paneles')
             for index, pane in enumerate(panes):
                 if window['panel_names'][index]:
-                    tmux('select-pane', '-t', pane, '-T', window['panel_names'][index])
+                    tmux('set-option', '-p', '-t', pane, '@retro_panel_name', window['panel_names'][index])
             tmux('select-pane', '-t', panes[window['active_pane']])
         tmux('select-window', '-t', f'{target}:{item["active_window"]}')
     except Exception:
@@ -140,7 +218,8 @@ def attach(name, no_attach=False):
             tmux('switch-client', '-t', session(name), capture=False)
             return
         raise ValueError('Ya estás dentro de otro Tmux; sal con detach antes de abrir este espacio')
-    tmux('attach-session', '-t', session(name), capture=False)
+    with konsole_tab_title():
+        tmux('attach-session', '-t', session(name), capture=False)
 
 
 def edit(item, args):
@@ -184,6 +263,7 @@ def edit(item, args):
         if not matched or count not in ('1', '2', '4'):
             raise ValueError('Ventana o distribución inválida')
         matched['panes'] = int(count)
+        matched.pop('layout', None)
         matched['panel_paths'] = (matched['panel_paths'] + [None] * int(count))[:int(count)]
         matched['panel_names'] = (matched['panel_names'] + [None] * int(count))[:int(count)]
         matched['active_pane'] = min(matched['active_pane'], int(count) - 1)
@@ -279,7 +359,10 @@ def save(name, data):
     for index, row in enumerate(rows):
         wid, title, selected = row.split('\t')
         store.check_name(title, window=True)
-        pane_rows = tmux('list-panes', '-t', wid, '-F', '#{pane_current_path}\t#{pane_title}\t#{pane_active}').stdout.splitlines()
+        panes = visual_panes(wid)
+        pane_rows = [tmux('display-message', '-p', '-t', pane,
+                          '#{pane_current_path}\t#{@retro_panel_name}\t#{pane_active}').stdout.strip()
+                     for pane in panes]
         if len(pane_rows) not in (1, 2, 4):
             raise ValueError(f'Distribución de {title} no compatible: se admiten 1, 2 o 4 paneles')
         paths, names, active_pane = [], [], 0
@@ -290,7 +373,8 @@ def save(name, data):
             if pane_selected == '1':
                 active_pane = pane_index
         windows.append({'name': title, 'panes': len(paths), 'path': None,
-                        'panel_paths': paths, 'panel_names': names, 'active_pane': active_pane})
+                        'panel_paths': paths, 'panel_names': names, 'active_pane': active_pane,
+                        'layout': tmux('display-message', '-p', '-t', wid, '#{window_layout}').stdout.strip()})
         if selected == '1':
             active_window = index
     if not 1 <= len(windows) <= 12:
@@ -389,6 +473,7 @@ def main():
                 for window in item['windows']:
                     window['panel_paths'] = [imported_path(path, args.allow_absolute_paths) if path else None
                                              for path in window['panel_paths']]
+                    window.pop('layout', None)
                 if key in items and items[key] != item:
                     raise ValueError(f'Espacio existente distinto: {key}')
             items.update(imported['workspaces'])
@@ -438,6 +523,7 @@ def main():
                 raise ValueError('Nombre ocupado')
             if active(name):
                 tmux('rename-session', '-t', session(name), session(args.value))
+                tmux('set-option', '-t', session(args.value), '@retro_workspace_name', args.value)
             items[args.value] = items.pop(name)
         elif action == 'edit':
             if not any((args.path, args.add_window, args.remove_window, args.rename_window, args.move_window,
@@ -449,11 +535,14 @@ def main():
                     return
             edit(items[name], args)
         store.write_file(store.WORKSPACES, data)
-    except (EOFError, KeyboardInterrupt):
+    except KeyboardInterrupt:
+        return 130
+    except EOFError:
         return
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

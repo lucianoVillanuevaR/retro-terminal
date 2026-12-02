@@ -8,7 +8,11 @@ end
 set -l config_home "$HOME/.config"
 set -q XDG_CONFIG_HOME; and set config_home "$XDG_CONFIG_HOME"
 set -l prefs "$config_home/retro-terminal/preferences"
-if not set -q RETRO_WORKSPACE_PANEL; and test -r "$prefs/experience"; and test (string trim -- (cat "$prefs/experience")) = on
+set -l experience_state off
+if test -r "$prefs/experience"
+    read experience_state < "$prefs/experience"
+end
+if not set -q RETRO_WORKSPACE_PANEL; and test "$experience_state" = on
     if not set -q RETRO_EXPERIENCE_SEEN; or test "$RETRO_EXPERIENCE_SEEN" != (tty)
         set -gx RETRO_EXPERIENCE_SEEN (tty)
         retro-experience preview --startup
@@ -23,24 +27,35 @@ function __retro_experience_postexec --on-event fish_postexec
     set -l config_home "$HOME/.config"
     set -q XDG_CONFIG_HOME; and set config_home "$XDG_CONFIG_HOME"
     set -l prefs "$config_home/retro-terminal/preferences"
-    if not test -r "$prefs/notify"; or not test (string trim -- (cat "$prefs/notify")) = on
+    set -l notify_state off
+    if test -r "$prefs/notify"
+        read notify_state < "$prefs/notify"
+    end
+    if test "$notify_state" != on
         return
+    end
+    if test "$result" -eq 130
+        return $result
     end
     set -l threshold 30
     if test -r "$prefs/notify_threshold"
         read threshold < "$prefs/notify_threshold"
     end
-    if test "$CMD_DURATION" -lt (math "$threshold * 1000")
+    if not string match -rq '^[0-9]+$' -- "$CMD_DURATION"; or test "$CMD_DURATION" -lt (math "$threshold * 1000")
         return
+    end
+    set -l sound_state off
+    if test -r "$prefs/sound"
+        read sound_state < "$prefs/sound"
     end
     if test $result -eq 0
         printf '\nTarea terminada (%ss).\n' (math -s0 "$CMD_DURATION / 1000")
-        if test -r "$prefs/sound"; and test (string trim -- (cat "$prefs/sound")) = on
+        if test "$sound_state" = on
             retro-sound play complete >/dev/null 2>&1 &
         end
     else
         printf '\nTarea fallida (%ss, código %s).\n' (math -s0 "$CMD_DURATION / 1000") $result
-        if test -r "$prefs/sound"; and test (string trim -- (cat "$prefs/sound")) = on
+        if test "$sound_state" = on
             retro-sound play error >/dev/null 2>&1 &
         end
     end

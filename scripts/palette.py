@@ -26,7 +26,7 @@ COMMANDS = (
     ('sound', 'Sonidos', 'Eventos electrónicos originales'),
     ('banner', 'Bienvenida', 'Estilo retro, sevasto o minimal'),
     ('notify', 'Notificaciones', 'Avisos de tareas largas'),
-    ('workspace', 'Espacios', 'Sesiones Tmux y distribuciones de paneles'),
+    ('workspace', 'Retro Workspace', 'Sesiones Tmux y distribuciones de paneles'),
     ('mark', 'Marcadores', 'Guardar rutas frecuentes'),
     ('jump', 'Ir a marcador', 'Cambiar el directorio de Fish'),
     ('search-files', 'Buscar archivos', 'Abrir un archivo del proyecto'),
@@ -38,14 +38,14 @@ COMMANDS = (
 )
 
 CATEGORIES = (
-    ('workspace', '01. Workspace', 'Sesiones, distribución y paneles', ('workspace', 'tmux')),
-    ('projects', '02. Projects', 'Marcadores y directorios', ('mark', 'jump')),
-    ('search', '03. Search', 'Archivos, carpetas y contenido', ('search-files', 'search-dirs', 'search-content')),
-    ('appearance', '04. Appearance', 'Temas, prompt y ajustes', ('settings', 'theme', 'profile')),
-    ('experience', '05. Experience', 'Animación, sonido y bienvenida', ('experience', 'animation', 'sound', 'banner', 'notify')),
-    ('tools', '06. Tools & Modules', 'Herramientas opcionales', ('module', 'clipboard', 'copy', 'paste')),
-    ('system', '07. System', 'Información, diagnóstico y actualización', ('info', 'doctor', 'update', 'benchmark', 'help')),
-    ('backup', '08. Backup & Restore', 'Respaldos e intercambio', ('backup', 'restore', 'export', 'import')),
+    ('workspace', '01. Retro Workspace', 'Sesiones, distribución y paneles', ('workspace',)),
+    ('projects', '02. Proyectos', 'Marcadores y directorios', ('mark', 'jump')),
+    ('search', '03. Búsqueda', 'Archivos, carpetas y contenido', ('search-files', 'search-dirs', 'search-content')),
+    ('appearance', '04. Apariencia', 'Temas, prompt y ajustes', ('settings', 'theme', 'profile')),
+    ('experience', '05. Retro Experience', 'Galería, animación y sonido', ('experience', 'animation', 'sound', 'banner', 'notify')),
+    ('tools', '06. Herramientas y módulos', 'Herramientas opcionales', ('module', 'clipboard', 'copy', 'paste')),
+    ('system', '07. Sistema', 'Información, diagnóstico y actualización', ('info', 'doctor', 'update', 'benchmark', 'help')),
+    ('backup', '08. Respaldos y datos', 'Respaldos e intercambio', ('backup', 'restore', 'export', 'import')),
 )
 
 
@@ -91,10 +91,25 @@ def control_center():
             return selected
 
 
+def navigate(category=None, selected=None):
+    """Return one navigation step; Fish owns the menu stack while tools run."""
+    if not category:
+        return ui.select([(key, label, description) for key, label, description, _ in CATEGORIES],
+                         'Retro Control Center', selected_key=selected, escape='salir')
+    catalog = {entry[0]: entry for entry in entries()}
+    _, label, _, commands = next(row for row in CATEGORIES if row[0] == category)
+    options = [(key, catalog[key][1], catalog[key][2]) for key in commands if key in catalog]
+    if category == 'tools':
+        options += [entry for entry in entries() if entry[0] not in catalog]
+    return ui.select([('back', 'Volver', 'Menú principal'), *options], label,
+                     selected_key=selected, escape='volver')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('list', 'search', 'choose'))
+    parser.add_argument('action', choices=('list', 'search', 'choose', 'navigate'))
     parser.add_argument('term', nargs='?')
+    parser.add_argument('selected', nargs='?')
     args = parser.parse_args()
     try:
         if args.action == 'list':
@@ -103,13 +118,19 @@ def main():
             if not args.term:
                 raise ValueError('Indica un término de búsqueda')
             display(search(args.term), sys.stdout)
+        elif args.action == 'navigate':
+            chosen = navigate(args.term, args.selected)
+            if chosen:
+                print(chosen)
         else:
             chosen = choose(search(args.term)) if args.term else control_center()
             if chosen:
                 print(chosen)
+    except KeyboardInterrupt:
+        return 130
     except ValueError as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

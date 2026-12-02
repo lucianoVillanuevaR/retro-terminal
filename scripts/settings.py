@@ -35,7 +35,7 @@ MENU = (
     ('16', 'Módulos opcionales', 'Consultar y habilitar integraciones'),
     ('17', 'Retro Experience', 'Animación, sonido y notificaciones'),
     ('18', 'Terminal predeterminada', 'Elegir un emulador compatible con el escritorio'),
-    ('19', 'Espacios de trabajo', 'Sesiones Tmux bajo demanda'),
+    ('19', 'Retro Workspace', 'Sesiones Tmux bajo demanda'),
     ('20', 'Marcadores', 'Directorios frecuentes'),
     ('21', 'Búsqueda', 'Archivos y contenido local'),
     ('22', 'Portapapeles', 'Detectar backend local'),
@@ -43,6 +43,15 @@ MENU = (
     ('24', 'Vista previa de prompt', 'Formato estándar o compacto'),
     ('25', 'Restaurar apariencia', 'Valores visuales predeterminados'),
     ('26', 'Forma del cursor', 'Kitty: block, beam o underline'),
+)
+CATEGORIES = (
+    ('appearance', '01. Apariencia', ('1', '2', '3', '4', '13', '23', '25', '26')),
+    ('prompt', '02. Prompt', ('5', '24')),
+    ('experience', '03. Experiencia audiovisual', ('17',)),
+    ('terminal', '04. Integración con terminales', ('7', '18')),
+    ('productivity', '05. Productividad', ('6', '12', '16', '19', '20', '21', '22')),
+    ('system', '06. Sistema', ('8', '9')),
+    ('data', '07. Respaldos y datos', ('10', '11', '14', '15')),
 )
 EXPERIENCE_OPTIONS = (
     ('experience', 'Inicio audiovisual', 'on/off'),
@@ -61,7 +70,10 @@ EXPERIENCE_KEYS = {key for key, _, _ in EXPERIENCE_OPTIONS}
 
 
 def run(*args):
-    subprocess.run([str(arg) for arg in args], check=True)
+    result = subprocess.run([str(arg) for arg in args], check=False)
+    if result.returncode == 130:
+        raise KeyboardInterrupt
+    result.check_returncode()
 
 
 def active_emulator():
@@ -105,6 +117,8 @@ def set_value(key, value, replace=False):
     else:
         raise ValueError('Ajuste desconocido')
     print(f'Ajuste aplicado: {key} = {value}')
+    if key != 'theme':
+        ui.play_event('confirm')
 
 
 def show():
@@ -122,23 +136,44 @@ def show():
     print(f'Marcadores: {len(workspace_store.load_marks()["marks"])}; espacios: {len(workspace_store.load_workspaces()["workspaces"])}')
 
 
-def choose():
-    return ui.select(MENU, 'Retro Terminal / Preferencias', stream=sys.stdout)
+def choose(selected_category=None, selected_option=None):
+    catalog = {entry[0]: entry for entry in MENU}
+    while True:
+        category = ui.select([(key, label, f'{len(options)} opción' + ('es' if len(options) != 1 else ''))
+                              for key, label, options in CATEGORIES],
+                             'Retro Settings / Categorías', stream=sys.stdout,
+                             selected_key=selected_category, escape='salir')
+        if category is None:
+            return None, selected_category
+        _, label, options = next(row for row in CATEGORIES if row[0] == category)
+        entries = []
+        for key in options:
+            _, title, description = catalog[key]
+            preference = {'1': 'theme', '2': 'opacity', '3': 'font', '4': 'font_size',
+                          '5': 'prompt', '7': 'emulator', '12': 'profile', '26': 'cursor_shape'}.get(key)
+            state = f'Actual: {preferences.read(preference, "predeterminado")}' if preference else description
+            entries.append((key, title, state))
+        selected = ui.select(entries, f'Retro Settings / {label}', stream=sys.stdout,
+                             selected_key=selected_option if category == selected_category else None)
+        if selected is not None:
+            return selected, category
+        selected_category = category
 
 
 def confirm(message):
     accepted = input(f'{message} [s/N]: ').strip().casefold() == 's'
-    if accepted:
-        ui.play_event('confirm')
     return accepted
 
 
 def menu():
+    selected_category = None
+    selected_option = None
     while True:
         try:
-            choice = choose()
+            choice, selected_category = choose(selected_category, selected_option)
             if choice is None:
                 return
+            selected_option = choice
             if choice == '1':
                 run(sys.executable, SCRIPTS / 'theme.py', 'list')
                 value = input('Tema (Enter para cancelar): ').strip()
@@ -169,7 +204,7 @@ def menu():
                 for name, command in EMULATORS.items():
                     print(f'{name}: {"instalado" if command and shutil.which(command) else "sin emulador" if name == "none" else "no instalado"}')
                 value = input('Emulador (Enter para cancelar): ').strip()
-                if value:
+                if value and confirm(f'Aplicar integración {value}?'):
                     set_value('emulator', value)
             elif choice == '8':
                 run(SCRIPTS / 'update.sh', '--check')
@@ -187,7 +222,7 @@ def menu():
             elif choice == '12':
                 run(sys.executable, SCRIPTS / 'profile.py', 'list')
                 value = input('Perfil [developer/minimal/system/classic, Enter para cancelar]: ').strip()
-                if value:
+                if value and confirm(f'Aplicar perfil {value}?'):
                     set_value('profile', value)
             elif choice == '13':
                 run(sys.executable, SCRIPTS / 'theme.py', 'list')
@@ -198,7 +233,8 @@ def menu():
                           'export': ('Nombre', 'Archivo'), 'reset': ('Nombre',)}
                 if action in fields:
                     values = [input(f'{label} (Enter para cancelar): ').strip() for label in fields[action]]
-                    if all(values) and (action != 'reset' or confirm(f'Eliminar el tema personal {values[0]}?')):
+                    if all(values) and (action in ('preview', 'validate', 'export') or
+                                        confirm(f'Aplicar {action} al tema {values[0]}?')):
                         run(sys.executable, SCRIPTS / 'theme.py', action, *values)
             elif choice == '14':
                 value = input('Archivo de destino (Enter para cancelar): ').strip()
@@ -218,13 +254,15 @@ def menu():
                         if not confirm('Instalar con el gestor local y sudo?'):
                             continue
                         run(sys.executable, SCRIPTS / 'modules.py', 'install', name, '--yes')
-                    else:
+                    elif action in ('enable', 'disable') and confirm(f'Aplicar {action} al módulo {name}?'):
+                        run(sys.executable, SCRIPTS / 'modules.py', action, name)
+                    elif action in ('status', 'deps'):
                         run(sys.executable, SCRIPTS / 'modules.py', action, name)
             elif choice == '17':
                 run(sys.executable, SCRIPTS / 'experience.py', 'experience', 'gallery')
             elif choice == '18':
                 value = input('Terminal predeterminada [kitty/konsole/xfce/alacritty/ghostty/wezterm, Enter para cancelar]: ').strip()
-                if value:
+                if value and confirm(f'Establecer {value} como terminal predeterminada?'):
                     set_value('default-terminal', value)
             elif choice == '19':
                 run(sys.executable, SCRIPTS / 'workspace.py')
@@ -256,6 +294,7 @@ def menu():
                         preferences.delete(key)
                     preferences.render_existing()
                     print('Apariencia predeterminada restaurada')
+                    ui.play_event('confirm')
             elif choice == '26':
                 if active_emulator() != 'kitty':
                     print(f'Forma del cursor no disponible en {active_emulator()}; esta integración solo superpone opciones verificadas')
@@ -265,11 +304,12 @@ def menu():
                     set_value('cursor-shape', value)
             else:
                 print('Opción inválida')
-        except (ValueError, subprocess.CalledProcessError, EOFError, KeyboardInterrupt) as exc:
-            if isinstance(exc, (EOFError, KeyboardInterrupt)):
+        except (ValueError, subprocess.CalledProcessError, EOFError) as exc:
+            if isinstance(exc, EOFError):
                 print(file=sys.stderr)
                 return
             print(f'Error: {exc}', file=sys.stderr)
+            ui.play_event('error')
 
 
 def main():
@@ -306,9 +346,13 @@ def main():
             run(sys.executable, SCRIPTS / 'clipboard.py', *args.clipboard)
         else:
             menu()
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        return 130
     except (ValueError, subprocess.CalledProcessError) as exc:
+        ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

@@ -44,6 +44,8 @@ if command -v starship >/dev/null; then
     for theme in dark amber forest midnight; do
         STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship.toml" starship explain >/dev/null
         STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship-compact.toml" starship explain >/dev/null
+        STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship-narrow.toml" starship explain >/dev/null
+        STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship-compact-narrow.toml" starship explain >/dev/null
     done
     prompt=$(STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
     [[ $prompt != *'.ssh_symbol'* ]] || { echo 'Prompt Starship contiene módulo literal' >&2; exit 1; }
@@ -53,7 +55,7 @@ if command -v starship >/dev/null; then
 import os,re,subprocess
 from pathlib import Path
 for theme in ('dark','amber','forest','midnight'):
-    for name in ('starship.toml','starship-compact.toml'):
+    for name in ('starship.toml','starship-compact.toml','starship-narrow.toml','starship-compact-narrow.toml'):
         env={**os.environ,'STARSHIP_CONFIG':str((Path.cwd()/f'themes/retro-{theme}/{name}').resolve())}
         output=subprocess.check_output(['starship','prompt'],env=env,text=True)
         plain=re.sub(r'\x1b\[[0-9;]*[A-Za-z]','',output)

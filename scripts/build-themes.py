@@ -145,6 +145,14 @@ error_symbol = '[>]({red} bold) '
 '''
     compact_format = f'format = "$directory$git_branch$git_status$python$nodejs$cmd_duration$status\\n[└─]({dim})$character"'
     compact = re.sub(r'^format = ".*"$', lambda _: compact_format, starship, count=1, flags=re.M)
+    narrow_format = f'format = "${{env_var.RETRO_SHORT_PWD}}$git_branch$git_status$status\\n[└─]({dim})$character"'
+    narrow = re.sub(r'^format = ".*"$', lambda _: narrow_format, starship, count=1, flags=re.M)
+    narrow = narrow.replace('truncation_length = 3', 'truncation_length = 1')
+    narrow = narrow.replace('truncate_to_repo = true', "truncate_to_repo = false\ntruncation_symbol = '…/'")
+    narrow = narrow.replace('[git_branch]\n', "[git_branch]\ntruncation_length = 12\ntruncation_symbol = '…'\n")
+    narrow = narrow.replace('$all_status$ahead_behind', '$conflicted$modified$staged')
+    narrow += f"\n[env_var.RETRO_SHORT_PWD]\nformat = '[$env_value]({cyan} bold) '\n"
+    compact_narrow = narrow.replace('$git_branch$git_status$status', '$git_branch$status', 1)
     btop_map = dict(main_bg=bg, main_fg=fg, title=yellow, hi_fg=green,
                     selected_bg=alt, selected_fg=bright, inactive_fg=dim,
                     graph_text=cyan, meter_bg=alt, proc_misc=magenta,
@@ -205,7 +213,7 @@ set -g status-style 'bg={alt},fg={fg}'
 set -g status-left-length 32
 set -g status-right-length 16
 set -g status-left '#[fg={yellow},bold] Retro Workspace: #S #[default]'
-set -g status-right '#[fg={dim}]#{{pane_title}} '
+set -g status-right '#[fg={dim}]#{{?@retro_panel_name,#{{@retro_panel_name}},#{{b:pane_current_path}}}} '
 set -g window-status-format '#[fg={dim}] #I:#W#{{?window_activity_flag,*,}} '
 set -g window-status-current-format '#[fg={green},bold] #I:#W#{{?window_activity_flag,*,}} '
 set -g window-status-current-style 'fg={green},bold'
@@ -214,7 +222,7 @@ set -g monitor-activity on
 set -g visual-activity off
 set -g pane-border-style 'fg={muted}'
 set -g pane-active-border-style 'fg={yellow}'
-set -g pane-border-format '#[fg={dim}]#{{pane_title}} '
+set -g pane-border-format '#[fg={dim}]#{{?@retro_panel_name,#{{@retro_panel_name}},#{{b:pane_current_path}}}} '
 set -g pane-border-status top
 set -g message-style 'bg={alt},fg={yellow}'
 bind r run-shell 'tmux source-file "${{XDG_CONFIG_HOME:-$HOME/.config}}/tmux/tmux.conf"' \\; display-message '{p['name']} recargado'
@@ -229,6 +237,7 @@ bind - split-window -v
             'xfce-terminalrc': '\n'.join(xfce) + '\n',
             'fish.fish': '\n'.join(fish) + '\n',
             'starship.toml': starship, 'starship-compact.toml': compact,
+            'starship-narrow.toml': narrow, 'starship-compact-narrow.toml': compact_narrow,
             'btop.theme': btop, 'lazygit.yml': lazygit,
             'yazi.toml': yazi, 'nvim.lua': nvim, 'tmux.conf': tmux}
 

@@ -74,7 +74,8 @@ def select(name):
     data = palette(name)
     if not managed():
         raise ValueError('La selección de tema no está gestionada por Retro Terminal')
-    if active() != name:
+    changed = active() != name
+    if changed:
         temporary = CURRENT.with_name('current.new')
         if temporary.exists() or temporary.is_symlink():
             raise ValueError(f'Ruta temporal ocupada: {temporary}')
@@ -88,10 +89,9 @@ def select(name):
         for code, key in ((10, 'foreground'), (11, 'background'), (12, 'yellow')):
             sys.stdout.write(f'\x1b]{code};{data[key]}\x07')
     print(f'Tema activo: {data["name"]}')
-    if sys.stdin.isatty() and sys.stdout.isatty() and preferences.read('sound', 'off') == 'on':
-        import subprocess
-        subprocess.run([sys.executable, str(ROOT / 'scripts/experience.py'), 'sound', 'play', 'theme'],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4, check=False)
+    if changed:
+        import ui
+        ui.play_event('theme')
 
 
 def ensure_personal():
@@ -159,6 +159,8 @@ def main():
         try:
             select(sys.argv[1])
         except (ValueError, OSError, tomllib.TOMLDecodeError) as exc:
+            import ui
+            ui.play_event('error')
             raise SystemExit(f'Error: {exc}') from exc
         return
     parser = argparse.ArgumentParser(description=__doc__)
@@ -185,7 +187,7 @@ def main():
             import ui
             current = active()
             entries = [(name, name, ('Activo' if name == current else palette(name)['name'])) for name in names()]
-            chosen = ui.select(entries, 'Retro Terminal / Temas')
+            chosen = ui.select(entries, 'Retro Terminal / Temas', navigation_sound=False)
             if chosen:
                 print(chosen)
         elif args.action == 'preview':
@@ -220,9 +222,13 @@ def main():
             shutil.rmtree(directory)
         else:
             parser.print_help(); return
+    except KeyboardInterrupt:
+        return 130
     except (ValueError, OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
+        import ui
+        ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
