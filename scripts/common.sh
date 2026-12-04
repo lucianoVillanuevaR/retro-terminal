@@ -39,6 +39,15 @@ managed_target() {
        $target == "$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua" ]] || return 1
     awk -F '\t' -v path="$dest" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"
 }
+recorded_path() {
+    [[ -f $MANIFEST ]] && awk -F '\t' -v path="$1" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"
+}
+recoverable_foreign() {
+    local backup
+    recorded_path "$1" || return 1
+    backup=$(awk -F '\t' -v path="$1" '$1 == path { print $2; exit }' "$MANIFEST")
+    [[ -n $backup && ! -e $backup && ! -L $backup ]]
+}
 previous_root() {
     local version=$CONFIG_HOME/retro-terminal/VERSION target
     [[ -f $MANIFEST && -L $version ]] || return 0
@@ -51,9 +60,15 @@ backup_path() {
     local dest=$1 stamp=$2 rel
     rel=${dest#/}
     local backup=$BACKUP_ROOT/$stamp/$rel
+    if recorded_path "$dest"; then
+        recoverable_foreign "$dest" || { log "Ruta gestionada modificada: $dest; se conserva para recuperación."; return 2; }
+        backup=$(awk -F '\t' -v path="$dest" '$1 == path { print $2; exit }' "$MANIFEST")
+    fi
     [[ ! -e $backup && ! -L $backup ]] || fail "Respaldo existente: $backup"
-    run mkdir -p -- "$(dirname -- "$backup")"
-    run mv -- "$dest" "$backup"
+    # Registrar el destino antes de moverlo permite reintentar tras una interrupción.
+    record "$dest" "$backup" || return
+    run mkdir -p -- "$(dirname -- "$backup")" || return
+    run mv -- "$dest" "$backup" || return
     REPLY=$backup
 }
 record() {
@@ -62,7 +77,7 @@ record() {
     printf '%s\t%s\n' "$1" "$2" >> "$MANIFEST"
 }
 link_one() {
-    local source=$1 dest=$2 stamp=$3 backup=''
+    local source=$1 dest=$2 stamp=$3 backup='' staging
     if [[ ! -e $source ]]; then
         if (( ! DRY_RUN )) || [[ $source != "$CONFIG_HOME/retro-terminal/current/"* &&
                                  $source != "$CONFIG_HOME/retro-terminal/preferences/"* ]]; then
@@ -70,18 +85,37 @@ link_one() {
         fi
     fi
     if [[ -L $dest ]] && [[ $(readlink -- "$dest") == "$source" ]] && managed_target "$dest"; then log "Ya instalado: $dest"; return; fi
-    if [[ -e $dest || -L $dest ]]; then
-        if managed_target "$dest"; then
-            run rm -- "$dest"
-        else
-            (( REPLACE )) || { log "Conflicto: $dest (usa --replace para respaldar y sustituir)"; return 2; }
-            backup_path "$dest" "$stamp"
-            backup=$REPLY
+    if [[ -L $dest ]] && managed_target "$dest"; then
+        if (( DRY_RUN )); then
+            log "DRY-RUN: sustituir enlace gestionado $dest por $source"
+            return
         fi
+        staging=$(mktemp -d "$(dirname -- "$dest")/.retro-link.XXXXXXXX") || return
+        if ! ln -s -- "$source" "$staging/link"; then
+            rm -f -- "$staging/link"
+            rmdir -- "$staging"
+            return 1
+        fi
+        if ! mv -Tf -- "$staging/link" "$dest"; then
+            rm -- "$staging/link"
+            rmdir -- "$staging"
+            return 1
+        fi
+        rmdir -- "$staging"
+        return
     fi
-    run mkdir -p -- "$(dirname -- "$dest")"
-    run ln -s -- "$source" "$dest"
-    record "$dest" "$backup"
+    if [[ -e $dest || -L $dest ]]; then
+        if recorded_path "$dest" && ! recoverable_foreign "$dest"; then
+            log "Ruta gestionada modificada: $dest; se conserva para recuperación."
+            return 2
+        fi
+        (( REPLACE )) || { log "Conflicto: $dest (usa --replace para respaldar y sustituir)"; return 2; }
+        backup_path "$dest" "$stamp" || return
+        backup=$REPLY
+    fi
+    run mkdir -p -- "$(dirname -- "$dest")" || return
+    record "$dest" "$backup" || return
+    run ln -s -- "$source" "$dest" || return
 }
 # El manifiesto conserva cada enlace gestionado y el respaldo anterior, si existe.
 config_source() {
@@ -154,9 +188,14 @@ apply_configs() {
                 'btop/themes/retro-terminal.theme' 'lazygit/config.yml' 'yazi/theme.toml'
                 'nvim/init.lua' 'tmux/tmux.conf')
     fi
-    if [[ -e $current || -L $current ]] && ! managed_target "$current" && (( ! REPLACE )); then
-        log "Conflicto: $current (usa --replace para respaldar y sustituir)"
-        conflicts=1
+    if [[ -e $current || -L $current ]] && ! managed_target "$current"; then
+        if recorded_path "$current" && ! recoverable_foreign "$current"; then
+            log "Ruta gestionada modificada: $current; se conserva para recuperación."
+            conflicts=1
+        elif (( ! REPLACE )); then
+            log "Conflicto: $current (usa --replace para respaldar y sustituir)"
+            conflicts=1
+        fi
     fi
     if [[ $emulator == konsole ]]; then
         if [[ -L $konsole_pref || ( -e $konsole_pref && ! -f $konsole_pref ) ]]; then
@@ -181,9 +220,14 @@ apply_configs() {
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
         config_dest "$file"; dest=$REPLY
-        if [[ -e $dest || -L $dest ]] && ! managed_target "$dest" && (( ! REPLACE )); then
-            log "Conflicto: $dest (usa --replace para respaldar y sustituir)"
-            conflicts=1
+        if [[ -e $dest || -L $dest ]] && ! managed_target "$dest"; then
+            if recorded_path "$dest" && ! recoverable_foreign "$dest"; then
+                log "Ruta gestionada modificada: $dest; se conserva para recuperación."
+                conflicts=1
+            elif (( ! REPLACE )); then
+                log "Conflicto: $dest (usa --replace para respaldar y sustituir)"
+                conflicts=1
+            fi
         fi
     done
     (( conflicts == 0 )) || return 2
@@ -217,9 +261,8 @@ apply_configs() {
     for file in "${files[@]}"; do
         config_source "$file" "$font_source"; source=$REPLY
         config_dest "$file"; dest=$REPLY
-        link_one "$source" "$dest" "$stamp" || conflicts=1
+        link_one "$source" "$dest" "$stamp" || return
     done
-    if (( conflicts )); then log 'Algunas rutas no se aplicaron por conflictos.'; return 2; fi
     if (( ! DRY_RUN )) && [[ ${RETRO_PRESERVE_SELECTION:-0} != 1 ]]; then
         python3 "$ROOT/scripts/preferences.py" set mode "$mode"
         python3 "$ROOT/scripts/preferences.py" set emulator "$emulator"
@@ -247,18 +290,50 @@ remove_configs() {
     if [[ -f $STATE_DIR/konsole-default-profile.previous ]]; then
         DRY_RUN=$DRY_RUN "$ROOT/scripts/konsole-default-profile.sh" restore
     fi
-    local dest backup
+    local dest backup remaining='' unresolved=0 row_pending
+    if (( ! DRY_RUN )); then
+        remaining=$(mktemp "$STATE_DIR/.managed-pending.XXXXXXXX")
+    fi
     while IFS=$'\t' read -r dest backup; do
+        row_pending=0
         if managed_target "$dest"; then
-            run rm -- "$dest"
-            if [[ -n $backup && -e $backup ]]; then
-                run mv -- "$backup" "$dest"
+            if [[ -n $backup && ( ! -e $backup || -L $backup ) ]]; then
+                log "Respaldo ausente o enlazado; se conserva: $dest"
+                row_pending=1
+            else
+                run rm -- "$dest" || { [[ -z $remaining ]] || rm -- "$remaining"; return 1; }
+                if [[ -n $backup ]]; then
+                    run mv -- "$backup" "$dest" || { [[ -z $remaining ]] || rm -- "$remaining"; return 1; }
+                fi
+            fi
+        elif [[ ! -e $dest && ! -L $dest ]]; then
+            if [[ -n $backup && -e $backup && ! -L $backup ]]; then
+                run mv -- "$backup" "$dest" || { [[ -z $remaining ]] || rm -- "$remaining"; return 1; }
+            elif [[ -n $backup ]]; then
+                log "Falta respaldo para completar: $dest"
+                row_pending=1
             fi
         else
-            log "Se conserva ruta modificada: $dest"
+            if [[ -z $backup || -e $backup || -L $backup ]]; then
+                log "Se conserva ruta modificada: $dest"
+                row_pending=1
+            fi
+        fi
+        if (( row_pending )); then
+            unresolved=1
+        fi
+        if (( row_pending )) && [[ -n $remaining ]]; then
+            printf '%s\t%s\n' "$dest" "$backup" >> "$remaining"
         fi
     done < "$MANIFEST"
-    run rm -- "$MANIFEST"
+    if (( ! DRY_RUN )); then
+        if [[ -s $remaining ]]; then
+            mv -f -- "$remaining" "$MANIFEST"
+        else
+            rm -- "$remaining" "$MANIFEST"
+        fi
+    fi
+    (( unresolved == 0 ))
 }
 restore_configs() { remove_configs; }
 check_configs() {

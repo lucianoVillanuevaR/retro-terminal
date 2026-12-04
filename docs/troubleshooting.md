@@ -10,6 +10,8 @@ La auditoría del código de 0.10.0 (`3bed214`), 0.11.0 (`a27087e`) y el estado 
 - **Portapapeles ausente:** `retro-clipboard status` indica el backend o la dependencia necesaria para X11 o Wayland.
 - **Archivo ajeno o enlace rechazado:** revisa el destino. `--replace` solo sirve para las configuraciones gestionadas por el instalador y crea respaldo. Las importaciones rechazan enlaces y campos desconocidos.
 - **Actualización interrumpida:** usa `retro-update --recover` antes de repetir `--check` o `--apply`. El comando repara los enlaces gestionados y restaura las preferencias del respaldo previo sobre el commit ya actualizado; Git no retrocede. Si encuentra una ruta ajena o falla otra vez, deja `update-pending` y el respaldo intactos. Resuelve el conflicto sin borrar el respaldo y vuelve a ejecutar `--recover`.
+- **Instalación interrumpida:** repite el comando usado. Si el fallo ocurrió antes de respaldar un archivo ajeno, vuelve a indicar `--replace`. Si el manifiesto ya conserva un respaldo y otro archivo ocupa su destino, revisa el archivo nuevo: Retro Terminal no lo reemplaza automáticamente.
+- **Desinstalación interrumpida:** repite `./install.sh --uninstall`. Si informa una ruta modificada, la deja intacta y conserva su entrada y respaldo en `managed.tsv`. Resuelve esa ruta y vuelve a ejecutar el comando; no borres el manifiesto ni los respaldos pendientes.
 
 Para reproducir el inicio del núcleo frente a otra versión usa `python3 scripts/benchmark-refinement.py RUTA_BASE RUTA_CANDIDATA --samples 9`; crea XDG temporal y no toca preferencias personales.
 

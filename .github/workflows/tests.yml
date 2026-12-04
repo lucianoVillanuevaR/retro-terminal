@@ -24,6 +24,7 @@ jobs:
           ./tests/check-syntax.sh
           ./tests/test-package-locales.sh
           ./tests/test-install.sh
+          ./tests/test-install-recovery.sh
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh
@@ -63,6 +64,7 @@ jobs:
           ./tests/check-syntax.sh
           ./tests/test-package-locales.sh
           ./tests/test-install.sh
+          ./tests/test-install-recovery.sh
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh
