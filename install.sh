@@ -6,6 +6,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/scripts/common.sh"
 source "$ROOT/scripts/packages.sh"
 # shellcheck source=scripts/emulators.sh
 source "$ROOT/scripts/emulators.sh"
+original_args=("$@")
 usage() {
 cat <<'HELP'
 Uso: ./install.sh [--core|--minimal|--full|--config-only|--check|--doctor|--backup|--restore|--uninstall] [--emulator kitty|konsole|alacritty|ghostty|wezterm|xfce|none] [--detect-emulators] [--dry-run] [--replace] [--packages] [--theme NOMBRE] [--set-default-shell|--restore-default-shell] [--set-default-terminal [EMULADOR]|--restore-default-terminal]
@@ -111,7 +112,25 @@ if [[ -z $mode ]]; then
         emulator_explicit=1
     fi
 fi
+if ((${#original_args[@]} == 0)); then
+    case $mode in
+        minimal|full) original_args=("--$mode" --emulator "$emulator");;
+        theme) original_args=(--theme "$theme_choice");;
+        backup|restore|uninstall) original_args=("--$mode");;
+    esac
+    (( config_only )) && original_args+=(--config-only)
+fi
 emulator=${emulator:-kitty}
+case $mode in
+    minimal|full|theme|backup|restore|uninstall|shell-set|shell-restore|terminal-set|terminal-restore)
+        if { (( ! DRY_RUN )) || [[ -e $STATE_DIR/lifecycle.lock || -L $STATE_DIR/lifecycle.lock ]]; } &&
+           ! python3 "$ROOT/scripts/lifecycle_lock.py" held; then
+            lock_action=run
+            (( DRY_RUN )) && lock_action=dry-run
+            exec python3 "$ROOT/scripts/lifecycle_lock.py" "$lock_action" -- "$ROOT/install.sh" "${original_args[@]}"
+        fi
+        ;;
+esac
 emulator_command "$emulator"
 if (( emulator_explicit )) && [[ -n $REPLY ]] && ! command -v "$REPLY" >/dev/null 2>&1; then
     log "Emulador $emulator no instalado; se preparará su configuración. Usa --packages si deseas instalarlo."

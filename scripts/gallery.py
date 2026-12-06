@@ -6,6 +6,7 @@ from pathlib import Path
 
 import preferences
 import ui
+import lifecycle_lock
 
 EXPERIENCE = Path(__file__).with_name('experience.py')
 EVENTS = ('startup', 'navigation', 'confirm', 'error', 'complete', 'theme')
@@ -19,6 +20,15 @@ FIELDS = (
     ('experience', 'Inicio automático', ('on', 'off')),
     *((f'sound_{event}', f'Evento {event}', ('on', 'off')) for event in EVENTS),
 )
+
+
+def apply_preference(key, value):
+    """Apply a confirmed choice and its dependent setting as one operation."""
+    with lifecycle_lock.hold():
+        preferences.write(key, value)
+        if key == 'animation_speed':
+            preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
+                                                         'cinematic': 2600}[value]))
 
 
 def command(*args, check=True):
@@ -85,9 +95,6 @@ def menu():
                     return
                 if not accepted:
                     continue
-                preferences.write(selected, value)
-                if selected == 'animation_speed':
-                    preferences.write('animation_duration', str({'fast': 800, 'normal': 1400,
-                                                                 'cinematic': 2600}[value]))
+                apply_preference(selected, value)
                 print('Ajuste aplicado')
                 ui.play_event('confirm')

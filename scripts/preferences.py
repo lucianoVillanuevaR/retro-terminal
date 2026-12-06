@@ -8,6 +8,7 @@ import re
 import shutil
 import tempfile
 import importlib.util
+import lifecycle_lock
 
 CONFIG_HOME = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 DIR = CONFIG_HOME / 'retro-terminal/preferences'
@@ -71,6 +72,11 @@ def prepare():
 
 
 def atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
+    with lifecycle_lock.hold():
+        return _atomic(path, content, managed, marker, replace_foreign)
+
+
+def _atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
     if path.is_symlink():
         raise ValueError(f'No se sustituye un enlace ajeno: {path}')
     if managed and path.exists() and not path.read_text().startswith(marker):
@@ -99,6 +105,11 @@ def write(key, value):
 
 
 def delete(key):
+    with lifecycle_lock.hold():
+        return _delete(key)
+
+
+def _delete(key):
     if key not in VALID:
         raise ValueError('Preferencia desconocida')
     if not DIR.exists():
@@ -259,6 +270,25 @@ def ensure(mode, emulator):
         render_wezterm()
 
 
+def dispatch(args):
+    if args.action == 'ensure':
+        ensure(args.mode, args.emulator)
+    elif args.action == 'set':
+        write(args.key, args.value)
+        if args.key in ('font', 'font_size', 'opacity'):
+            render_existing()
+    elif args.action == 'get':
+        print(read(args.key))
+    elif args.action == 'render':
+        render_existing(replace_konsole=args.replace_konsole)
+    elif args.action == 'render-konsole':
+        render_konsole(replace_foreign=args.replace)
+    else:
+        path = DIR / 'konsole.profile'
+        if path.is_symlink() or not path.is_file() or path.read_text() != konsole_profile():
+            raise ValueError('Perfil Konsole modificado o incompleto')
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='action', required=True)
@@ -277,23 +307,12 @@ def main():
     sub.add_parser('check-konsole')
     args = parser.parse_args()
     try:
-        if args.action == 'ensure':
-            ensure(args.mode, args.emulator)
-        elif args.action == 'set':
-            write(args.key, args.value)
-            if args.key in ('font', 'font_size', 'opacity'):
-                render_existing()
-        elif args.action == 'get':
-            print(read(args.key))
-        elif args.action == 'render':
-            render_existing(replace_konsole=args.replace_konsole)
-        elif args.action == 'render-konsole':
-            render_konsole(replace_foreign=args.replace)
+        if args.action != 'get' and args.action != 'check-konsole':
+            with lifecycle_lock.hold():
+                dispatch(args)
         else:
-            path = DIR / 'konsole.profile'
-            if path.is_symlink() or not path.is_file() or path.read_text() != konsole_profile():
-                raise ValueError('Perfil Konsole modificado o incompleto')
-    except ValueError as exc:
+            dispatch(args)
+    except (ValueError, OSError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 

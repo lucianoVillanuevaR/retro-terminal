@@ -8,6 +8,7 @@ import re
 import shutil
 import sys
 import tempfile
+import lifecycle_lock
 import tomllib
 import stat
 
@@ -71,6 +72,11 @@ def managed():
 
 
 def select(name):
+    with lifecycle_lock.hold():
+        return _select(name)
+
+
+def _select(name):
     data = palette(name)
     if not managed():
         raise ValueError('La selección de tema no está gestionada por Retro Terminal')
@@ -101,6 +107,11 @@ def ensure_personal():
 
 
 def save(name, data, replace=False):
+    with lifecycle_lock.hold():
+        return _save(name, data, replace)
+
+
+def _save(name, data, replace=False):
     if name in CHOICES or not NAME.fullmatch(name):
         raise ValueError('Elige un nombre personal válido')
     builder.validate_palette(data)
@@ -154,7 +165,7 @@ def import_palette(file):
     return data
 
 
-def main():
+def _main():
     if len(sys.argv) == 2 and sys.argv[1] not in ('list', '-h', '--help') and sys.argv[1] not in ('choose', 'preview', 'validate', 'create', 'duplicate', 'set', 'export', 'import', 'reset'):
         try:
             select(sys.argv[1])
@@ -228,6 +239,17 @@ def main():
         import ui
         ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else ''
+    if action in ('create', 'duplicate', 'set', 'import', 'reset'):
+        try:
+            with lifecycle_lock.hold():
+                return _main()
+        except (ValueError, OSError) as exc:
+            raise SystemExit(f'Error: {exc}') from exc
+    return _main()
 
 
 if __name__ == '__main__':

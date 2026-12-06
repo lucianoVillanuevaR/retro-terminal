@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import stat
 import tempfile
+import lifecycle_lock
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'retro-terminal'
 MARKS = CONFIG / 'marks.json'
@@ -106,6 +107,11 @@ def read_file(path):
 
 
 def write_file(path, data):
+    with lifecycle_lock.hold():
+        return _write_file(path, data)
+
+
+def _write_file(path, data):
     if CONFIG.parent.is_symlink() or CONFIG.is_symlink() or path.is_symlink() or (CONFIG.exists() and not CONFIG.is_dir()):
         raise ValueError('Estado XDG no gestionado')
     if path == MARKS:

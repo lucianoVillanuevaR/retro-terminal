@@ -13,6 +13,7 @@ import sys
 
 import ui
 import workspace_store as store
+import lifecycle_lock
 
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'retro-terminal'
 SOCKET = STATE / 'workspace-tmux.sock'
@@ -388,7 +389,7 @@ def save(name, data):
     print(f'Distribución guardada: {name}')
 
 
-def main():
+def _main(selected_args=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', choices=('create', 'open', 'list', 'edit', 'rename', 'remove', 'detach', 'stop', 'save', 'export', 'import'))
     parser.add_argument('name', nargs='?')
@@ -411,7 +412,7 @@ def main():
     parser.add_argument('--no-attach', action='store_true')
     parser.add_argument('--include-paths', action='store_true')
     parser.add_argument('--allow-absolute-paths', action='store_true')
-    args = parser.parse_args()
+    args = selected_args or parser.parse_args()
     try:
         data = store.upgrade_workspaces(store.load_workspaces())
         items = data['workspaces']
@@ -441,6 +442,9 @@ def main():
                 if action == 'edit':
                     if not prompt_edit(args):
                         return
+            if action in ('create', 'edit', 'save', 'remove'):
+                args.action, args.name = action, name
+                return main(args)
         if action == 'list':
             for key, item in sorted(items.items()):
                 state = 'activa' if active(key) else 'detenida'
@@ -542,6 +546,18 @@ def main():
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
+
+
+def main(selected_args=None):
+    try:
+        action = selected_args.action if selected_args else (sys.argv[1] if len(sys.argv) > 1 else None)
+        if action in ('create', 'edit', 'rename', 'remove', 'import', 'save'):
+            with lifecycle_lock.hold():
+                return _main(selected_args)
+        return _main(selected_args)
+    except (ValueError, OSError) as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        return 2
 
 
 if __name__ == '__main__':
