@@ -45,4 +45,9 @@ printf '[]\n' > "$XDG_STATE_HOME/retro-terminal/snapshots/$snapshot/snapshot.jso
 if python3 "$root/scripts/snapshot.py" restore "$snapshot" > "$work/restore-format.log" 2>&1; then
     echo 'Se restauró un manifiesto JSON inválido' >&2; exit 1
 fi
+incomplete=$(python3 "$root/scripts/snapshot.py" create | awk '{print $3}')
+rm -- "$XDG_STATE_HOME/retro-terminal/snapshots/$incomplete/preferences/.managed"
+if python3 "$root/scripts/snapshot.py" restore "$incomplete" > "$work/restore-incomplete.log" 2>&1; then
+    echo 'Se restauró un respaldo incompleto' >&2; exit 1
+fi
 printf 'Validación de archivos, enlaces y permisos: OK\n'

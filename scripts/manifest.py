@@ -7,6 +7,8 @@ import re
 import stat
 import sys
 import unicodedata
+import atomic_state
+import lifecycle_lock
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 DATA = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
@@ -130,14 +132,15 @@ def row(dest, saved):
     return path, saved
 
 
-def load(missing_ok=False):
-    if STATE.is_symlink() or BACKUPS.is_symlink() or MANIFEST.is_symlink():
+def load(missing_ok=False, source=None):
+    source = MANIFEST if source is None else Path(source)
+    if STATE.is_symlink() or BACKUPS.is_symlink() or source.is_symlink():
         raise ValueError('estado o manifiesto enlazado inesperadamente')
-    if not MANIFEST.exists():
+    if not source.exists():
         if missing_ok:
             return []
         raise ValueError('no hay manifiesto gestionado')
-    descriptor = os.open(MANIFEST, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
         details = os.fstat(stream.fileno())
         if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_uid != os.geteuid():
@@ -172,18 +175,72 @@ def load(missing_ok=False):
     return result
 
 
+def append(dest, saved):
+    with lifecycle_lock.hold():
+        entries = load()
+        path, saved = row(dest, saved)
+        if any(existing == path for existing, _ in entries):
+            return
+        entries.append((path, saved))
+        raw = ''.join(f'{item}\t{backup_path}\n' for item, backup_path in entries).encode('utf-8')
+        if len(entries) > MAX_ROWS or len(raw) > MAX_BYTES:
+            raise ValueError('límite de tamaño o registros del manifiesto excedido')
+        atomic_state.replace(MANIFEST, raw)
+
+
+def initialize():
+    with lifecycle_lock.hold():
+        load(missing_ok=True)
+        if not MANIFEST.exists():
+            atomic_state.replace(MANIFEST, b'')
+
+
+def publish_remaining(source):
+    with lifecycle_lock.hold():
+        load()
+        source = Path(source)
+        if source.parent != STATE or not re.fullmatch(r'\.managed-pending\.[A-Za-z0-9]{8}', source.name):
+            raise ValueError('archivo temporal del manifiesto inválido')
+        entries = load(source=source)
+        raw = ''.join(f'{path}\t{saved}\n' for path, saved in entries).encode('utf-8')
+        if not raw:
+            raise ValueError('el manifiesto pendiente está vacío')
+        atomic_state.replace(MANIFEST, raw)
+
+
+def remove_manifest():
+    with lifecycle_lock.hold():
+        load()
+        atomic_state.remove(MANIFEST)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row'))
+    parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row', 'append', 'initialize',
+                                            'publish-remaining', 'remove'))
     parser.add_argument('fields', nargs='*')
     args = parser.parse_args()
     try:
-        if args.action == 'validate-row':
+        if args.action == 'publish-remaining':
+            if len(args.fields) != 1:
+                raise ValueError('publish-remaining requiere archivo temporal')
+            publish_remaining(args.fields[0])
+        elif args.action == 'remove':
+            if args.fields:
+                raise ValueError('remove no acepta argumentos')
+            remove_manifest()
+        elif args.action == 'append':
+            if len(args.fields) != 2:
+                raise ValueError('append requiere destino y respaldo')
+            append(*args.fields)
+        elif args.action == 'validate-row':
             if len(args.fields) != 2:
                 raise ValueError('validate-row requiere destino y respaldo')
             row(*args.fields)
         elif args.fields:
             raise ValueError('argumentos inesperados')
+        elif args.action == 'initialize':
+            initialize()
         else:
             load(missing_ok=args.action == 'validate-if-present')
     except (OSError, ValueError) as exc:

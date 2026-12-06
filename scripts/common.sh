@@ -21,8 +21,7 @@ init_state() {
     run mkdir -p -- "$STATE_DIR" "$BACKUP_ROOT"
     if (( ! DRY_RUN )); then
         chmod 700 -- "$STATE_DIR" "$BACKUP_ROOT"
-        touch "$MANIFEST"
-        chmod 600 "$MANIFEST"
+        python3 "$ROOT/scripts/manifest.py" initialize
     fi
 }
 managed_target() {
@@ -76,9 +75,7 @@ backup_path() {
 }
 record() {
     (( DRY_RUN )) && return
-    python3 "$ROOT/scripts/manifest.py" validate-row "$1" "$2" || return
-    if RETRO_MANIFEST_PATH=$1 awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { found=1 } END { exit !found }' "$MANIFEST"; then return; fi
-    printf '%s\t%s\n' "$1" "$2" >> "$MANIFEST"
+    python3 "$ROOT/scripts/manifest.py" append "$1" "$2"
 }
 link_one() {
     local source=$1 dest=$2 stamp=$3 backup='' staging
@@ -334,10 +331,11 @@ remove_configs() {
     done < "$MANIFEST"
     if (( ! DRY_RUN )); then
         if [[ -s $remaining ]]; then
-            mv -f -- "$remaining" "$MANIFEST"
+            python3 "$ROOT/scripts/manifest.py" publish-remaining "$remaining" || { rm -- "$remaining"; return 1; }
         else
-            rm -- "$remaining" "$MANIFEST"
+            python3 "$ROOT/scripts/manifest.py" remove || { rm -- "$remaining"; return 1; }
         fi
+        rm -- "$remaining"
     fi
     (( unresolved == 0 ))
 }

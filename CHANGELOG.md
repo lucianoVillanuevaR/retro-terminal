@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- La desinstalación publica y elimina `managed.tsv` mediante las mismas primitivas durables que la instalación; un fallo antes de publicar conserva el manifiesto para reintentar.
+- Escritura atómica y sincronizada de `managed.tsv`, `update-pending` y metadata de snapshots; límites comprobados antes de añadir filas. Los respaldos nuevos se publican completos con inventario SHA-256 y se verifican antes de restaurar. Un fallo de recuperación conserva el marcador pendiente.
 - `managed.tsv` usa un validador único para Bash y Python: rutas y respaldos autorizados, límites de tamaño y registros, UTF-8, permisos, enlaces y formato TSV completo. Conserva filas recuperables de instalaciones interrumpidas y checkouts reubicados; las operaciones rechazan manifiestos inválidos antes de modificar estado.
 - Corregida la creación simultánea del directorio de bloqueo en XDG nuevo y conservada la terminal controladora en comandos interactivos. Los menús Marks y Workspace vuelven a leer el estado bajo el bloqueo antes de escribir; Gallery aplica juntos los ajustes dependientes. Añadidas pruebas de carrera, TTY y códigos de salida.
 - Bloqueo exclusivo por instalación XDG para instalación, actualización, desinstalación, respaldos, importaciones, restauraciones y ajustes relacionados; espera acotada, rechazo de enlaces y descriptores falsos, y llamadas internas sin interbloqueo. Pruebas temporales de concurrencia, señales y recuperación.
