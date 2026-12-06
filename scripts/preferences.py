@@ -8,11 +8,21 @@ import re
 import shutil
 import tempfile
 import importlib.util
+import ctypes
 import lifecycle_lock
+import atomic_state
+import stat
 
 CONFIG_HOME = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 DIR = CONFIG_HOME / 'retro-terminal/preferences'
 PREF_MARKER = DIR / '.managed'
+SCHEMA = DIR / '.schema.json'
+SCHEMA_VERSION = 1
+SCHEMA_BYTES = b'{"schema_version":1}\n'
+GENERATED_PREFS = {'kitty.conf', 'konsole.profile', 'konsole.colorscheme',
+                   'alacritty.toml', 'alacritty.wrapper.toml', 'ghostty.conf',
+                   'ghostty.wrapper', 'wezterm.lua', 'wezterm.wrapper.lua',
+                   'xfce-terminalrc'}
 VALID = {
     'mode': lambda v: v in ('minimal', 'full'),
     'emulator': lambda v: v in ('none', 'kitty', 'konsole', 'alacritty', 'ghostty', 'wezterm', 'xfce'),
@@ -58,17 +68,103 @@ def read(key, default=''):
     return value
 
 
-def prepare():
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Clave duplicada en esquema de preferencias')
+        result[key] = value
+    return result
+
+
+def validate_schema_file(path):
+    if path.is_symlink():
+        raise ValueError('Esquema de preferencias enlazado')
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, 'rb') as stream:
+        details = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or
+                details.st_uid != os.geteuid() or details.st_mode & 0o077 or details.st_size > 128):
+            raise ValueError('Archivo de esquema de preferencias inválido')
+        raw = stream.read(129)
+    if len(raw) > 128:
+        raise ValueError('Esquema de preferencias demasiado grande')
+    data = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique)
+    if not isinstance(data, dict) or set(data) != {'schema_version'} or type(data['schema_version']) is not int:
+        raise ValueError('Esquema de preferencias inválido')
+    version = data['schema_version']
+    if version > SCHEMA_VERSION:
+        raise ValueError(f'Esquema futuro de preferencias: {version}')
+    if version != SCHEMA_VERSION:
+        raise ValueError(f'Esquema de preferencias inválido: {version}')
+    return version
+
+
+def check_schema():
     if DIR.parent.is_symlink() or DIR.is_symlink():
         raise ValueError(f'Directorio de preferencias ajeno: {DIR}')
-    if DIR.exists():
-        if not PREF_MARKER.is_file() or PREF_MARKER.is_symlink() or PREF_MARKER.read_text() != 'Retro Terminal preferences\n':
-            raise ValueError(f'Directorio de preferencias no gestionado: {DIR}')
-    else:
-        DIR.mkdir(parents=True, exist_ok=False, mode=0o700)
-        PREF_MARKER.write_text('Retro Terminal preferences\n')
-        PREF_MARKER.chmod(0o600)
-    DIR.chmod(0o700)
+    if not DIR.exists():
+        return 0
+    directory = DIR.stat()
+    if directory.st_uid != os.geteuid() or directory.st_mode & 0o077:
+        raise ValueError('Permisos o propietario de preferencias inválidos')
+    if (not DIR.is_dir() or not PREF_MARKER.is_file() or PREF_MARKER.is_symlink() or
+            PREF_MARKER.stat().st_size > 64 or PREF_MARKER.read_text() != 'Retro Terminal preferences\n'):
+        raise ValueError(f'Directorio de preferencias no gestionado: {DIR}')
+    marker = PREF_MARKER.stat()
+    if marker.st_uid != os.geteuid() or marker.st_nlink != 1 or marker.st_mode & 0o077:
+        raise ValueError('Marcador de preferencias inseguro')
+    if SCHEMA.is_symlink():
+        raise ValueError('Esquema de preferencias enlazado')
+    if not SCHEMA.exists():
+        validate_legacy()
+        return 0
+    return validate_schema_file(SCHEMA)
+
+
+def validate_legacy():
+    for path in DIR.iterdir():
+        if path.name == '.managed':
+            continue
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 131072:
+            raise ValueError(f'Archivo ajeno en preferencias: {path}')
+        if path.name in VALID:
+            read(path.name)
+        elif path.name in GENERATED_PREFS:
+            marker = LUA_MARKER if path.name.endswith('.lua') else MARKER
+            if path.stat().st_size > 131072 or not path.read_text().startswith(marker):
+                raise ValueError(f'Archivo generado no gestionado: {path}')
+        else:
+            raise ValueError(f'Archivo ajeno en preferencias: {path}')
+
+
+def _publish_new_directory(staging):
+    # Linux renameat2 with NOREPLACE prevents adopting an empty foreign directory.
+    rename = ctypes.CDLL(None, use_errno=True).renameat2
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(staging), -100, os.fsencode(DIR), 1):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), str(DIR))
+    atomic_state.sync_dir(DIR.parent)
+
+
+def prepare():
+    with lifecycle_lock.hold():
+        version = check_schema()
+        if not DIR.exists():
+            DIR.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            staging = Path(tempfile.mkdtemp(prefix='.preferences-new-', dir=DIR.parent))
+            try:
+                atomic_state.replace(staging / '.managed', b'Retro Terminal preferences\n')
+                atomic_state.replace(staging / '.schema.json', SCHEMA_BYTES)
+                _publish_new_directory(staging)
+            finally:
+                if staging.exists():
+                    shutil.rmtree(staging)
+        elif version == 0:
+            atomic_state.replace(SCHEMA, SCHEMA_BYTES)
+        DIR.chmod(0o700)
 
 
 def atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
@@ -77,6 +173,7 @@ def atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
 
 
 def _atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
+    check_schema()
     if path.is_symlink():
         raise ValueError(f'No se sustituye un enlace ajeno: {path}')
     if managed and path.exists() and not path.read_text().startswith(marker):
@@ -234,6 +331,7 @@ return theme
 
 
 def render_existing(replace_konsole=False):
+    check_schema()
     for name, renderer in (('kitty.conf', render_kitty), ('konsole.profile', render_konsole),
                            ('alacritty.wrapper.toml', render_alacritty),
                            ('ghostty.wrapper', render_ghostty), ('wezterm.wrapper.lua', render_wezterm)):
@@ -271,19 +369,26 @@ def ensure(mode, emulator):
 
 
 def dispatch(args):
-    if args.action == 'ensure':
+    if args.action == 'check-schema':
+        print(check_schema())
+    elif args.action == 'migrate':
+        prepare()
+        print(SCHEMA_VERSION)
+    elif args.action == 'ensure':
         ensure(args.mode, args.emulator)
     elif args.action == 'set':
         write(args.key, args.value)
         if args.key in ('font', 'font_size', 'opacity'):
             render_existing()
     elif args.action == 'get':
+        check_schema()
         print(read(args.key))
     elif args.action == 'render':
         render_existing(replace_konsole=args.replace_konsole)
     elif args.action == 'render-konsole':
         render_konsole(replace_foreign=args.replace)
     else:
+        check_schema()
         path = DIR / 'konsole.profile'
         if path.is_symlink() or not path.is_file() or path.read_text() != konsole_profile():
             raise ValueError('Perfil Konsole modificado o incompleto')
@@ -305,14 +410,16 @@ def main():
     p = sub.add_parser('render-konsole')
     p.add_argument('--replace', action='store_true')
     sub.add_parser('check-konsole')
+    sub.add_parser('check-schema')
+    sub.add_parser('migrate')
     args = parser.parse_args()
     try:
-        if args.action != 'get' and args.action != 'check-konsole':
+        if args.action not in ('get', 'check-konsole', 'check-schema'):
             with lifecycle_lock.hold():
                 dispatch(args)
         else:
             dispatch(args)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, UnicodeError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 
 

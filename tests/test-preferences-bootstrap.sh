@@ -10,7 +10,7 @@ for emulator in kitty konsole alacritty ghostty wezterm xfce none; do
     [[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences ]]
     "$root/install.sh" --config-only --minimal --emulator "$emulator" > "$HOME/install.log"
     pref=$XDG_CONFIG_HOME/retro-terminal/preferences
-    [[ -f $pref/.managed && -f $pref/mode && -f $pref/emulator ]]
+    [[ -f $pref/.managed && -f $pref/.schema.json && -f $pref/mode && -f $pref/emulator ]]
     case $emulator in
         kitty)
             [[ -f $pref/kitty.conf ]]

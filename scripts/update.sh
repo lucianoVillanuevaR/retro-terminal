@@ -13,6 +13,7 @@ if [[ $action == --apply || $action == --recover ||
     fi
 fi
 manifest_validate_if_present
+python3 "$ROOT/scripts/preferences.py" check-schema >/dev/null
 command -v git >/dev/null || fail 'Git es necesario para actualizar.'
 [[ -d $ROOT/.git ]] || fail 'El repositorio no es un clon Git.'
 [[ $(git -C "$ROOT" branch --show-current) == main ]] || fail 'Actualiza desde la rama main.'

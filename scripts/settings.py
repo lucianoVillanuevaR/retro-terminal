@@ -334,6 +334,7 @@ def main():
     parser.add_argument('--clipboard', nargs='+', metavar='ARGUMENTO')
     args = parser.parse_args()
     try:
+        preferences.check_schema()
         if args.show:
             show()
         elif args.set:

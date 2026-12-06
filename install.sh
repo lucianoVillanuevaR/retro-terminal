@@ -134,6 +134,7 @@ esac
 case $mode in
     minimal|full|backup|restore|uninstall|theme)
         manifest_validate_if_present
+        python3 "$ROOT/scripts/preferences.py" check-schema >/dev/null
         ;;
 esac
 emulator_command "$emulator"
