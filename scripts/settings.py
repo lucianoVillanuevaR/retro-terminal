@@ -9,6 +9,7 @@ import sys
 
 import preferences
 import ui
+import lifecycle_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / 'scripts'
@@ -70,7 +71,8 @@ EXPERIENCE_KEYS = {key for key, _, _ in EXPERIENCE_OPTIONS}
 
 
 def run(*args):
-    result = subprocess.run([str(arg) for arg in args], check=False)
+    result = subprocess.run([str(arg) for arg in args], check=False,
+                            pass_fds=lifecycle_lock.child_fds())
     if result.returncode == 130:
         raise KeyboardInterrupt
     result.check_returncode()
@@ -81,6 +83,11 @@ def active_emulator():
 
 
 def set_value(key, value, replace=False):
+    with lifecycle_lock.hold():
+        return _set_value(key, value, replace)
+
+
+def _set_value(key, value, replace=False):
     emulator = active_emulator()
     if key == 'theme':
         run(sys.executable, SCRIPTS / 'theme.py', value)

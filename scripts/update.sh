@@ -3,6 +3,15 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 action=${1:---apply}
 [[ $action == --apply || $action == --check || $action == --dry-run || $action == --recover ]] || fail 'Uso: retro-update [--check|--apply|--recover]'
+if [[ $action == --apply || $action == --recover ||
+      ( ( $action == --dry-run || $action == --check ) &&
+        ( -e $STATE_DIR/lifecycle.lock || -L $STATE_DIR/lifecycle.lock ) ) ]]; then
+    if ! python3 "$ROOT/scripts/lifecycle_lock.py" held; then
+        lock_action=run
+        [[ $action == --dry-run || $action == --check ]] && lock_action=dry-run
+        exec python3 "$ROOT/scripts/lifecycle_lock.py" "$lock_action" -- "$ROOT/scripts/update.sh" "$@"
+    fi
+fi
 command -v git >/dev/null || fail 'Git es necesario para actualizar.'
 [[ -d $ROOT/.git ]] || fail 'El repositorio no es un clon Git.'
 [[ $(git -C "$ROOT" branch --show-current) == main ]] || fail 'Actualiza desde la rama main.'

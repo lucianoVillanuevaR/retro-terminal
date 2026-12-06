@@ -8,6 +8,7 @@ import sys
 
 import ui
 import workspace_store as store
+import lifecycle_lock
 
 
 def choose(marks):
@@ -15,7 +16,7 @@ def choose(marks):
                      'Retro Marks') if marks else None
 
 
-def main():
+def _main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', choices=('add', 'list', 'remove', 'rename', 'edit', 'jump', 'export', 'import'))
     parser.add_argument('name', nargs='?')
@@ -129,6 +130,17 @@ def main():
         return
     except (ValueError, OSError, UnicodeError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')
+
+
+def main():
+    try:
+        if len(sys.argv) > 1 and sys.argv[1] in ('add', 'remove', 'rename', 'edit', 'import'):
+            with lifecycle_lock.hold():
+                return _main()
+        return _main()
+    except (ValueError, OSError) as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        return 2
 
 
 if __name__ == '__main__':

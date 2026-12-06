@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Bloqueo exclusivo por instalación XDG para instalación, actualización, desinstalación, respaldos, importaciones, restauraciones y ajustes relacionados; espera acotada, rechazo de enlaces y descriptores falsos, y llamadas internas sin interbloqueo. Pruebas temporales de concurrencia, señales y recuperación.
 - `retro-doctor` admite `helpers.rc` de XFCE con claves sin sección y avisa si falta, está vacío, es ilegible o contiene líneas inválidas; continúa el diagnóstico. El cambio explícito de terminal predeterminada conserva el formato de ese archivo.
 - El instalador reconoce enlaces gestionados de un checkout anterior y migra el tema integrado elegido al checkout actual. `--replace` respalda rutas ajenas sin restablecer preferencias; `--theme` explícito se aplica al instalar.
 - Regresiones con XDG aislado para XFCE y actualización desde 0.9.0 en otro checkout; incorporadas al CI Debian 13 y Arch Linux.

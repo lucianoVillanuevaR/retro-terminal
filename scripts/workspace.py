@@ -13,6 +13,7 @@ import sys
 
 import ui
 import workspace_store as store
+import lifecycle_lock
 
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'retro-terminal'
 SOCKET = STATE / 'workspace-tmux.sock'
@@ -388,7 +389,7 @@ def save(name, data):
     print(f'Distribución guardada: {name}')
 
 
-def main():
+def _main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', choices=('create', 'open', 'list', 'edit', 'rename', 'remove', 'detach', 'stop', 'save', 'export', 'import'))
     parser.add_argument('name', nargs='?')
@@ -542,6 +543,17 @@ def main():
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         ui.play_event('error')
         parser.exit(2, f'Error: {exc}\n')
+
+
+def main():
+    try:
+        if len(sys.argv) > 1 and sys.argv[1] in ('create', 'edit', 'rename', 'remove', 'import', 'save'):
+            with lifecycle_lock.hold():
+                return _main()
+        return _main()
+    except (ValueError, OSError) as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        return 2
 
 
 if __name__ == '__main__':

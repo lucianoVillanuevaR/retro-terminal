@@ -12,6 +12,7 @@ import tomllib
 import preferences
 import theme
 import workspace_store as workspace
+import lifecycle_lock
 
 KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'cursor_shape', 'experience', 'animation',
         'animation_speed', 'animation_duration', 'banner', 'sound', 'sound_volume',
@@ -101,6 +102,11 @@ def export(target, include_workspace=False, include_paths=False):
 
 
 def import_file(source, allow_absolute_paths=False):
+    with lifecycle_lock.hold():
+        return _import_file(source, allow_absolute_paths)
+
+
+def _import_file(source, allow_absolute_paths=False):
     data = json.loads(read_limited(source, 65536), object_pairs_hook=pairs)
     name, palette = validate(data)
     if data['version'] == 2:

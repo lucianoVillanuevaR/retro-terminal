@@ -25,6 +25,7 @@ jobs:
           ./tests/test-package-locales.sh
           ./tests/test-install.sh
           ./tests/test-install-recovery.sh
+          python3 tests/test-lifecycle-lock.py
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh
@@ -65,6 +66,7 @@ jobs:
           ./tests/test-package-locales.sh
           ./tests/test-install.sh
           ./tests/test-install-recovery.sh
+          python3 tests/test-lifecycle-lock.py
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh

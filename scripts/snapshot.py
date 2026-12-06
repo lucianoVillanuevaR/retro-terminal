@@ -14,6 +14,7 @@ import sys
 import preferences
 import theme as themes
 import workspace_store as workspace
+import lifecycle_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_HOME = preferences.CONFIG_HOME
@@ -78,6 +79,11 @@ def ensure_snapshots():
 
 
 def create(label='manual'):
+    with lifecycle_lock.hold():
+        return _create(label)
+
+
+def _create(label='manual'):
     if not isinstance(label, str) or len(label) > 100 or any(c in label for c in '\r\n\x00'):
         raise ValueError('Etiqueta de respaldo inválida')
     paths = managed_paths()
@@ -180,13 +186,19 @@ def load(identifier):
 
 
 def restore(identifier, *, update_recovery=False):
+    with lifecycle_lock.hold():
+        return _restore(identifier, update_recovery=update_recovery)
+
+
+def _restore(identifier, *, update_recovery=False):
     source, data = load(identifier)
     emulators = data['emulators'] or ['none']
     mode = data['mode']
     args = ['--config-only'] + (['--minimal'] if mode == 'minimal' else [])
     env = {**os.environ, 'RETRO_PRESERVE_SELECTION': '1'}
     for emulator in emulators:
-        subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator, '--dry-run'], env=env, check=True)
+        subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator, '--dry-run'], env=env,
+                       pass_fds=lifecycle_lock.child_fds(), check=True)
     if not update_recovery:
         safety = create('pre-restore')
         print(f'Estado anterior respaldado: {safety}')
@@ -215,8 +227,10 @@ def restore(identifier, *, update_recovery=False):
             validator(data_file, check_paths=False)
             workspace.write_file(target, data_file)
     for emulator in emulators:
-        subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator], env=env, check=True)
-    subprocess.run([sys.executable, str(ROOT / 'scripts/theme.py'), data['theme']], env=env, check=True)
+        subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator], env=env,
+                       pass_fds=lifecycle_lock.child_fds(), check=True)
+    subprocess.run([sys.executable, str(ROOT / 'scripts/theme.py'), data['theme']], env=env,
+                   pass_fds=lifecycle_lock.child_fds(), check=True)
     print(f'Respaldo restaurado: {identifier}')
 
 

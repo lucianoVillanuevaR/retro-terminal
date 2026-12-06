@@ -39,10 +39,10 @@ if "$root/install.sh" --set-default-shell > "$test_home/unregistered.log" 2>&1; 
     echo 'Se aceptó una shell anterior no registrada' >&2
     exit 1
 fi
-[[ ! -e $XDG_STATE_HOME/retro-terminal ]]
+[[ ! -e $XDG_STATE_HOME/retro-terminal/login-shell-previous ]]
 printf '/bin/bash\n' > "$FAKE_SHELL_FILE"
 "$root/install.sh" --set-default-shell --dry-run > "$test_home/set-dry.log"
-[[ $(cat "$FAKE_SHELL_FILE") == /bin/bash && ! -e $XDG_STATE_HOME/retro-terminal ]]
+[[ $(cat "$FAKE_SHELL_FILE") == /bin/bash && ! -e $XDG_STATE_HOME/retro-terminal/login-shell-previous ]]
 "$root/install.sh" --set-default-shell > "$test_home/set.log"
 selected=$(cat "$FAKE_SHELL_FILE")
 grep -Fxq -- "$selected" /etc/shells
