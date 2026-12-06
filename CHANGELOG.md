@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Migración explícita de manifiestos antiguos con destinos repetidos: valida todas las filas, conserva respaldos no vacíos, rechaza respaldos contradictorios, guarda el TSV original y publica la versión consolidada de forma atómica. `retro-update --migrate-manifest` permite recuperar actualizaciones bloqueadas; su `--dry-run` no escribe.
 - Introducido el esquema local de preferencias versión 1, independiente de `VERSION`. Migración idempotente de 0.10.0 y 0.11.1 con publicación atómica; las instalaciones nuevas publican el directorio completo sin reemplazar uno ajeno. Instalaciones, actualizaciones y respaldos rechazan esquemas futuros o inválidos antes de aplicar cambios. Conservados valores, temas, historial y Workspaces.
 - La desinstalación publica y elimina `managed.tsv` mediante las mismas primitivas durables que la instalación; un fallo antes de publicar conserva el manifiesto para reintentar.
 - Escritura atómica y sincronizada de `managed.tsv`, `update-pending` y metadata de snapshots; límites comprobados antes de añadir filas. Los respaldos nuevos se publican completos con inventario SHA-256 y se verifican antes de restaurar. Un fallo de recuperación conserva el marcador pendiente.

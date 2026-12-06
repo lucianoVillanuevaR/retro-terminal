@@ -358,6 +358,8 @@ Para actualizar una instalación gestionada desde Fish, consulta primero y luego
 retro-update --check      # consulta origin/main sin aplicar nada
 retro-update              # crea respaldo y actualiza con fast-forward
 retro-update --recover    # recupera preferencias tras una actualización interrumpida
+retro-update --migrate-manifest --dry-run  # previsualiza la reparación de un manifiesto legado
+retro-update --migrate-manifest            # respalda y consolida duplicados compatibles
 retro-backup              # guarda selección, preferencias y copias de configuraciones
 retro-backup list         # enumera respaldos disponibles
 retro-restore ID          # recupera preferencias, tema e integraciones
@@ -367,6 +369,19 @@ retro-benchmark 5         # mide inicio de Fish e inicializaciones
 Si actualizas desde una versión anterior que aún no tiene `retro-update`, ejecuta `git pull --ff-only` y `./install.sh --config-only --emulator NOMBRE`. Repite la aplicación para cada integración adicional que ya uses. El instalador conserva el tema y las preferencias gestionadas, incluso si se usa un checkout nuevo y los enlaces anteriores apuntan al anterior. Un tema integrado se vuelve a enlazar al checkout actual; los temas personales permanecen en XDG. `--replace` autoriza respaldo y sustitución de rutas ajenas, no restablece preferencias. `--theme forest`, por ejemplo, selecciona explícitamente ese tema durante la instalación.
 
 `retro-update` requiere un clon Git en `main`, remoto `origin`, instalación gestionada y árbol de trabajo limpio para aplicar. Consulta el remoto solo al ejecutarlo, comprueba que el avance sea fast-forward, crea un respaldo, actualiza y vuelve a enlazar funciones y configuraciones con `--config-only`. No instala paquetes nuevos. Conserva tema, emulador seleccionado, prompt, preferencias y demás integraciones gestionadas. `--check` informa incluso si hay cambios locales, sin modificarlos; la aplicación los rechaza.
+
+Si una versión anterior bloquea `retro-update` por destinos duplicados en `managed.tsv`, actualiza primero el código del clon en `main` con Git tras comprobar que esté limpio y que `origin/main` sea un avance fast-forward. Ejecuta entonces `retro-update --migrate-manifest --dry-run`, revisa el resultado y aplica `retro-update --migrate-manifest`. El comando no consulta la red y conserva el TSV original; los respaldos contradictorios detienen la migración. Consulta el [contrato del manifiesto](docs/managed-manifest.md) antes de intervenir manualmente.
+
+Desde ese clon limpio en `main`, la secuencia de recuperación es:
+
+```bash
+git status --short
+git fetch origin main
+git merge --ff-only FETCH_HEAD
+./scripts/update.sh --migrate-manifest --dry-run
+./scripts/update.sh --migrate-manifest
+./scripts/doctor.sh
+```
 
 Si se interrumpe después del respaldo, `update-pending` conserva su identificador y bloquea nuevas actualizaciones. `retro-update --recover` valida ese respaldo, comprueba conflictos con `--dry-run`, restaura las preferencias, el tema personal, los marcadores y los espacios respaldados, y reaplica los enlaces e integraciones gestionados desde el checkout actualizado. Puede reparar un enlace gestionado ausente tras una instalación parcial. No revierte Git ni restaura byte por byte las configuraciones generadas de la revisión anterior; tampoco instala paquetes ni cambia la shell de login. El historial de Fish y los demás respaldos no se modifican. La recuperación usa el respaldo previo a la actualización y no necesita crear otro respaldo de un estado parcial. Si falla, conserva `update-pending` y el respaldo para reintentar tras resolver el error; solo retira el marcador cuando termina. Los cambios de preferencias hechos después del respaldo se sustituyen por los valores respaldados. Una segunda invocación tras completar la recuperación informa que ya no hay actualización pendiente.
 
