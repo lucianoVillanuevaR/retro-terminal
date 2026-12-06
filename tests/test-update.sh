@@ -67,4 +67,73 @@ if "$test_home/checkout/scripts/update.sh" --check > "$test_home/fifo.log" 2>&1;
     echo 'Se aceptó un marcador FIFO' >&2; exit 1
 fi
 grep -q 'Marcador de actualización inválido' "$test_home/fifo.log"
+rm -- "$XDG_STATE_HOME/retro-terminal/update-pending"
+
+# Una instalación interrumpida tras el merge puede dejar un enlace a medio reparar.
+python3 "$test_home/checkout/scripts/theme.py" create personal
+python3 "$test_home/checkout/scripts/theme.py" personal > "$test_home/personal-theme.log"
+python3 "$test_home/checkout/scripts/preferences.py" set font 'Monospace'
+mkdir -p "$XDG_DATA_HOME/fish"
+printf 'historial propio\n' > "$XDG_DATA_HOME/fish/fish_history"
+history_before=$(sha256sum "$XDG_DATA_HOME/fish/fish_history" | cut -d' ' -f1)
+palette_before=$(sha256sum "$XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml" | cut -d' ' -f1)
+manual=$(python3 "$test_home/checkout/scripts/snapshot.py" create --label manual)
+manual_id=${manual##* }
+manual_before=$(sha256sum "$XDG_STATE_HOME/retro-terminal/snapshots/$manual_id/snapshot.json" | cut -d' ' -f1)
+python3 - "$test_home/source/scripts/common.sh" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+needle = '    if [[ -L $dest ]] && [[ $(readlink -- "$dest") == "$source" ]] && managed_target "$dest"; then'
+injected = '''    if [[ ${RETRO_TEST_FAIL_LINK:-0} == 1 && $dest == "$CONFIG_HOME/fish/config.fish" ]]; then
+        run rm -- "$dest"
+        fail 'Fallo simulado después del merge'
+    fi
+'''
+assert needle in source
+path.write_text(source.replace(needle, injected + needle, 1))
+PY
+printf '0.5.2\n' > "$test_home/source/VERSION"
+git -C "$test_home/source" add .
+git -C "$test_home/source" -c user.name='Retro Test' -c user.email='test@example.invalid' commit -qm 'test: interrupt fixture'
+git -C "$test_home/source" push -q origin main
+if RETRO_TEST_FAIL_LINK=1 "$test_home/checkout/scripts/update.sh" --apply > "$test_home/interrupted.log" 2>&1; then
+    echo 'La instalación simulada debería fallar' >&2; exit 1
+fi
+[[ $(cat "$test_home/checkout/VERSION") == 0.5.2 ]]
+[[ ! -e $XDG_CONFIG_HOME/fish/config.fish ]]
+pending=$XDG_STATE_HOME/retro-terminal/update-pending
+[[ -f $pending ]]
+pending_id=$(< "$pending")
+[[ -f $XDG_STATE_HOME/retro-terminal/snapshots/$pending_id/snapshot.json ]]
+pending_before=$(sha256sum "$XDG_STATE_HOME/retro-terminal/snapshots/$pending_id/snapshot.json" | cut -d' ' -f1)
+snapshots_before=$(find "$XDG_STATE_HOME/retro-terminal/snapshots" -mindepth 1 -maxdepth 1 -type d | wc -l)
+printf 'archivo ajeno\n' > "$XDG_CONFIG_HOME/fish/config.fish"
+if "$test_home/checkout/scripts/update.sh" --recover > "$test_home/recover-conflict.log" 2>&1; then
+    echo 'La recuperación debería respetar el archivo ajeno' >&2; exit 1
+fi
+[[ $(< "$pending") == "$pending_id" ]]
+[[ $(< "$XDG_CONFIG_HOME/fish/config.fish") == 'archivo ajeno' ]]
+rm -- "$XDG_CONFIG_HOME/fish/config.fish"
+python3 "$test_home/checkout/scripts/preferences.py" set prompt standard
+if RETRO_TEST_FAIL_LINK=1 "$test_home/checkout/scripts/update.sh" --recover > "$test_home/recover-interrupted-again.log" 2>&1; then
+    echo 'La recuperación simulada debería fallar otra vez' >&2; exit 1
+fi
+[[ $(< "$pending") == "$pending_id" && ! -e $XDG_CONFIG_HOME/fish/config.fish ]]
+[[ $(sha256sum "$XDG_STATE_HOME/retro-terminal/snapshots/$pending_id/snapshot.json" | cut -d' ' -f1) == "$pending_before" ]]
+"$test_home/checkout/scripts/update.sh" --recover > "$test_home/recover-interrupted.log"
+[[ ! -e $pending && -L $XDG_CONFIG_HOME/fish/config.fish ]]
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/font") == Monospace ]]
+[[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$XDG_CONFIG_HOME/retro-terminal/themes/personal" ]]
+[[ $(sha256sum "$XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml" | cut -d' ' -f1) == "$palette_before" ]]
+[[ $(sha256sum "$XDG_DATA_HOME/fish/fish_history" | cut -d' ' -f1) == "$history_before" ]]
+[[ $(sha256sum "$XDG_STATE_HOME/retro-terminal/snapshots/$manual_id/snapshot.json" | cut -d' ' -f1) == "$manual_before" ]]
+[[ -f $XDG_STATE_HOME/retro-terminal/snapshots/$pending_id/snapshot.json ]]
+[[ $(find "$XDG_STATE_HOME/retro-terminal/snapshots" -mindepth 1 -maxdepth 1 -type d | wc -l) -eq $snapshots_before ]]
+if "$test_home/checkout/scripts/update.sh" --recover > "$test_home/recover-repeat.log" 2>&1; then
+    echo 'Una segunda recuperación sin marcador debería indicar que ya terminó' >&2; exit 1
+fi
+[[ -L $XDG_CONFIG_HOME/fish/config.fish && ! -e $pending ]]
 printf 'Actualización limpia, fast-forward, respaldo y funciones nuevas: OK\n'

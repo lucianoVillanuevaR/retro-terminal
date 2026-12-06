@@ -179,7 +179,7 @@ def load(identifier):
     return source, data
 
 
-def restore(identifier):
+def restore(identifier, *, update_recovery=False):
     source, data = load(identifier)
     emulators = data['emulators'] or ['none']
     mode = data['mode']
@@ -187,8 +187,9 @@ def restore(identifier):
     env = {**os.environ, 'RETRO_PRESERVE_SELECTION': '1'}
     for emulator in emulators:
         subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator, '--dry-run'], env=env, check=True)
-    safety = create('pre-restore')
-    print(f'Estado anterior respaldado: {safety}')
+    if not update_recovery:
+        safety = create('pre-restore')
+        print(f'Estado anterior respaldado: {safety}')
     if data['theme'] not in themes.CHOICES:
         palette = themes.import_palette(source / 'personal-theme.toml')
         themes.save(data['theme'], palette, replace=themes.path(data['theme']).exists())
@@ -224,8 +225,11 @@ def main():
     parser.add_argument('action', choices=('create', 'list', 'restore'))
     parser.add_argument('identifier', nargs='?')
     parser.add_argument('--label', default='manual')
+    parser.add_argument('--update-recovery', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
+        if args.update_recovery and args.action != 'restore':
+            raise ValueError('--update-recovery solo admite restore')
         if args.action == 'create':
             create(args.label)
         elif args.action == 'list':
@@ -237,7 +241,7 @@ def main():
         else:
             if not args.identifier:
                 raise ValueError('Indica el identificador del respaldo')
-            restore(args.identifier)
+            restore(args.identifier, update_recovery=args.update_recovery)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'Error: {exc}\n')
 

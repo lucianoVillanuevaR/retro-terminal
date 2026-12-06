@@ -13,7 +13,7 @@ if [[ -e $pending ]]; then
     identifier=$(< "$pending")
     [[ $identifier =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$ ]] || fail 'Marcador de actualización inválido.'
     if [[ $action == --recover ]]; then
-        python3 "$ROOT/scripts/snapshot.py" restore "$identifier"
+        python3 "$ROOT/scripts/snapshot.py" restore "$identifier" --update-recovery
         rm -- "$pending"
         log 'Configuraciones recuperadas tras actualización interrumpida.'
         exit
