@@ -40,21 +40,21 @@ managed_target() {
        $target == "$CONFIG_HOME/retro-terminal/preferences/alacritty.wrapper.toml" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/ghostty.wrapper" ||
        $target == "$CONFIG_HOME/retro-terminal/preferences/wezterm.wrapper.lua" ]] || return 1
-    awk -F '\t' -v path="$dest" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"
+    RETRO_MANIFEST_PATH=$dest awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { found=1 } END { exit !found }' "$MANIFEST"
 }
 recorded_path() {
-    [[ -f $MANIFEST ]] && awk -F '\t' -v path="$1" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"
+    [[ -f $MANIFEST ]] && RETRO_MANIFEST_PATH=$1 awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { found=1 } END { exit !found }' "$MANIFEST"
 }
 recoverable_foreign() {
     local backup
     recorded_path "$1" || return 1
-    backup=$(awk -F '\t' -v path="$1" '$1 == path { print $2; exit }' "$MANIFEST")
+    backup=$(RETRO_MANIFEST_PATH=$1 awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { print $2; exit }' "$MANIFEST")
     [[ -n $backup && ! -e $backup && ! -L $backup ]]
 }
 previous_root() {
     local version=$CONFIG_HOME/retro-terminal/VERSION target
     [[ -f $MANIFEST && -L $version ]] || return 0
-    awk -F '\t' -v path="$version" '$1 == path { found=1 } END { exit !found }' "$MANIFEST" || return 0
+    RETRO_MANIFEST_PATH=$version awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { found=1 } END { exit !found }' "$MANIFEST" || return 0
     target=$(readlink -- "$version")
     [[ $target == /*/VERSION ]] || return 0
     printf '%s\n' "${target%/VERSION}"
@@ -65,7 +65,7 @@ backup_path() {
     local backup=$BACKUP_ROOT/$stamp/$rel
     if recorded_path "$dest"; then
         recoverable_foreign "$dest" || { log "Ruta gestionada modificada: $dest; se conserva para recuperación."; return 2; }
-        backup=$(awk -F '\t' -v path="$dest" '$1 == path { print $2; exit }' "$MANIFEST")
+        backup=$(RETRO_MANIFEST_PATH=$dest awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { print $2; exit }' "$MANIFEST")
     fi
     [[ ! -e $backup && ! -L $backup ]] || fail "Respaldo existente: $backup"
     # Registrar el destino antes de moverlo permite reintentar tras una interrupción.
@@ -77,7 +77,7 @@ backup_path() {
 record() {
     (( DRY_RUN )) && return
     python3 "$ROOT/scripts/manifest.py" validate-row "$1" "$2" || return
-    if awk -F '\t' -v path="$1" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"; then return; fi
+    if RETRO_MANIFEST_PATH=$1 awk -F '\t' '$1 == ENVIRON["RETRO_MANIFEST_PATH"] { found=1 } END { exit !found }' "$MANIFEST"; then return; fi
     printf '%s\t%s\n' "$1" "$2" >> "$MANIFEST"
 }
 link_one() {

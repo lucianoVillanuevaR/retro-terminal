@@ -195,7 +195,8 @@ class ManifestTests(unittest.TestCase):
             with self.subTest(revision=revision), tempfile.TemporaryDirectory(prefix='retro legacy ü-') as directory:
                 old = Path(directory) / 'checkout'
                 old.mkdir()
-                archive = subprocess.check_output(['git', '-C', str(ROOT), 'archive', revision])
+                archive = subprocess.check_output(
+                    ['git', '-c', f'safe.directory={ROOT}', '-C', str(ROOT), 'archive', revision])
                 with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
                     tar.extractall(old, filter='data')
                 env = {**self.env, 'HOME': str(Path(directory) / 'home'),
@@ -212,6 +213,22 @@ class ManifestTests(unittest.TestCase):
                 self.command(sys.executable, VALIDATOR, 'validate', env=env)
                 self.command(ROOT / 'install.sh', '--uninstall', env=env)
                 self.assertEqual(personal.read_text(), 'legado\n')
+
+    def test_literal_backslash_in_xdg_path(self):
+        env = {**self.env, 'HOME': str(self.base / 'backslash-home'),
+               'XDG_CONFIG_HOME': str(self.base / 'config\\n literal'),
+               'XDG_DATA_HOME': str(self.base / 'data\\n literal'),
+               'XDG_STATE_HOME': str(self.base / 'state\\n literal')}
+        Path(env['HOME']).mkdir()
+        personal = Path(env['XDG_CONFIG_HOME']) / 'fish/config.fish'
+        personal.parent.mkdir(parents=True)
+        personal.write_text('backslash personal\n')
+        self.command(ROOT / 'install.sh', '--core', '--replace', env=env)
+        self.command(sys.executable, VALIDATOR, 'validate', env=env)
+        checked = self.command(ROOT / 'install.sh', '--check', env=env)
+        self.assertIn(f'OK {personal}', checked.stdout)
+        self.command(ROOT / 'install.sh', '--uninstall', env=env)
+        self.assertEqual(personal.read_text(), 'backslash personal\n')
 
 
 if __name__ == '__main__':
