@@ -331,10 +331,11 @@ remove_configs() {
     done < "$MANIFEST"
     if (( ! DRY_RUN )); then
         if [[ -s $remaining ]]; then
-            mv -f -- "$remaining" "$MANIFEST"
+            python3 "$ROOT/scripts/manifest.py" publish-remaining "$remaining" || { rm -- "$remaining"; return 1; }
         else
-            rm -- "$remaining" "$MANIFEST"
+            python3 "$ROOT/scripts/manifest.py" remove || { rm -- "$remaining"; return 1; }
         fi
+        rm -- "$remaining"
     fi
     (( unresolved == 0 ))
 }

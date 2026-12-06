@@ -15,3 +15,5 @@ El respaldo vacío significa que no había ruta ajena que conservar. Si existe, 
 No se exige que cada destino sea todavía un enlace ni que cada respaldo exista. Esto permite repetir instalaciones y desinstalaciones interrumpidas, reparar enlaces y migrar entre checkouts. La validación estructural ocurre antes de operar sobre el manifiesto y bajo el bloqueo XDG en los comandos que escriben. `--dry-run` valida sin escribir. Ante un error, revisa el archivo y sus respaldos; no borres filas para forzar la operación.
 
 Cada alta de registro valida el archivo completo y la fila nueva bajo Lifecycle Lock. Antes de cambiarlo comprueba los límites de 512 filas y 256 KiB. La nueva versión se sincroniza en un archivo temporal privado del mismo directorio, se publica con `rename` y se sincroniza el directorio. Un error anterior al reemplazo deja intacto el manifiesto previo.
+
+La desinstalación valida y publica con el mismo reemplazo atómico las filas pendientes; cuando no quedan filas, elimina `managed.tsv` y sincroniza el directorio. Si la publicación falla, el manifiesto anterior conserva las filas necesarias para reintentar la desinstalación.

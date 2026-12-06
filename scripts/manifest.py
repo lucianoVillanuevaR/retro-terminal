@@ -132,14 +132,15 @@ def row(dest, saved):
     return path, saved
 
 
-def load(missing_ok=False):
-    if STATE.is_symlink() or BACKUPS.is_symlink() or MANIFEST.is_symlink():
+def load(missing_ok=False, source=None):
+    source = MANIFEST if source is None else Path(source)
+    if STATE.is_symlink() or BACKUPS.is_symlink() or source.is_symlink():
         raise ValueError('estado o manifiesto enlazado inesperadamente')
-    if not MANIFEST.exists():
+    if not source.exists():
         if missing_ok:
             return []
         raise ValueError('no hay manifiesto gestionado')
-    descriptor = os.open(MANIFEST, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
         details = os.fstat(stream.fileno())
         if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_uid != os.geteuid():
@@ -194,13 +195,41 @@ def initialize():
             atomic_state.replace(MANIFEST, b'')
 
 
+def publish_remaining(source):
+    with lifecycle_lock.hold():
+        load()
+        source = Path(source)
+        if source.parent != STATE or not re.fullmatch(r'\.managed-pending\.[A-Za-z0-9]{8}', source.name):
+            raise ValueError('archivo temporal del manifiesto inválido')
+        entries = load(source=source)
+        raw = ''.join(f'{path}\t{saved}\n' for path, saved in entries).encode('utf-8')
+        if not raw:
+            raise ValueError('el manifiesto pendiente está vacío')
+        atomic_state.replace(MANIFEST, raw)
+
+
+def remove_manifest():
+    with lifecycle_lock.hold():
+        load()
+        atomic_state.remove(MANIFEST)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row', 'append', 'initialize'))
+    parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row', 'append', 'initialize',
+                                            'publish-remaining', 'remove'))
     parser.add_argument('fields', nargs='*')
     args = parser.parse_args()
     try:
-        if args.action == 'append':
+        if args.action == 'publish-remaining':
+            if len(args.fields) != 1:
+                raise ValueError('publish-remaining requiere archivo temporal')
+            publish_remaining(args.fields[0])
+        elif args.action == 'remove':
+            if args.fields:
+                raise ValueError('remove no acepta argumentos')
+            remove_manifest()
+        elif args.action == 'append':
             if len(args.fields) != 2:
                 raise ValueError('append requiere destino y respaldo')
             append(*args.fields)
