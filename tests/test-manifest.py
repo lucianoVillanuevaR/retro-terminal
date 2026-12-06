@@ -213,6 +213,93 @@ class ManifestTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.manifest.read_bytes(), oversized)
 
+    def legacy_duplicate_fixture(self):
+        names = ('kitty/font.conf', 'starship.toml', 'lazygit/config.yml',
+                 'yazi/theme.toml', 'nvim/init.lua', 'tmux/tmux.conf')
+        paths = [self.config / name for name in names]
+        starship_backup = (self.manifest.parent / 'backups/legacy-test' /
+                           str(paths[1]).lstrip('/'))
+        starship_backup.parent.mkdir(parents=True)
+        starship_backup.write_text('respaldo legítimo de Starship\n')
+        unique = paths + [self.config / f'fish/functions/retro-legacy-{index:02d}.fish'
+                          for index in range(48)]
+        records = [(path, str(starship_backup) if path == paths[1] else '') for path in unique]
+        records.extend((path, '') for path in paths)
+        raw = ''.join(f'{path}\t{saved}\n' for path, saved in records).encode()
+        self.assertEqual((len(records), len(unique)), (60, 54))
+        return raw, paths, starship_backup
+
+    def test_migrate_legacy_duplicates_from_blocked_update(self):
+        raw, paths, starship_backup = self.legacy_duplicate_fixture()
+        self.manifest.write_bytes(raw)
+        self.validate(success=False)
+        blocked = self.command(ROOT / 'scripts/update.sh', '--check', check=False)
+        self.assertIn('destino duplicado', blocked.stderr)
+        lock = self.manifest.parent / 'lifecycle.lock'
+        lock.unlink()
+        preview = self.command(ROOT / 'scripts/update.sh', '--migrate-manifest', '--dry-run')
+        self.assertIn('60 registros en 54', preview.stdout)
+        self.assertFalse(lock.exists())
+        self.assertEqual(self.manifest.read_bytes(), raw)
+        self.assertEqual(list(self.manifest.parent.glob('managed-legacy-*.tsv')), [])
+        result = self.command(ROOT / 'scripts/update.sh', '--migrate-manifest')
+        saved = Path(result.stdout.rsplit('Respaldo: ', 1)[1].strip())
+        self.assertEqual(saved.read_bytes(), raw)
+        self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+        self.validate()
+        rows = dict(line.split('\t') for line in self.manifest.read_text().splitlines())
+        self.assertEqual(len(rows), 54)
+        self.assertEqual(rows[str(paths[1])], str(starship_backup))
+        self.assertTrue(all(rows[str(path)] == '' for path in (paths[0], *paths[2:])))
+        later = self.command(ROOT / 'scripts/update.sh', '--check', check=False)
+        self.assertNotIn('manifiesto inválido', later.stderr)
+        doctor = self.command(ROOT / 'scripts/doctor.sh', check=False)
+        self.assertNotIn('manifiesto inválido', doctor.stderr)
+        inode = self.manifest.stat().st_ino
+        self.command(ROOT / 'scripts/update.sh', '--migrate-manifest')
+        self.assertEqual(self.manifest.stat().st_ino, inode)
+        self.assertEqual(list(self.manifest.parent.glob('managed-legacy-*.tsv')), [saved])
+
+    def test_migrate_rejects_conflicting_backups_and_bad_later_row(self):
+        raw, paths, _ = self.legacy_duplicate_fixture()
+        first = self.manifest.parent / 'backups/one' / str(paths[1]).lstrip('/')
+        second = self.manifest.parent / 'backups/two' / str(paths[1]).lstrip('/')
+        conflict = f'{paths[1]}\t{first}\n{paths[1]}\t{second}\n'.encode()
+        for content in (conflict, raw + f'{self.personal}\t\n'.encode()):
+            with self.subTest(content=content[:80]):
+                self.manifest.write_bytes(content)
+                rejected = self.command(ROOT / 'scripts/update.sh', '--migrate-manifest', check=False)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertEqual(self.manifest.read_bytes(), content)
+                self.assertEqual(list(self.manifest.parent.glob('managed-legacy-*.tsv')), [])
+
+    def test_migrate_keeps_later_backup_and_retries_after_publication_failure(self):
+        starship = self.config / 'starship.toml'
+        saved = self.manifest.parent / 'backups/later' / str(starship).lstrip('/')
+        raw = f'{starship}\t\n{starship}\t{saved}\n{starship}\t{saved}\n'.encode()
+        self.manifest.write_bytes(raw)
+        code = '''
+import sys
+from unittest import mock
+sys.path.insert(0, sys.argv[1])
+import manifest
+with mock.patch.object(manifest.atomic_state, 'replace', side_effect=OSError('interrupted')):
+    try:
+        manifest.migrate()
+    except OSError:
+        pass
+    else:
+        raise AssertionError('migration unexpectedly published')
+'''
+        self.command(sys.executable, '-c', code, ROOT / 'scripts')
+        self.assertEqual(self.manifest.read_bytes(), raw)
+        backups = list(self.manifest.parent.glob('managed-legacy-*.tsv'))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), raw)
+        self.command(ROOT / 'scripts/update.sh', '--migrate-manifest')
+        self.assertEqual(self.manifest.read_text(), f'{starship}\t{saved}\n')
+        self.validate()
+
     def test_uninstall_manifest_publication_and_removal_are_durable(self):
         pending = self.manifest.parent / '.managed-pending.ABCDEFGH'
         pending.write_bytes((self.first + '\n').encode())

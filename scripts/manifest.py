@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """The single parser and path contract for XDG managed.tsv (Bash and Python)."""
 import argparse
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import sys
+import tempfile
 import unicodedata
 import atomic_state
 import lifecycle_lock
@@ -132,7 +135,7 @@ def row(dest, saved):
     return path, saved
 
 
-def load(missing_ok=False, source=None):
+def load(missing_ok=False, source=None, allow_duplicates=False):
     source = MANIFEST if source is None else Path(source)
     if STATE.is_symlink() or BACKUPS.is_symlink() or source.is_symlink():
         raise ValueError('estado o manifiesto enlazado inesperadamente')
@@ -168,11 +171,54 @@ def load(missing_ok=False, source=None):
             path, saved = row(*columns)
         except ValueError as exc:
             raise ValueError(f'registro {number}: {exc}') from exc
-        if path in seen:
+        if path in seen and not allow_duplicates:
             raise ValueError(f'registro {number}: destino duplicado')
         seen.add(path)
         result.append((path, saved))
     return result
+
+
+def _backup_original(raw):
+    identifier = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(8)
+    backup_path = STATE / f'managed-legacy-{identifier}.tsv'
+    fd, temporary = tempfile.mkstemp(prefix='.managed-legacy-', dir=STATE)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, backup_path, follow_symlinks=False)
+        atomic_state.sync_dir(STATE)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+            atomic_state.sync_dir(STATE)
+    return backup_path
+
+
+def migrate(dry_run=False):
+    with lifecycle_lock.hold(create=not dry_run):
+        entries = load(allow_duplicates=True)
+        consolidated = {}
+        for path, saved in entries:
+            previous = consolidated.get(path)
+            if previous and saved and previous != saved:
+                raise ValueError(f'respaldos contradictorios para {path}')
+            if previous is None or (not previous and saved):
+                consolidated[path] = saved
+        count = len(consolidated)
+        if count == len(entries):
+            print(f'Manifiesto válido: {count} registros; sin cambios.')
+            return
+        original = ''.join(f'{path}\t{saved}\n' for path, saved in entries).encode('utf-8')
+        repaired = ''.join(f'{path}\t{saved}\n' for path, saved in consolidated.items()).encode('utf-8')
+        if dry_run:
+            print(f'DRY-RUN: consolidar {len(entries)} registros en {count}; respaldar el original.')
+            return
+        backup_path = _backup_original(original)
+        atomic_state.replace(MANIFEST, repaired)
+        print(f'Manifiesto consolidado: {len(entries)} registros en {count}. Respaldo: {backup_path}')
 
 
 def append(dest, saved):
@@ -217,11 +263,18 @@ def remove_manifest():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row', 'append', 'initialize',
-                                            'publish-remaining', 'remove'))
+                                            'publish-remaining', 'remove', 'migrate'))
     parser.add_argument('fields', nargs='*')
+    parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     try:
-        if args.action == 'publish-remaining':
+        if args.dry_run and args.action != 'migrate':
+            raise ValueError('--dry-run solo admite migrate')
+        if args.action == 'migrate':
+            if args.fields:
+                raise ValueError('migrate no acepta rutas')
+            migrate(dry_run=args.dry_run)
+        elif args.action == 'publish-remaining':
             if len(args.fields) != 1:
                 raise ValueError('publish-remaining requiere archivo temporal')
             publish_remaining(args.fields[0])

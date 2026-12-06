@@ -40,6 +40,7 @@ complete -c retro-update -l check -d 'Consultar actualizaciones'
 complete -c retro-update -l apply -d 'Aplicar actualización con respaldo'
 complete -c retro-update -l dry-run -d 'Consultar sin aplicar'
 complete -c retro-update -l recover -d 'Recuperar configuraciones tras interrupción'
+complete -c retro-update -l migrate-manifest -d 'Consolidar manifiesto legado con respaldo'
 complete -c retro-benchmark -f -a '1 2 3 5 10 20'
 complete -c retro-export -F
 complete -c retro-import -F

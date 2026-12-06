@@ -2,7 +2,13 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 action=${1:---apply}
-[[ $action == --apply || $action == --check || $action == --dry-run || $action == --recover ]] || fail 'Uso: retro-update [--check|--apply|--recover]'
+[[ $action == --apply || $action == --check || $action == --dry-run || $action == --recover || $action == --migrate-manifest ]] || fail 'Uso: retro-update [--check|--apply|--recover|--migrate-manifest [--dry-run]]'
+if [[ $action == --migrate-manifest ]]; then
+    [[ $# == 1 || ( $# == 2 && $2 == --dry-run ) ]] || fail 'Uso: retro-update --migrate-manifest [--dry-run]'
+    if [[ $# == 2 ]]; then python3 "$ROOT/scripts/manifest.py" migrate --dry-run
+    else python3 "$ROOT/scripts/manifest.py" migrate; fi
+    exit
+fi
 if [[ $action == --apply || $action == --recover ||
       ( ( $action == --dry-run || $action == --check ) &&
         ( -e $STATE_DIR/lifecycle.lock || -L $STATE_DIR/lifecycle.lock ) ) ]]; then
