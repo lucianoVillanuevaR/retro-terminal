@@ -16,7 +16,9 @@ mkdir -p "$XDG_DATA_HOME/fish"
 printf 'historial-conservado\n' > "$XDG_DATA_HOME/fish/fish_history"
 tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
 "$work/source/install.sh" --dry-run --config-only --minimal --emulator none > "$work/dry.log"
+[[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences/.schema.json ]]
 "$work/source/install.sh" --config-only --minimal --emulator none > "$work/new.log"
+[[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/.schema.json") == '{"schema_version":1}' ]]
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == "$(cat "$root/VERSION")" ]]
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
 [[ -f $XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml ]]

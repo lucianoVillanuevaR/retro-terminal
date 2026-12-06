@@ -33,10 +33,7 @@ EMULATOR_PATHS = {
     'wezterm': CONFIG_HOME / 'wezterm/wezterm.lua',
     'xfce': CONFIG_HOME / 'xfce4/terminal/terminalrc',
 }
-GENERATED_PREFS = {'kitty.conf', 'konsole.profile', 'konsole.colorscheme',
-                   'alacritty.toml', 'alacritty.wrapper.toml', 'ghostty.conf',
-                   'ghostty.wrapper', 'wezterm.lua', 'wezterm.wrapper.lua',
-                   'xfce-terminalrc'}
+GENERATED_PREFS = preferences.GENERATED_PREFS
 MAX_METADATA = 131072
 
 
@@ -46,6 +43,8 @@ def validate_preference_file(path):
     if path.name == '.managed':
         if path.read_text() != 'Retro Terminal preferences\n':
             raise ValueError('Marcador de preferencias inválido')
+    elif path.name == '.schema.json':
+        preferences.validate_schema_file(path)
     elif path.name in preferences.VALID:
         preferences.validate(path.name, path.read_text().strip())
     elif path.name in GENERATED_PREFS:
@@ -122,6 +121,7 @@ def create(label='manual'):
 def _create(label='manual'):
     if not isinstance(label, str) or len(label) > 100 or any(c in label for c in '\r\n\x00'):
         raise ValueError('Etiqueta de respaldo inválida')
+    preferences.check_schema()
     paths = managed_paths()
     theme = theme_name()
     ensure_snapshots()
@@ -223,7 +223,7 @@ def load(identifier):
             not re.fullmatch(r'managed/(0|[1-9][0-9]*)', name) for name in managed_names):
         raise ValueError('Copias gestionadas incompletas o inválidas')
     allowed = managed_names | {'personal-theme.toml', 'marks.json', 'workspaces.json'} | {
-        f'preferences/{name}' for name in set(preferences.VALID) | GENERATED_PREFS | {'.managed'}}
+        f'preferences/{name}' for name in set(preferences.VALID) | GENERATED_PREFS | {'.managed', '.schema.json'}}
     if set(found) - allowed:
         raise ValueError('Archivo ajeno en respaldo')
     if data['version'] == 2:
@@ -276,6 +276,7 @@ def restore(identifier, *, update_recovery=False):
 
 
 def _restore(identifier, *, update_recovery=False):
+    preferences.check_schema()
     manifest.load()
     source, data = load(identifier)
     emulators = data['emulators'] or ['none']
