@@ -131,6 +131,11 @@ case $mode in
         fi
         ;;
 esac
+case $mode in
+    minimal|full|backup|restore|uninstall|theme)
+        manifest_validate_if_present
+        ;;
+esac
 emulator_command "$emulator"
 if (( emulator_explicit )) && [[ -n $REPLY ]] && ! command -v "$REPLY" >/dev/null 2>&1; then
     log "Emulador $emulator no instalado; se preparará su configuración. Usa --packages si deseas instalarlo."
