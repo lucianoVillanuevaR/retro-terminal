@@ -17,7 +17,8 @@ PREFERENCES = ROOT / 'scripts/preferences.py'
 class ConfigSchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.archive = subprocess.check_output(['git', '-C', str(ROOT), 'archive', 'a82a7b3'])
+        cls.archive = subprocess.check_output(['git', '-c', f'safe.directory={ROOT}',
+                                               '-C', str(ROOT), 'archive', 'a82a7b3'])
 
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='retro-schema-')
