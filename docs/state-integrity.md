@@ -1,0 +1,7 @@
+# Integridad de respaldos y recuperación
+
+`retro-backup` crea un directorio temporal oculto en `snapshots`, copia preferencias, archivos gestionados, la paleta personal activa y los archivos Marks y Workspace presentes. Registra SHA-256 de cada archivo en `snapshot.json` (versión 2), sincroniza los archivos y directorios y publica el directorio completo al final. Los directorios temporales de una interrupción no aparecen como respaldos. La metadata se reemplaza atómicamente antes de publicar el directorio.
+
+`retro-restore` valida metadata, inventario, archivos permitidos, tamaños, tipos y hashes antes de modificar preferencias o integraciones. Restaura el tema, preferencias, configuraciones generadas y enlaces gestionados mediante el instalador. Restaura Marks y Workspace si sus archivos están presentes. Los archivos en `managed/` son copias para consulta o recuperación manual: no sustituyen archivos del repositorio, historial Fish ni rutas personales ajenas. El respaldo tampoco revierte Git ni conserva el antiguo `managed.tsv`: el instalador vuelve a generar su estado bajo el bloqueo. Los respaldos versión 1 siguen siendo legibles con validación estructural; al no tener hashes, no permiten detectar todas las alteraciones de contenido.
+
+`retro-update` publica `update-pending` mediante reemplazo atómico y sincronización. Si la recuperación falla, conserva el marcador para reintentar. Solo lo elimina y sincroniza su directorio tras una restauración correcta. El marcador señala el snapshot previo a la actualización; no contiene el estado Git.

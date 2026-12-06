@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -16,6 +17,7 @@ import theme as themes
 import workspace_store as workspace
 import lifecycle_lock
 import manifest
+import atomic_state
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_HOME = preferences.CONFIG_HOME
@@ -35,6 +37,7 @@ GENERATED_PREFS = {'kitty.conf', 'konsole.profile', 'konsole.colorscheme',
                    'alacritty.toml', 'alacritty.wrapper.toml', 'ghostty.conf',
                    'ghostty.wrapper', 'wezterm.lua', 'wezterm.wrapper.lua',
                    'xfce-terminalrc'}
+MAX_METADATA = 131072
 
 
 def validate_preference_file(path):
@@ -71,6 +74,46 @@ def ensure_snapshots():
     SNAPSHOTS.chmod(0o700)
 
 
+def snapshot_files(directory):
+    """Return every regular payload file; refuse links, special files and excess data."""
+    details = directory.stat()
+    if details.st_uid != os.geteuid() or details.st_mode & 0o077:
+        raise ValueError('Permisos o propietario del respaldo inválidos')
+    result = {}
+    total = 0
+    for parent, dirs, files in os.walk(directory, followlinks=False):
+        base = Path(parent)
+        for name in dirs:
+            path = base / name
+            details = path.lstat()
+            if (path.is_symlink() or name not in ('preferences', 'managed') or base != directory or
+                    details.st_uid != os.geteuid() or details.st_mode & 0o077):
+                raise ValueError('Directorio inesperado en respaldo')
+        for name in files:
+            path = base / name
+            details = path.lstat()
+            if (not path.is_file() or path.is_symlink() or details.st_nlink != 1 or
+                    details.st_uid != os.geteuid() or details.st_mode & 0o077 or details.st_size > 1048576):
+                raise ValueError(f'Archivo inválido en respaldo: {path}')
+            total += details.st_size
+            if total > 8 * 1048576:
+                raise ValueError('Respaldo demasiado grande')
+            result[path.relative_to(directory).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return result
+
+
+def sync_tree(directory):
+    for parent, _, files in os.walk(directory):
+        for name in files:
+            fd = os.open(Path(parent) / name, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+    for parent, _, _ in os.walk(directory, topdown=False):
+        atomic_state.sync_dir(parent)
+
+
 def create(label='manual'):
     with lifecycle_lock.hold():
         return _create(label)
@@ -84,9 +127,10 @@ def _create(label='manual'):
     ensure_snapshots()
     identifier = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(3)
     destination = SNAPSHOTS / identifier
-    destination.mkdir(mode=0o700)
+    staging = SNAPSHOTS / ('.creating-' + identifier)
+    staging.mkdir(mode=0o700)
     try:
-        prefs = destination / 'preferences'
+        prefs = staging / 'preferences'
         if preferences.DIR.exists():
             preferences.prepare()
             prefs.mkdir(mode=0o700)
@@ -95,15 +139,17 @@ def _create(label='manual'):
                 target = prefs / source.name
                 shutil.copyfile(source, target)
                 target.chmod(0o600)
-        copies = destination / 'managed'
+        if not (prefs / '.managed').is_file():
+            raise ValueError('Falta el estado de preferencias gestionadas')
+        copies = staging / 'managed'
         copies.mkdir(mode=0o700)
         inventory = []
-        for index, path in enumerate(paths):
+        for path in paths:
             if not path.is_symlink() or not path.exists():
                 raise ValueError(f'Enlace gestionado roto: {path}')
             resolved = path.resolve(strict=True)
             if resolved.is_file():
-                target = copies / str(index)
+                target = copies / str(len(inventory))
                 shutil.copyfile(resolved, target)
                 target.chmod(0o600)
                 inventory.append(str(path))
@@ -113,22 +159,31 @@ def _create(label='manual'):
             data = workspace.read_file(original)
             if data is not None:
                 validator(data, check_paths=False)
-                saved = destination / filename
+                saved = staging / filename
                 saved.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
                 saved.chmod(0o600)
         mode = preferences.read('mode', 'full' if CONFIG_HOME / 'fastfetch/config.jsonc' in paths else 'minimal')
         emulators = [name for name, path in EMULATOR_PATHS.items() if path in paths]
         selected = preferences.read('emulator', emulators[0] if emulators else 'none')
-        metadata = {'version': 1, 'label': label, 'theme': theme, 'mode': mode,
+        metadata = {'version': 2, 'label': label, 'theme': theme, 'mode': mode,
                     'emulators': emulators, 'selected_emulator': selected, 'managed_files': inventory}
         if theme not in ('dark', 'amber', 'forest', 'midnight'):
-            personal = destination / 'personal-theme.toml'
+            personal = staging / 'personal-theme.toml'
             shutil.copyfile(CONFIG_HOME / 'retro-terminal/themes' / theme / 'palette.toml', personal)
             personal.chmod(0o600)
-        (destination / 'snapshot.json').write_text(json.dumps(metadata, indent=2) + '\n')
-        (destination / 'snapshot.json').chmod(0o600)
+        metadata['files'] = snapshot_files(staging)
+        encoded = (json.dumps(metadata, indent=2) + '\n').encode()
+        if len(encoded) > MAX_METADATA:
+            raise ValueError('Metadata del respaldo demasiado grande')
+        atomic_state.replace(staging / 'snapshot.json', encoded)
+        sync_tree(staging)
+        if destination.exists() or destination.is_symlink():
+            raise ValueError('Identificador de respaldo ya existente')
+        os.rename(staging, destination)
+        atomic_state.sync_dir(SNAPSHOTS)
     except Exception:
-        shutil.rmtree(destination)
+        if staging.exists():
+            shutil.rmtree(staging)
         raise
     print(f'Respaldo creado: {identifier}')
     return identifier
@@ -138,17 +193,54 @@ def load(identifier):
     if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}', identifier):
         raise ValueError('Identificador de respaldo inválido')
     source = SNAPSHOTS / identifier
-    if STATE_DIR.is_symlink() or SNAPSHOTS.is_symlink() or source.is_symlink() or not source.is_dir() or (source / 'snapshot.json').is_symlink() or not (source / 'snapshot.json').is_file() or (source / 'snapshot.json').stat().st_size > 32768:
+    if STATE_DIR.is_symlink() or SNAPSHOTS.is_symlink() or source.is_symlink() or not source.is_dir() or (source / 'snapshot.json').is_symlink() or not (source / 'snapshot.json').is_file() or (source / 'snapshot.json').stat().st_size > MAX_METADATA:
         raise ValueError('Respaldo no encontrado')
-    data = json.loads((source / 'snapshot.json').read_text())
-    if not isinstance(data, dict) or set(data) != {'version', 'label', 'theme', 'mode', 'emulators', 'selected_emulator', 'managed_files'}:
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Clave duplicada en respaldo')
+            result[key] = value
+        return result
+    data = json.loads((source / 'snapshot.json').read_text(), object_pairs_hook=unique)
+    basic = {'version', 'label', 'theme', 'mode', 'emulators', 'selected_emulator', 'managed_files'}
+    if not isinstance(data, dict) or data.get('version') not in (1, 2) or set(data) != (basic | ({'files'} if data['version'] == 2 else set())):
         raise ValueError('Formato de respaldo inválido')
-    if type(data['version']) is not int or data['version'] != 1 or not isinstance(data['theme'], str) or not themes.NAME.fullmatch(data['theme']):
+    if type(data['version']) is not int or not isinstance(data['theme'], str) or not themes.NAME.fullmatch(data['theme']):
         raise ValueError('Formato de respaldo inválido')
     if not isinstance(data['label'], str) or len(data['label']) > 100 or any(c in data['label'] for c in '\r\n\x00'):
         raise ValueError('Etiqueta de respaldo inválida')
     if not isinstance(data['managed_files'], list) or any(not isinstance(path, str) for path in data['managed_files']):
         raise ValueError('Inventario de respaldo inválido')
+    if len(data['managed_files']) > manifest.MAX_ROWS or len(set(data['managed_files'])) != len(data['managed_files']):
+        raise ValueError('Inventario de respaldo inválido')
+    for path in data['managed_files']:
+        manifest.destination(path)
+    found = snapshot_files(source)
+    found.pop('snapshot.json', None)
+    managed_names = {name for name in found if name.startswith('managed/')}
+    if len(managed_names) != len(data['managed_files']) or any(
+            not re.fullmatch(r'managed/(0|[1-9][0-9]*)', name) for name in managed_names):
+        raise ValueError('Copias gestionadas incompletas o inválidas')
+    allowed = managed_names | {'personal-theme.toml', 'marks.json', 'workspaces.json'} | {
+        f'preferences/{name}' for name in set(preferences.VALID) | GENERATED_PREFS | {'.managed'}}
+    if set(found) - allowed:
+        raise ValueError('Archivo ajeno en respaldo')
+    if data['version'] == 2:
+        if any((source / name).is_symlink() or not (source / name).is_dir()
+               for name in ('managed', 'preferences')):
+            raise ValueError('Directorios obligatorios del respaldo incompletos')
+        expected = data['files']
+        if not isinstance(expected, dict) or any(not isinstance(k, str) or not isinstance(v, str) or
+                                                 not re.fullmatch(r'[0-9a-f]{64}', v) for k, v in expected.items()):
+            raise ValueError('Inventario de contenido inválido')
+        if found != expected:
+            raise ValueError('Contenido del respaldo incompleto o corrupto')
+        managed = {f'managed/{n}' for n in range(len(data['managed_files']))}
+        if managed_names != managed or 'preferences/.managed' not in found:
+            raise ValueError('Contenido obligatorio del respaldo incompleto')
+        if ('personal-theme.toml' in found) != (data['theme'] not in themes.CHOICES):
+            raise ValueError('Paleta inconsistente en respaldo')
     if data['theme'] not in themes.CHOICES:
         source_palette = source / 'personal-theme.toml'
         if source_palette.is_symlink() or not source_palette.is_file():

@@ -55,6 +55,14 @@ grep -q 'fast-forward disponible' "$test_home/check.log"
 snapshot_file=$(find "$XDG_STATE_HOME/retro-terminal/snapshots" -name snapshot.json -print -quit)
 snapshot_id=$(basename "$(dirname "$snapshot_file")")
 printf '%s\n' "$snapshot_id" > "$XDG_STATE_HOME/retro-terminal/update-pending"
+copy="$XDG_STATE_HOME/retro-terminal/snapshots/$snapshot_id/managed/0"
+cp -- "$copy" "$test_home/copy.saved"
+printf 'corrupto\n' > "$copy"
+if "$test_home/checkout/scripts/update.sh" --recover > "$test_home/corrupt-recovery.log" 2>&1; then
+    echo 'Se restauró un respaldo corrupto' >&2; exit 1
+fi
+[[ $(< "$XDG_STATE_HOME/retro-terminal/update-pending") == "$snapshot_id" ]]
+cp -- "$test_home/copy.saved" "$copy"
 if "$test_home/checkout/scripts/update.sh" --check > "$test_home/pending.log" 2>&1; then
     echo 'Se consultó una actualización incompleta sin diagnosticarla' >&2; exit 1
 fi

@@ -24,7 +24,7 @@ if [[ -e $pending ]]; then
     [[ $identifier =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$ ]] || fail 'Marcador de actualización inválido.'
     if [[ $action == --recover ]]; then
         python3 "$ROOT/scripts/snapshot.py" restore "$identifier" --update-recovery
-        rm -- "$pending"
+        python3 "$ROOT/scripts/atomic_state.py" clear-pending
         log 'Configuraciones recuperadas tras actualización interrumpida.'
         exit
     fi
@@ -72,7 +72,7 @@ snapshot=$(python3 "$ROOT/scripts/snapshot.py" create --label pre-update)
 log "$snapshot"
 identifier=${snapshot##* }
 umask 077
-printf '%s\n' "$identifier" > "$pending"
+python3 "$ROOT/scripts/atomic_state.py" pending "$identifier"
 trap 'code=$?; if (( code != 0 )); then log "Actualización interrumpida. Usa retro-update --recover (respaldo $identifier)."; fi' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -82,6 +82,6 @@ args=(--config-only)
 for name in "${emulators[@]}"; do
     RETRO_PRESERVE_SELECTION=1 "$ROOT/install.sh" "${args[@]}" --emulator "$name"
 done
-rm -- "$pending"
+python3 "$ROOT/scripts/atomic_state.py" clear-pending
 trap - EXIT INT TERM
 log "Retro Terminal actualizado a $(cat "$ROOT/VERSION"). Tema, emulador y preferencias conservados."

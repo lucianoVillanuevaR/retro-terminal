@@ -7,6 +7,8 @@ import re
 import stat
 import sys
 import unicodedata
+import atomic_state
+import lifecycle_lock
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 DATA = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
@@ -172,18 +174,44 @@ def load(missing_ok=False):
     return result
 
 
+def append(dest, saved):
+    with lifecycle_lock.hold():
+        entries = load()
+        path, saved = row(dest, saved)
+        if any(existing == path for existing, _ in entries):
+            return
+        entries.append((path, saved))
+        raw = ''.join(f'{item}\t{backup_path}\n' for item, backup_path in entries).encode('utf-8')
+        if len(entries) > MAX_ROWS or len(raw) > MAX_BYTES:
+            raise ValueError('límite de tamaño o registros del manifiesto excedido')
+        atomic_state.replace(MANIFEST, raw)
+
+
+def initialize():
+    with lifecycle_lock.hold():
+        load(missing_ok=True)
+        if not MANIFEST.exists():
+            atomic_state.replace(MANIFEST, b'')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row'))
+    parser.add_argument('action', choices=('validate', 'validate-if-present', 'validate-row', 'append', 'initialize'))
     parser.add_argument('fields', nargs='*')
     args = parser.parse_args()
     try:
-        if args.action == 'validate-row':
+        if args.action == 'append':
+            if len(args.fields) != 2:
+                raise ValueError('append requiere destino y respaldo')
+            append(*args.fields)
+        elif args.action == 'validate-row':
             if len(args.fields) != 2:
                 raise ValueError('validate-row requiere destino y respaldo')
             row(*args.fields)
         elif args.fields:
             raise ValueError('argumentos inesperados')
+        elif args.action == 'initialize':
+            initialize()
         else:
             load(missing_ok=args.action == 'validate-if-present')
     except (OSError, ValueError) as exc:

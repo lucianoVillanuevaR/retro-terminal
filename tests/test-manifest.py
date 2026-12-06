@@ -190,6 +190,29 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(before, {path.name for path in snapshots.iterdir()})
         self.assertTrue((self.config / 'fish/config.fish').is_symlink())
 
+    def test_atomic_append_rejects_row_and_byte_limits(self):
+        base = str(self.config / 'fish/functions')
+        existing = len(self.original.splitlines())
+        rows = self.original + ''.join(f'{base}/retro-limit-{n}.fish\t\n'
+                                       for n in range(512 - existing)).encode()
+        self.manifest.write_bytes(rows)
+        result = self.command(sys.executable, VALIDATOR, 'append',
+                              f'{base}/retro-overflow.fish', '', check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.manifest.read_bytes(), rows)
+        count = 511 - existing
+        overhead = len(f'{base}/retro-{count}-.fish\t\n'.encode())
+        padding = (262144 - len(self.original) - 1900) // count - overhead
+        oversized = self.original + ''.join(f'{base}/retro-{n}-{"x" * padding}.fish\t\n'
+                                            for n in range(count)).encode()
+        self.assertLessEqual(len(oversized.splitlines()), 512)
+        self.assertLessEqual(len(oversized), 262144)
+        self.manifest.write_bytes(oversized)
+        result = self.command(sys.executable, VALIDATOR, 'append',
+                              f'{base}/retro-{"y" * 3900}.fish', '', check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.manifest.read_bytes(), oversized)
+
     def test_legacy_010_and_011_manifests(self):
         for revision in ('3bed214', 'f0d8918'):
             with self.subTest(revision=revision), tempfile.TemporaryDirectory(prefix='retro legacy ü-') as directory:
