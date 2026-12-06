@@ -120,6 +120,56 @@ with mock.patch.object(preferences.atomic_state, 'sync_dir', side_effect=OSError
         self.assertEqual(self.schema.stat().st_ino, published_inode)
         self.assertEqual((self.prefs / 'prompt').read_bytes(), original)
 
+    def test_new_install_recovers_before_managed_marker_without_adopting_foreign_dir(self):
+        self.prefs.mkdir(parents=True)
+        self.command(sys.executable, PREFERENCES, 'migrate', success=False)
+        self.assertEqual(list(self.prefs.iterdir()), [])
+        self.prefs.rmdir()
+        code = '''
+import sys
+from unittest import mock
+sys.path.insert(0, sys.argv[1])
+import preferences
+with mock.patch.object(preferences.atomic_state, 'replace', side_effect=OSError('interrupted')):
+    try:
+        preferences.prepare()
+    except OSError:
+        pass
+    else:
+        raise AssertionError('interruption unexpectedly completed')
+'''
+        self.command(sys.executable, '-c', code, ROOT / 'scripts')
+        self.assertFalse(self.prefs.exists())
+        self.command(sys.executable, PREFERENCES, 'migrate')
+        self.assertEqual((self.prefs / '.managed').read_text(), 'Retro Terminal preferences\n')
+        self.assertEqual(json.loads(self.schema.read_text()), {'schema_version': 1})
+
+    def test_new_install_does_not_replace_racing_foreign_directory(self):
+        code = '''
+import sys
+from unittest import mock
+sys.path.insert(0, sys.argv[1])
+import preferences
+replace = preferences.atomic_state.replace
+def race(path, payload):
+    replace(path, payload)
+    if path.name == '.schema.json':
+        preferences.DIR.mkdir()
+with mock.patch.object(preferences.atomic_state, 'replace', side_effect=race):
+    try:
+        preferences.prepare()
+    except FileExistsError:
+        pass
+    else:
+        raise AssertionError('foreign directory was replaced')
+'''
+        self.command(sys.executable, '-c', code, ROOT / 'scripts')
+        self.assertTrue(self.prefs.is_dir())
+        self.assertEqual(list(self.prefs.iterdir()), [])
+        self.prefs.rmdir()
+        self.command(sys.executable, PREFERENCES, 'migrate')
+        self.assertTrue((self.prefs / '.managed').is_file())
+
     def test_future_and_invalid_schema_reject_before_install_changes(self):
         self.install_old()
         manifest = self.base / 'state/retro-terminal/managed.tsv'

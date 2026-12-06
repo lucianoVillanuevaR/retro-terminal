@@ -8,6 +8,7 @@ import re
 import shutil
 import tempfile
 import importlib.util
+import ctypes
 import lifecycle_lock
 import atomic_state
 import stat
@@ -137,13 +138,31 @@ def validate_legacy():
             raise ValueError(f'Archivo ajeno en preferencias: {path}')
 
 
+def _publish_new_directory(staging):
+    # Linux renameat2 with NOREPLACE prevents adopting an empty foreign directory.
+    rename = ctypes.CDLL(None, use_errno=True).renameat2
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(staging), -100, os.fsencode(DIR), 1):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), str(DIR))
+    atomic_state.sync_dir(DIR.parent)
+
+
 def prepare():
     with lifecycle_lock.hold():
         version = check_schema()
         if not DIR.exists():
-            DIR.mkdir(parents=True, exist_ok=False, mode=0o700)
-            atomic_state.replace(PREF_MARKER, b'Retro Terminal preferences\n')
-        if version == 0:
+            DIR.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            staging = Path(tempfile.mkdtemp(prefix='.preferences-new-', dir=DIR.parent))
+            try:
+                atomic_state.replace(staging / '.managed', b'Retro Terminal preferences\n')
+                atomic_state.replace(staging / '.schema.json', SCHEMA_BYTES)
+                _publish_new_directory(staging)
+            finally:
+                if staging.exists():
+                    shutil.rmtree(staging)
+        elif version == 0:
             atomic_state.replace(SCHEMA, SCHEMA_BYTES)
         DIR.chmod(0o700)
 
