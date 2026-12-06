@@ -11,16 +11,15 @@ import tempfile
 import lifecycle_lock
 import tomllib
 import stat
+import manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location('theme_builder', ROOT / 'scripts/build-themes.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 CONFIG_HOME = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
-STATE_HOME = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state')))
 CURRENT = CONFIG_HOME / 'retro-terminal/current'
 PERSONAL = CONFIG_HOME / 'retro-terminal/themes'
-MANIFEST = STATE_HOME / 'retro-terminal/managed.tsv'
 CHOICES = ('dark', 'amber', 'forest', 'midnight')
 NAME = re.compile(r'[a-z][a-z0-9-]{0,31}\Z')
 
@@ -67,8 +66,7 @@ def active():
 
 
 def managed():
-    return CURRENT.is_symlink() and MANIFEST.is_file() and not MANIFEST.is_symlink() and any(
-        row.split('\t', 1)[0] == str(CURRENT) for row in MANIFEST.read_text().splitlines()) and active() is not None
+    return CURRENT.is_symlink() and any(path == CURRENT for path, _ in manifest.load(missing_ok=True)) and active() is not None
 
 
 def select(name):

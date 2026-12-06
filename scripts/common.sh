@@ -13,7 +13,10 @@ REPLACE=${REPLACE:-0}
 log() { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 run() { if (( DRY_RUN )); then printf 'DRY-RUN:'; printf ' %q' "$@"; printf '\n'; else "$@"; fi; }
+manifest_validate_if_present() { python3 "$ROOT/scripts/manifest.py" validate-if-present; }
+manifest_validate() { python3 "$ROOT/scripts/manifest.py" validate; }
 init_state() {
+    manifest_validate_if_present
     [[ ! -L $STATE_DIR && ! -L $BACKUP_ROOT && ! -L $MANIFEST ]] || fail 'El estado gestionado contiene un enlace simbólico inesperado.'
     run mkdir -p -- "$STATE_DIR" "$BACKUP_ROOT"
     if (( ! DRY_RUN )); then
@@ -73,6 +76,7 @@ backup_path() {
 }
 record() {
     (( DRY_RUN )) && return
+    python3 "$ROOT/scripts/manifest.py" validate-row "$1" "$2" || return
     if awk -F '\t' -v path="$1" '$1 == path { found=1 } END { exit !found }' "$MANIFEST"; then return; fi
     printf '%s\t%s\n' "$1" "$2" >> "$MANIFEST"
 }
@@ -164,6 +168,7 @@ emulator_files() {
 }
 apply_configs() {
     local mode=${1:-minimal} emulator=${2:-kitty} stamp source dest conflicts=0 current emulator_list
+    manifest_validate_if_present
     RETRO_PREVIOUS_ROOT=$(previous_root)
     local konsole_pref=$CONFIG_HOME/retro-terminal/preferences/konsole.profile
     stamp=$(date +%Y%m%d-%H%M%S-%N)
@@ -280,6 +285,7 @@ apply_configs() {
     fi
 }
 remove_configs() {
+    manifest_validate_if_present
     [[ -f $MANIFEST ]] || { log 'No hay enlaces gestionados.'; return; }
     if [[ -f $STATE_DIR/kde-terminal-previous ]]; then
         XDG_CURRENT_DESKTOP=KDE DRY_RUN=$DRY_RUN "$ROOT/scripts/default-terminal.sh" restore
@@ -338,6 +344,7 @@ remove_configs() {
 restore_configs() { remove_configs; }
 check_configs() {
     local file dest count=0
+    manifest_validate
     local -A seen=()
     if [[ ! -f $MANIFEST ]]; then log 'Sin instalación gestionada.'; return 1; fi
     while IFS=$'\t' read -r dest _; do

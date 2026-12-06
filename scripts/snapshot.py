@@ -15,6 +15,7 @@ import preferences
 import theme as themes
 import workspace_store as workspace
 import lifecycle_lock
+import manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_HOME = preferences.CONFIG_HOME
@@ -22,7 +23,6 @@ DATA_HOME = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share
 STATE_HOME = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state')))
 STATE_DIR = STATE_HOME / 'retro-terminal'
 SNAPSHOTS = STATE_DIR / 'snapshots'
-MANIFEST = STATE_DIR / 'managed.tsv'
 EMULATOR_PATHS = {
     'kitty': CONFIG_HOME / 'kitty/kitty.conf',
     'konsole': DATA_HOME / 'konsole/RetroTerminal.profile',
@@ -53,14 +53,7 @@ def validate_preference_file(path):
 
 
 def managed_paths():
-    if not MANIFEST.is_file() or MANIFEST.is_symlink():
-        raise ValueError('No hay manifiesto gestionado válido')
-    paths = []
-    for row in MANIFEST.read_text().splitlines():
-        path = Path(row.split('\t', 1)[0])
-        if path not in paths:
-            paths.append(path)
-    return paths
+    return [path for path, _ in manifest.load()]
 
 
 def theme_name():
@@ -191,6 +184,7 @@ def restore(identifier, *, update_recovery=False):
 
 
 def _restore(identifier, *, update_recovery=False):
+    manifest.load()
     source, data = load(identifier)
     emulators = data['emulators'] or ['none']
     mode = data['mode']

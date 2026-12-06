@@ -12,6 +12,7 @@ if [[ $action == --apply || $action == --recover ||
         exec python3 "$ROOT/scripts/lifecycle_lock.py" "$lock_action" -- "$ROOT/scripts/update.sh" "$@"
     fi
 fi
+manifest_validate_if_present
 command -v git >/dev/null || fail 'Git es necesario para actualizar.'
 [[ -d $ROOT/.git ]] || fail 'El repositorio no es un clon Git.'
 [[ $(git -C "$ROOT" branch --show-current) == main ]] || fail 'Actualiza desde la rama main.'

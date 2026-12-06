@@ -2,6 +2,7 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 source "$ROOT/scripts/emulators.sh"
+manifest_validate_if_present
 issues=0
 report() { printf '%-16s %s\n' "$1" "$2"; }
 missing() { report "$1" "$2"; ((issues+=1)); }
