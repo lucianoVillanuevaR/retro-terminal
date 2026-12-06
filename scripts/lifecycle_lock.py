@@ -50,7 +50,10 @@ def _open(create):
     if not STATE.exists():
         if not create:
             return None
-        STATE.mkdir(parents=True, mode=0o700)
+        STATE.mkdir(parents=True, mode=0o700, exist_ok=True)
+    # A second process may have created STATE after the first check.
+    if STATE.is_symlink() or not STATE.is_dir():
+        raise ValueError('Directorio de estado XDG inválido')
     if STATE.stat().st_uid != os.geteuid():
         raise ValueError('Directorio de estado XDG con propietario inesperado')
     if create:
@@ -114,16 +117,18 @@ def run(command, create=True):
             env[ENV_FD] = str(fd)
         else:
             env.pop(ENV_FD, None)
-        child = subprocess.Popen(command, env=env, pass_fds=(fd,) if fd is not None else (),
-                                 start_new_session=True)
+        # Keep the controlling terminal and foreground process group. Creating
+        # a new session here prevents interactive children from using /dev/tty.
+        child = subprocess.Popen(command, env=env, pass_fds=(fd,) if fd is not None else ())
         def forward(number, _frame):
             try:
-                os.killpg(child.pid, number)
+                child.send_signal(number)
             except ProcessLookupError:
                 pass
         previous = {number: signal.signal(number, forward) for number in (signal.SIGINT, signal.SIGTERM)}
         try:
-            return child.wait()
+            status = child.wait()
+            return 128 - status if status < 0 else status
         finally:
             for number, handler in previous.items():
                 signal.signal(number, handler)

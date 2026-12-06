@@ -297,9 +297,10 @@ def menu():
                         print(result.stdout, end='')
             elif choice == '25':
                 if confirm('Restaurar fuente, tamaño, opacidad y prompt?'):
-                    for key in ('font', 'font_size', 'opacity', 'prompt', 'cursor_shape'):
-                        preferences.delete(key)
-                    preferences.render_existing()
+                    with lifecycle_lock.hold():
+                        for key in ('font', 'font_size', 'opacity', 'prompt', 'cursor_shape'):
+                            preferences.delete(key)
+                        preferences.render_existing()
                     print('Apariencia predeterminada restaurada')
                     ui.play_event('confirm')
             elif choice == '26':

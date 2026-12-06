@@ -107,6 +107,11 @@ def ensure_personal():
 
 
 def save(name, data, replace=False):
+    with lifecycle_lock.hold():
+        return _save(name, data, replace)
+
+
+def _save(name, data, replace=False):
     if name in CHOICES or not NAME.fullmatch(name):
         raise ValueError('Elige un nombre personal válido')
     builder.validate_palette(data)

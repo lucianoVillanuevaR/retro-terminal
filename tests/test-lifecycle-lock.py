@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Lifecycle exclusion and recovery using only private temporary XDG trees."""
 import os
+import fcntl
 from pathlib import Path
+import pty
 import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import lifecycle_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / 'scripts/lifecycle_lock.py'
@@ -214,6 +221,165 @@ class LifecycleLock(unittest.TestCase):
             self.assertIn('manipulado', result.stderr)
         finally:
             alias.unlink()
+
+    def test_directory_creation_race(self):
+        """Model the other creator winning between exists() and mkdir()."""
+        state = self.base / 'mkdir-race/retro-terminal'
+        state.mkdir(parents=True)
+        lock = state / 'lifecycle.lock'
+        original_exists = Path.exists
+        checks = 0
+
+        def raced_exists(path):
+            nonlocal checks
+            if path == state and checks < 2:
+                checks += 1
+                return False
+            return original_exists(path)
+
+        with mock.patch.object(lifecycle_lock, 'STATE', state), mock.patch.object(lifecycle_lock, 'PATH', lock):
+            with mock.patch.object(Path, 'exists', raced_exists):
+                with lifecycle_lock.hold() as fd:
+                    self.assertEqual(os.fstat(fd).st_ino, lock.stat().st_ino)
+        self.assertEqual(checks, 2)
+
+    def test_fresh_state_has_one_inode_and_no_overlap(self):
+        base = self.base / 'parallel-fresh'
+        base.mkdir()
+        state = base / 'state'
+        env = {**self.env, 'XDG_STATE_HOME': str(state)}
+        events = base / 'events'
+        code = ('import os,time; from pathlib import Path; '
+                'p=Path(%r); lock=Path(%r); '
+                'f=p.open("a"); f.write(f"start {os.getpid()} {lock.stat().st_ino} {time.monotonic_ns()}\\n"); f.close(); '
+                'time.sleep(.08); f=p.open("a"); f.write(f"end {os.getpid()} {lock.stat().st_ino} {time.monotonic_ns()}\\n"); f.close()'
+                % (str(events), str(state / 'retro-terminal/lifecycle.lock')))
+        children = [subprocess.Popen([sys.executable, str(LOCK), 'run', '--', sys.executable, '-c', code],
+                                     env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(12)]
+        try:
+            for child in children:
+                stdout, stderr = child.communicate(timeout=10)
+                self.assertEqual(child.returncode, 0, stderr + stdout)
+        finally:
+            for child in children:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        rows = [line.split() for line in events.read_text().splitlines()]
+        self.assertEqual(len(rows), 24)
+        self.assertEqual(len({row[2] for row in rows}), 1)
+        active = 0
+        for kind, _, _, _ in sorted(rows, key=lambda row: int(row[3])):
+            active += 1 if kind == 'start' else -1
+            self.assertIn(active, (0, 1))
+        self.assertEqual(active, 0)
+
+    def test_tty_and_exit_status(self):
+        master, slave = pty.openpty()
+        code = ('import os,sys; fd=os.open("/dev/tty",os.O_RDWR); os.close(fd); '
+                'assert sys.stdin.isatty(); assert input("Nombre: ")=="retro"; sys.exit(23)')
+
+        def controlling_tty():
+            os.setsid()
+            fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+        child = subprocess.Popen([sys.executable, str(LOCK), 'run', '--', sys.executable, '-c', code],
+                                 env=self.env, stdin=slave, stdout=slave, stderr=slave,
+                                 preexec_fn=controlling_tty)
+        os.close(slave)
+        try:
+            time.sleep(0.2)
+            os.write(master, b'retro\n')
+            self.assertEqual(child.wait(timeout=5), 23)
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            os.close(master)
+        marker = self.base / 'signal-child'
+        code = 'from pathlib import Path; import os,time; Path(%r).write_text(str(os.getpid())); time.sleep(20)' % str(marker)
+        wrapper = subprocess.Popen([sys.executable, str(LOCK), 'run', '--', sys.executable, '-c', code],
+                                   env=self.env)
+        try:
+            for _ in range(100):
+                if marker.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(marker.exists())
+            os.kill(int(marker.read_text()), signal.SIGTERM)
+            self.assertEqual(wrapper.wait(timeout=5), 143)
+        finally:
+            if wrapper.poll() is None:
+                wrapper.kill()
+                wrapper.wait()
+
+    def test_same_config_different_state_is_not_excluded(self):
+        holder = self.holder()
+        try:
+            env = {**self.env, 'XDG_STATE_HOME': str(self.base / 'separate-state')}
+            result = self.call(sys.executable, LOCK, 'run', '--', sys.executable, '-c',
+                               'raise SystemExit(29)', env=env, check=False)
+            self.assertEqual(result.returncode, 29)
+        finally:
+            self.stop(holder)
+
+    def test_menu_writes_reload_under_lock(self):
+        for module, action, first, second in (('marks', 'add', 'firstmark', 'secondmark'),
+                                               ('workspace', 'create', 'firstspace', 'secondspace')):
+            home = self.base / f'{module}-menu-home'
+            home.mkdir()
+            env = {**self.env, 'HOME': str(home),
+                   'XDG_CONFIG_HOME': str(self.base / f'{module}-menu-config'),
+                   'XDG_STATE_HOME': str(self.base / f'{module}-menu-state')}
+            script = f'''
+import builtins, subprocess, sys
+sys.path.insert(0, {str(ROOT / 'scripts')!r})
+import {module} as app
+import ui
+original = ui.select
+count = 0
+def choose(*args, **kwargs):
+    global count
+    count += 1
+    if count == 1:
+        command = [sys.executable, {str(ROOT / 'scripts' / (module + '.py'))!r}, {action!r}, {first!r}]
+        if {module!r} == 'workspace': command += ['--path', {str(home)!r}]
+        subprocess.run(command, check=True)
+        return {action!r}
+    return 'minimal'
+ui.select = choose
+builtins.input = lambda *args: {second!r} if 'Nombre' in args[0] else {str(home)!r}
+sys.argv = [{module!r}]
+raise SystemExit(app.main() or 0)
+'''
+            self.call(sys.executable, '-c', script, env=env)
+            path = Path(env['XDG_CONFIG_HOME']) / 'retro-terminal' / ('marks.json' if module == 'marks' else 'workspaces.json')
+            import json
+            data = json.loads(path.read_text())
+            self.assertEqual(set(data['marks' if module == 'marks' else 'workspaces']), {first, second})
+
+    def test_gallery_dependent_preferences_hold_one_lock(self):
+        env = {**self.env, 'HOME': str(self.base / 'gallery-home'),
+               'XDG_CONFIG_HOME': str(self.base / 'gallery-config'),
+               'XDG_STATE_HOME': str(self.base / 'gallery-state')}
+        Path(env['HOME']).mkdir()
+        script = f'''
+import subprocess, sys
+sys.path.insert(0, {str(ROOT / 'scripts')!r})
+import gallery, preferences
+real = preferences.write
+def observed(key, value):
+    real(key, value)
+    if key == 'animation_speed':
+        result = subprocess.run([sys.executable, {str(LOCK)!r}, 'run', '--', sys.executable, '-c', 'pass'], capture_output=True, text=True)
+        assert result.returncode == 2, result.stderr
+preferences.write = observed
+gallery.apply_preference('animation_speed', 'fast')
+'''
+        self.call(sys.executable, '-c', script, env=env)
+        directory = Path(env['XDG_CONFIG_HOME']) / 'retro-terminal/preferences'
+        self.assertEqual((directory / 'animation_speed').read_text(), 'fast\n')
+        self.assertEqual((directory / 'animation_duration').read_text(), '800\n')
 
 
 if __name__ == '__main__':

@@ -105,6 +105,11 @@ def write(key, value):
 
 
 def delete(key):
+    with lifecycle_lock.hold():
+        return _delete(key)
+
+
+def _delete(key):
     if key not in VALID:
         raise ValueError('Preferencia desconocida')
     if not DIR.exists():

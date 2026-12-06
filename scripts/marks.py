@@ -16,7 +16,7 @@ def choose(marks):
                      'Retro Marks') if marks else None
 
 
-def _main():
+def _main(selected_args=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', choices=('add', 'list', 'remove', 'rename', 'edit', 'jump', 'export', 'import'))
     parser.add_argument('name', nargs='?')
@@ -24,7 +24,7 @@ def _main():
     parser.add_argument('--include-paths', action='store_true')
     parser.add_argument('--allow-absolute-paths', action='store_true')
     parser.add_argument('--zoxide', action='store_true')
-    args = parser.parse_args()
+    args = selected_args or parser.parse_args()
     try:
         data = store.load_marks()
         marks = data['marks']
@@ -48,6 +48,13 @@ def _main():
                 args.value = input('Directorio (Enter usa el actual): ').strip() or os.getcwd()
             if action == 'rename':
                 args.value = input('Nuevo nombre (Enter cancela): ').strip() or None
+            if action == 'edit':
+                args.value = input('Nueva ruta (Enter cancela): ').strip() or None
+                if not args.value:
+                    return
+            if action in ('add', 'edit', 'rename', 'remove'):
+                args.action, args.name = action, name
+                return main(args)
         if action == 'list':
             for key, path in sorted(marks.items()):
                 print(f'{key}\t{path or "ruta pendiente"}{" [ausente]" if path and not Path(path).is_dir() else ""}')
@@ -132,12 +139,13 @@ def _main():
         parser.exit(2, f'Error: {exc}\n')
 
 
-def main():
+def main(selected_args=None):
     try:
-        if len(sys.argv) > 1 and sys.argv[1] in ('add', 'remove', 'rename', 'edit', 'import'):
+        action = selected_args.action if selected_args else (sys.argv[1] if len(sys.argv) > 1 else None)
+        if action in ('add', 'remove', 'rename', 'edit', 'import'):
             with lifecycle_lock.hold():
-                return _main()
-        return _main()
+                return _main(selected_args)
+        return _main(selected_args)
     except (ValueError, OSError) as exc:
         print(f'Error: {exc}', file=sys.stderr)
         return 2
