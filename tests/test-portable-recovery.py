@@ -241,6 +241,25 @@ assert foreign.read_text() == 'foreign sentinel'
 assert not snapshot.PENDING.exists()
 ''')
 
+    def test_merged_import_limit_checked_before_backup(self):
+        self.code(f'''import json, portable, snapshot, workspace_store as w
+from pathlib import Path
+from unittest.mock import patch
+source = Path({str(self.source)!r})
+data = json.loads(source.read_text())
+data.update(version=2, marks={{'format':'retro-marks','version':1,'marks':{{'new':None}}}},
+            workspaces={{'format':'retro-workspaces','version':2,'workspaces':{{}}}})
+source.write_text(json.dumps(data))
+old = {{'format':'retro-marks','version':1,'marks':{{'old':None}}}}
+w.write_file(w.MARKS, old)
+limit = len(w.encoded(old)) + 1
+with patch.object(w, 'LIMIT', limit), patch.object(snapshot, 'create', side_effect=AssertionError('backup before validation')):
+    try: portable.import_file(source)
+    except ValueError: pass
+    else: raise AssertionError('merged size accepted')
+assert w.load_marks() == old
+''')
+
     def test_concurrent_imports(self):
         command = [sys.executable, str(ROOT / 'scripts/portable.py'), 'import', str(self.source)]
         processes = [subprocess.Popen(command, env=self.env, cwd=self.base,

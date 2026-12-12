@@ -116,6 +116,13 @@ def write_file(path, data):
         return _write_file(path, data)
 
 
+def encoded(data):
+    raw = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode()
+    if len(raw) > LIMIT:
+        raise ValueError('Estado XDG demasiado grande')
+    return raw
+
+
 def _write_file(path, data):
     if CONFIG.parent.is_symlink() or CONFIG.is_symlink() or path.is_symlink() or (CONFIG.exists() and not CONFIG.is_dir()):
         raise ValueError('Estado XDG no gestionado')
@@ -125,11 +132,9 @@ def _write_file(path, data):
         validate_workspaces(data, check_paths=False)
     else:
         raise ValueError('Destino XDG fuera del estado gestionado')
+    raw = encoded(data)
     CONFIG.mkdir(parents=True, exist_ok=True, mode=0o700)
     CONFIG.chmod(0o700)
-    raw = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode()
-    if len(raw) > LIMIT:
-        raise ValueError('Estado XDG demasiado grande')
     atomic_state.replace(path, raw)
 
 
