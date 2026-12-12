@@ -26,10 +26,14 @@ class RecoveryTests(unittest.TestCase):
         self.source.write_text(json.dumps({'format': 'retro-terminal', 'version': 1,
             'preferences': {'prompt': 'compact', 'experience_mode': 'smart'},
             'theme': {'name': 'dark', 'palette': None}}))
+        self.source.chmod(0o600)
 
     def run_command(self, command, check=True):
-        return subprocess.run(command, env=self.env, cwd=self.base, capture_output=True,
-                              text=True, check=check, timeout=60)
+        result = subprocess.run(command, env=self.env, cwd=self.base, capture_output=True,
+                                text=True, check=False, timeout=60)
+        if check:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        return result
 
     def code(self, source, check=True):
         return self.run_command([sys.executable, '-c', source], check)
@@ -142,6 +146,14 @@ assert secret.read_text() == 'private sentinel'
         copies = list((self.base / 'state/retro-terminal/backups').glob('manual-*/**/config.fish'))
         self.assertTrue(copies)
         self.assertTrue(all(path.is_symlink() for path in copies))
+        backups = self.base / 'state/retro-terminal/backups'
+        backups.rename(backups.with_name('saved-backups'))
+        foreign = self.base / 'foreign-backup-target'
+        foreign.mkdir()
+        backups.symlink_to(foreign)
+        result = self.run_command([str(ROOT / 'install.sh'), '--backup'], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(list(foreign.iterdir()), [])
 
     def test_atomic_marks_and_theme_import_failure(self):
         self.code('''import atomic_state, workspace_store as w, theme
@@ -198,10 +210,35 @@ for reader in (lambda: portable.read_limited(fifo, 65536), lambda: theme.import_
     try: reader()
     except ValueError: pass
     else: raise AssertionError('special file accepted')
+shared = Path.home() / 'shared'
+shared.write_text('{}'); shared.chmod(0o666)
+try: portable.read_limited(shared, 65536)
+except ValueError: pass
+else: raise AssertionError('shared writable import accepted')
 for path in ('~/private', '../private'):
     try: w.imported_directory(path)
     except ValueError: pass
     else: raise AssertionError('unsafe path accepted')
+''')
+
+    def test_historical_snapshot_and_foreign_config(self):
+        self.code('''import json, snapshot, preferences, atomic_state
+identifier = snapshot.create()
+metadata = snapshot.SNAPSHOTS / identifier / 'snapshot.json'
+data = json.loads(metadata.read_text())
+data['version'] = 1
+data.pop('files')
+atomic_state.replace(metadata, json.dumps(data).encode())
+preferences.write('experience_mode', 'smart')
+snapshot.restore(identifier)
+assert preferences.read('experience_mode') == ''
+foreign = preferences.CONFIG_HOME / 'fish/config.fish'
+foreign.unlink(); foreign.write_text('foreign sentinel')
+try: snapshot.restore(identifier)
+except (ValueError, OSError, __import__('subprocess').CalledProcessError): pass
+else: raise AssertionError('foreign configuration replaced')
+assert foreign.read_text() == 'foreign sentinel'
+assert not snapshot.PENDING.exists()
 ''')
 
     def test_concurrent_imports(self):
