@@ -93,12 +93,8 @@ def render(p):
              f"set -gx FZF_DEFAULT_OPTS '--color=bg:{bg},bg+:{alt},fg:{fg},fg+:{bright},hl:{yellow},hl+:{p['bright_yellow']},pointer:{green},info:{cyan},border:{muted}'"]
     starship = f'''# Generated from {p['name']} palette.toml
 add_newline = false
-format = "${{custom.ssh}}$username[@]({dim})$hostname[:]({dim}) $directory$git_branch$git_status$python$nodejs$cmd_duration$status\\n[└─]({dim})$character"
+format = "$username[@]({dim})$hostname[:]({dim}) $directory$git_branch$git_status$python$nodejs$cmd_duration$status\\n[└─]({dim})$character"
 command_timeout = 500
-
-[custom.ssh]
-when = 'test -n "$SSH_CONNECTION"'
-format = '[ssh ]({yellow})'
 
 [username]
 show_always = true
@@ -106,7 +102,8 @@ format = '[$user]({fg})'
 
 [hostname]
 ssh_only = false
-format = '[$hostname]({dim})'
+ssh_symbol = 'ssh '
+format = '[$ssh_symbol]({yellow})[$hostname]({dim})'
 
 [directory]
 style = 'bold {cyan}'
@@ -143,10 +140,14 @@ format = '[exit:$status]({red}) '
 success_symbol = '[>]({green} bold) '
 error_symbol = '[>]({red} bold) '
 '''
-    compact_format = f'format = "$directory$git_branch$git_status$python$nodejs$cmd_duration$status\\n[└─]({dim})$character"'
+    compact_format = f'format = "$hostname$directory$git_branch$git_status$python$nodejs$cmd_duration$status\\n[└─]({dim})$character"'
     compact = re.sub(r'^format = ".*"$', lambda _: compact_format, starship, count=1, flags=re.M)
-    narrow_format = f'format = "${{env_var.RETRO_SHORT_PWD}}$git_branch$git_status$status\\n[└─]({dim})$character"'
+    compact = compact.replace('ssh_only = false', 'ssh_only = true')
+    compact = compact.replace("format = '[$ssh_symbol]({yellow})[$hostname]({dim})'", "format = '[$ssh_symbol]({yellow})[$hostname]({dim}) '")
+    narrow_format = f'format = "$hostname${{env_var.RETRO_SHORT_PWD}}$git_branch$git_status$status\\n[└─]({dim})$character"'
     narrow = re.sub(r'^format = ".*"$', lambda _: narrow_format, starship, count=1, flags=re.M)
+    narrow = narrow.replace('ssh_only = false', 'ssh_only = true')
+    narrow = narrow.replace("format = '[$ssh_symbol]({yellow})[$hostname]({dim})'", "format = '[$ssh_symbol]({yellow})[$hostname]({dim}) '")
     narrow = narrow.replace('truncation_length = 3', 'truncation_length = 1')
     narrow = narrow.replace('truncate_to_repo = true', "truncate_to_repo = false\ntruncation_symbol = '…/'")
     narrow = narrow.replace('[git_branch]\n', "[git_branch]\ntruncation_length = 12\ntruncation_symbol = '…'\n")

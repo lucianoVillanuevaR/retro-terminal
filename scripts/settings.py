@@ -56,6 +56,7 @@ CATEGORIES = (
 )
 EXPERIENCE_OPTIONS = (
     ('experience', 'Inicio audiovisual', 'on/off'),
+    ('experience_mode', 'Modo de inicio', 'always/smart/minimal/off'),
     ('animation', 'Animación', 'core/orbit/off'),
     ('animation_speed', 'Velocidad', 'fast/normal/cinematic'),
     ('animation_duration', 'Duración', '200-5000 ms'),
@@ -137,7 +138,7 @@ def show():
     print(f'Tipografía: {preferences.read("font", "predeterminada")}')
     print(f'Tamaño: {preferences.read("font_size", "predeterminado")}')
     print(f'Cursor: {preferences.read("cursor_shape", "predeterminado")}')
-    print(f'Experiencia: {preferences.read("experience", "off")}; sonido: {preferences.read("sound", "off")}; avisos: {preferences.read("notify", "off")}')
+    print(f'Experiencia: {preferences.read("experience", "off")}; modo: {preferences.read("experience_mode", "always")}; sonido: {preferences.read("sound", "off")}; avisos: {preferences.read("notify", "off")}')
     print(f'Capacidades: fuente={"sí" if emulator in FONT_SUPPORT else "no"}, opacidad={"sí" if emulator in OPACITY_SUPPORT else "no"}, cursor={"sí" if emulator == "kitty" else "no"}')
     import workspace_store
     print(f'Marcadores: {len(workspace_store.load_marks()["marks"])}; espacios: {len(workspace_store.load_workspaces()["workspaces"])}')

@@ -12,9 +12,14 @@ set -l experience_state off
 if test -r "$prefs/experience"
     read experience_state < "$prefs/experience"
 end
-if not set -q RETRO_WORKSPACE_PANEL; and test "$experience_state" = on
-    if not set -q RETRO_EXPERIENCE_SEEN; or test "$RETRO_EXPERIENCE_SEEN" != (tty)
-        set -gx RETRO_EXPERIENCE_SEEN (tty)
+set -l experience_mode always
+if test -r "$prefs/experience_mode"
+    read experience_mode < "$prefs/experience_mode"
+end
+if not set -q RETRO_WORKSPACE_PANEL; and test "$experience_state" = on; and test "$experience_mode" != off
+    set -l current_tty (tty)
+    if not set -q RETRO_EXPERIENCE_SEEN; or test "$RETRO_EXPERIENCE_SEEN" != "$current_tty"
+        set -gx RETRO_EXPERIENCE_SEEN "$current_tty"
         retro-experience preview --startup
     end
 end

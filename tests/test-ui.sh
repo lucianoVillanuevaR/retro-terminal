@@ -17,9 +17,9 @@ PY
 [[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences ]]
 "$root/install.sh" --config-only --minimal --emulator none > "$work/install.log"
 # shellcheck disable=SC2016 # La expansión corresponde a Fish.
-fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship-narrow.toml'
+fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep 'starship-narrow.toml' > /dev/null
 # shellcheck disable=SC2016 # La expansión corresponde a Fish.
-fish -ic 'set -g COLUMNS 100; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship.toml'
+fish -ic 'set -g COLUMNS 100; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep 'starship.toml' > /dev/null
 long_dir="$work/abcdefghijklmnopqrstuvwx-really-long-directory"
 mkdir -p "$long_dir"
 # shellcheck disable=SC2016 # La expansión corresponde a Fish.
@@ -27,7 +27,7 @@ short_result=$(RETRO_TEST_DIR="$long_dir" fish -ic 'cd "$RETRO_TEST_DIR"; set -g
 [[ $short_result == *'…|'*'starship-narrow.toml' ]]
 python3 "$root/scripts/preferences.py" set prompt compact
 # shellcheck disable=SC2016 # La expansión corresponde a Fish.
-fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep -q 'starship-compact-narrow.toml'
+fish -ic 'set -g COLUMNS 40; __retro_starship_config; printf "%s\n" "$STARSHIP_CONFIG"' | grep 'starship-compact-narrow.toml' > /dev/null
 python3 "$root/scripts/preferences.py" set prompt standard
 python3 "$root/scripts/theme.py" duplicate personal forest > /dev/null
 python3 - "$root/scripts" <<'PY'
@@ -171,8 +171,8 @@ printf '5\n1\n1\nn\n0\n' | python3 "$root/scripts/experience.py" experience gall
 [[ ! -d $XDG_STATE_HOME/retro-terminal/snapshots ]]
 fish -ic 'retro doctor' > "$work/doctor.log"
 grep -q 'Resultado' "$work/doctor.log"
-fish -ic 'complete -C "retro update --c"' | grep -q -- --check
-fish -ic 'complete -C "retro-theme p"' | grep -q personal
+fish -ic 'complete -C "retro update --c"' | grep -- --check > /dev/null
+fish -ic 'complete -C "retro-theme p"' | grep personal > /dev/null
 env TERM_PROGRAM=vscode fish -ic retro-help > "$work/vscode.log"
 grep -q 'Fish' "$work/vscode.log"
 printf 'Menús, ancho, cancelación, navegación y VS Code: OK\n'

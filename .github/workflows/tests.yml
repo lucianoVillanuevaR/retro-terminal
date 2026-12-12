@@ -46,6 +46,7 @@ jobs:
           ./tests/test-audit.sh
           ./tests/test-ui.sh
           ./tests/test-konsole-shell.sh
+          python3 tests/test-performance.py
           python3 tests/test-experience.py
           python3 tests/test-sound.py
           python3 tests/test-workspace.py
@@ -90,6 +91,7 @@ jobs:
           ./tests/test-audit.sh
           ./tests/test-ui.sh
           ./tests/test-konsole-shell.sh
+          python3 tests/test-performance.py
           python3 tests/test-experience.py
           python3 tests/test-sound.py
           python3 tests/test-workspace.py

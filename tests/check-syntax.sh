@@ -47,20 +47,22 @@ if command -v starship >/dev/null; then
         STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship-narrow.toml" starship explain >/dev/null
         STARSHIP_CONFIG="$PWD/themes/retro-$theme/starship-compact-narrow.toml" starship explain >/dev/null
     done
-    prompt=$(STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
+    prompt=$(TERM=xterm-256color STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
     [[ $prompt != *'.ssh_symbol'* ]] || { echo 'Prompt Starship contiene módulo literal' >&2; exit 1; }
-    ssh_prompt=$(SSH_CONNECTION='127.0.0.1 1 127.0.0.1 22' STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
+    ssh_prompt=$(TERM=xterm-256color SSH_CONNECTION='127.0.0.1 1 127.0.0.1 22' STARSHIP_CONFIG="$PWD/config/starship/starship.toml" starship prompt)
     [[ $ssh_prompt == *ssh* ]] || { echo 'Falta indicador SSH' >&2; exit 1; }
     python3 - <<'PYCODE'
 import os,re,subprocess
 from pathlib import Path
 for theme in ('dark','amber','forest','midnight'):
     for name in ('starship.toml','starship-compact.toml','starship-narrow.toml','starship-compact-narrow.toml'):
-        env={**os.environ,'STARSHIP_CONFIG':str((Path.cwd()/f'themes/retro-{theme}/{name}').resolve())}
+        env={**os.environ,'TERM':'xterm-256color','STARSHIP_CONFIG':str((Path.cwd()/f'themes/retro-{theme}/{name}').resolve())}
         output=subprocess.check_output(['starship','prompt'],env=env,text=True)
         plain=re.sub(r'\x1b\[[0-9;]*[A-Za-z]','',output)
         lines=plain.splitlines()
         assert len(lines)==2 and lines[1].startswith('└─>'),(theme,name,repr(plain))
+        remote=subprocess.check_output(['starship','prompt'],env={**env,'SSH_CONNECTION':'192.0.2.1 1234 192.0.2.2 22'},text=True)
+        assert 'ssh ' in remote and 'custom.ssh' not in (Path.cwd()/f'themes/retro-{theme}/{name}').read_text(),(theme,name)
 print('Prompt de dos líneas: OK')
 PYCODE
 fi

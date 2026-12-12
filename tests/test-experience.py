@@ -54,12 +54,22 @@ with tempfile.TemporaryDirectory() as temp:
     assert preferences.read('animation') == 'orbit'
     assert preferences.read('animation_duration') == '1400'
     assert preferences.read('sound_volume') == '42'
+    assert preferences.read('experience_mode', 'always') == 'always'
+    subprocess.run([*cli, 'experience', 'mode', 'smart'], check=True, env=os.environ)
+    assert preferences.read('experience_mode') == 'smart'
+    from unittest.mock import patch
+    runtime = Path(temp) / 'runtime'
+    runtime.mkdir(mode=0o700)
+    with patch.dict(os.environ, {'XDG_RUNTIME_DIR': str(runtime), 'KITTY_PID': str(os.getpid())}):
+        assert experience.first_start_in_terminal_session()
+        assert not experience.first_start_in_terminal_session()
+    with patch.dict(os.environ, {'XDG_RUNTIME_DIR': str(runtime), 'KITTY_PID': '99999999'}):
+        assert experience.first_start_in_terminal_session()
     for key, invalid in (('experience', 'yes'), ('sound_volume', '101'),
                          ('animation_duration', '100'), ('notify_threshold', '1')):
         try: preferences.write(key, invalid)
         except ValueError: pass
         else: raise AssertionError((key, invalid))
-    from unittest.mock import patch
     with patch.object(experience.shutil, 'which', return_value=None):
         assert experience.sound('startup', force=True) is False
     subprocess.run([str(ROOT / 'install.sh'), '--config-only', '--emulator', 'none'],
@@ -73,12 +83,14 @@ with tempfile.TemporaryDirectory() as temp:
     portable.export(export_path)
     data = json.loads(export_path.read_text())
     assert data['preferences']['animation'] == 'orbit'
+    assert data['preferences']['experience_mode'] == 'smart'
     assert data['preferences']['sound_volume'] == '42'
     assert export_path.stat().st_mode & 0o777 == 0o600
     identifier = snapshot.create('experience-test')
     preferences.write('animation', 'core')
     snapshot.restore(identifier)
     assert preferences.read('animation') == 'orbit'
+    assert preferences.read('experience_mode') == 'smart'
     preferences.write('animation', 'core')
     portable.import_file(export_path)
     assert preferences.read('animation') == 'orbit'
@@ -98,9 +110,14 @@ with tempfile.TemporaryDirectory() as temp:
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 35, 90, 0, 0))
     process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=env)
     os.close(slave)
-    time.sleep(.14)
-    process.send_signal(signal.SIGINT)
     output = bytearray()
+    until = time.monotonic() + 2
+    while b'\x1b[?25l' not in output and time.monotonic() < until:
+        readable, _, _ = select.select([master], [], [], .05)
+        if readable:
+            try: output.extend(os.read(master, 65536))
+            except OSError: break
+    process.send_signal(signal.SIGINT)
     while process.poll() is None or select.select([master], [], [], .1)[0]:
         readable, _, _ = select.select([master], [], [], .1)
         if readable:
@@ -143,6 +160,18 @@ with tempfile.TemporaryDirectory() as temp:
             if process.poll() is None:
                 process.kill(); process.wait()
         return bytes(output), started, time.time_ns()
+    preferences.write('experience_mode', 'off')
+    output, _, _ = run_pty([*cli, 'experience', 'preview', '--startup'])
+    assert output == b''
+    preferences.write('experience_mode', 'minimal')
+    output, _, _ = run_pty([*cli, 'experience', 'preview', '--startup'])
+    assert b'SISTEMA PREPARADO' in output and b'\x1b[?25l' not in output
+    preferences.write('experience_mode', 'smart')
+    smart_env = {'XDG_RUNTIME_DIR': str(runtime), 'KONSOLE_DBUS_SERVICE': ':1.4242'}
+    first, _, _ = run_pty([*cli, 'experience', 'preview', '--startup'], extra_env=smart_env)
+    second, _, _ = run_pty([*cli, 'experience', 'preview', '--startup'], extra_env=smart_env)
+    assert b'SISTEMA PREPARADO' in first and second == b''
+    preferences.write('experience_mode', 'always')
     backend_dir = Path(temp) / 'fake-audio'
     backend_dir.mkdir()
     backend = backend_dir / 'pw-play'

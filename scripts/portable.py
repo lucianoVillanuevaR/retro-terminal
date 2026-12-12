@@ -14,7 +14,7 @@ import theme
 import workspace_store as workspace
 import lifecycle_lock
 
-KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'cursor_shape', 'experience', 'animation',
+KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'cursor_shape', 'experience', 'experience_mode', 'animation',
         'animation_speed', 'animation_duration', 'banner', 'sound', 'sound_volume',
         'notify', 'notify_threshold', 'sound_startup', 'sound_navigation',
         'sound_confirm', 'sound_error', 'sound_complete', 'sound_theme')

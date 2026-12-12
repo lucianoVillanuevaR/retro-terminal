@@ -1,19 +1,16 @@
 # Generated from Retro Amber palette.toml
 add_newline = false
-format = "${env_var.RETRO_SHORT_PWD}$git_branch$git_status$status\n[└─](#AA926C)$character"
+format = "$hostname${env_var.RETRO_SHORT_PWD}$git_branch$git_status$status\n[└─](#AA926C)$character"
 command_timeout = 500
-
-[custom.ssh]
-when = 'test -n "$SSH_CONNECTION"'
-format = '[ssh ](#E2B86B)'
 
 [username]
 show_always = true
 format = '[$user](#E0CAA0)'
 
 [hostname]
-ssh_only = false
-format = '[$hostname](#AA926C)'
+ssh_only = true
+ssh_symbol = 'ssh '
+format = '[$ssh_symbol](#E2B86B)[$hostname](#AA926C)'
 
 [directory]
 style = 'bold #C1BA91'

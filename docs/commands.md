@@ -8,7 +8,7 @@
 | Proyectos | `retro-mark`, `retro-jump` |
 | Búsqueda | `retro-search files/dirs/content` |
 | Apariencia | `retro-settings`, `retro-theme`, `retro-profile` |
-| Experience | `retro-experience gallery/preview/on/off`, `retro-animation`, `retro-sound`, `retro-banner` |
+| Experience | `retro-experience gallery/preview/on/off/mode`, `retro-animation`, `retro-sound`, `retro-banner` |
 | Herramientas | `retro-module`, `retro-clipboard`, `retro-copy`, `retro-paste` |
 | Sistema | `retro-info`, `retro-doctor`, `retro-update --check`, `retro-benchmark` |
 | Datos | `retro-backup`, `retro-restore`, `retro-export`, `retro-import` |

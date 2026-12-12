@@ -16,6 +16,14 @@ SCRIPTS = ROOT / 'scripts'
 
 
 class WorkspaceTests(unittest.TestCase):
+    def test_missing_paths_are_reported_without_removing_them(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import workspace
+        missing = str(Path(tempfile.gettempdir()) / 'retro-workspace-nonexistent-path')
+        item = {'path': missing, 'windows': [{'path': None, 'panel_paths': [None, missing]}]}
+        self.assertEqual(workspace.missing_paths(item), [missing])
+        self.assertEqual(item['path'], missing)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='retro workspace test ')
         self.addCleanup(self.cleanup_temp)
