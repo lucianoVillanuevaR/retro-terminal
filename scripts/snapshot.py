@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Back up and restore Retro Terminal's managed state in XDG state."""
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import hashlib
@@ -35,6 +36,54 @@ EMULATOR_PATHS = {
 }
 GENERATED_PREFS = preferences.GENERATED_PREFS
 MAX_METADATA = 131072
+PENDING = STATE_DIR / 'recovery-pending'
+
+
+def check_pending():
+    if PENDING.exists() or PENDING.is_symlink():
+        raise ValueError('Operación interrumpida: ejecuta retro-restore --recover antes de importar o restaurar')
+
+
+@contextmanager
+def transaction(label, new_theme=None):
+    check_pending()
+    identifier = create(label)
+    atomic_state.replace(PENDING, json.dumps({'snapshot': identifier, 'new_theme': new_theme}).encode())
+    try:
+        yield
+    except BaseException:
+        try:
+            recover()
+        except BaseException as exc:
+            print(f'Recuperación pendiente: retro-restore --recover ({exc})', file=sys.stderr)
+        raise
+    else:
+        atomic_state.remove(PENDING)
+
+
+def recover():
+    with lifecycle_lock.hold():
+        if PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_size > 256:
+            raise ValueError('No hay un marcador de recuperación válido')
+        details = PENDING.stat()
+        if details.st_uid != os.geteuid() or details.st_nlink != 1 or details.st_mode & 0o077:
+            raise ValueError('Marcador de recuperación inseguro')
+        pending = json.loads(PENDING.read_text(), object_pairs_hook=workspace.pairs)
+        if not isinstance(pending, dict) or set(pending) != {'snapshot', 'new_theme'}:
+            raise ValueError('Marcador de recuperación inválido')
+        identifier, name = pending['snapshot'], pending['new_theme']
+        if not isinstance(identifier, str) or (name is not None and
+                (not isinstance(name, str) or not themes.NAME.fullmatch(name) or name in themes.CHOICES)):
+            raise ValueError('Marcador de recuperación inválido')
+        _restore(identifier, update_recovery=True)
+        if name is not None and themes.path(name).exists():
+            directory = themes.path(name)
+            palette = themes.palette(name)
+            if (set(p.name for p in directory.iterdir()) - {'.managed', 'palette.toml', *themes.builder.render(palette)} or
+                    any(p.is_symlink() or not p.is_file() for p in directory.iterdir())):
+                raise ValueError('Tema de recuperación contiene archivos ajenos; se conserva')
+            shutil.rmtree(directory)
+        atomic_state.remove(PENDING)
 
 
 def validate_preference_file(path):
@@ -124,6 +173,15 @@ def _create(label='manual'):
     preferences.check_schema()
     paths = managed_paths()
     theme = theme_name()
+    themes.palette(theme)
+    if themes.PERSONAL.is_symlink():
+        raise ValueError('Directorio de temas personales enlazado inesperadamente')
+    roots = [ROOT.resolve(), preferences.DIR.resolve(), themes.PERSONAL.resolve()]
+    version = CONFIG_HOME / 'retro-terminal/VERSION'
+    if version.is_symlink():
+        previous = version.resolve(strict=True).parent
+        if (previous / 'scripts/manifest.py').is_file() and (previous / 'config/fish/config.fish').is_file():
+            roots.append(previous)
     ensure_snapshots()
     identifier = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(3)
     destination = SNAPSHOTS / identifier
@@ -148,8 +206,12 @@ def _create(label='manual'):
             if not path.is_symlink() or not path.exists():
                 raise ValueError(f'Enlace gestionado roto: {path}')
             resolved = path.resolve(strict=True)
+            if not any(resolved.is_relative_to(root) for root in roots):
+                raise ValueError(f'Enlace gestionado apunta fuera del proyecto: {path}')
             if resolved.is_file():
                 target = copies / str(len(inventory))
+                if resolved.stat().st_size > 1048576:
+                    raise ValueError(f'Archivo gestionado demasiado grande: {path}')
                 shutil.copyfile(resolved, target)
                 target.chmod(0o600)
                 inventory.append(str(path))
@@ -276,6 +338,8 @@ def restore(identifier, *, update_recovery=False):
 
 
 def _restore(identifier, *, update_recovery=False):
+    if not update_recovery:
+        check_pending()
     preferences.check_schema()
     manifest.load()
     source, data = load(identifier)
@@ -287,8 +351,8 @@ def _restore(identifier, *, update_recovery=False):
         subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator, '--dry-run'], env=env,
                        pass_fds=lifecycle_lock.child_fds(), check=True)
     if not update_recovery:
-        safety = create('pre-restore')
-        print(f'Estado anterior respaldado: {safety}')
+        with transaction('pre-restore', new_theme=data['theme'] if data['theme'] not in themes.CHOICES and not themes.path(data['theme']).exists() else None):
+            return _restore(identifier, update_recovery=True)
     if data['theme'] not in themes.CHOICES:
         palette = themes.import_palette(source / 'personal-theme.toml')
         themes.save(data['theme'], palette, replace=themes.path(data['theme']).exists())
@@ -313,6 +377,8 @@ def _restore(identifier, *, update_recovery=False):
         if data_file is not None:
             validator(data_file, check_paths=False)
             workspace.write_file(target, data_file)
+        elif data['version'] == 2 and (target.exists() or target.is_symlink()):
+            atomic_state.remove(target)
     for emulator in emulators:
         subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator], env=env,
                        pass_fds=lifecycle_lock.child_fds(), check=True)
@@ -326,9 +392,15 @@ def main():
     parser.add_argument('action', choices=('create', 'list', 'restore'))
     parser.add_argument('identifier', nargs='?')
     parser.add_argument('--label', default='manual')
+    parser.add_argument('--recover', action='store_true', help='Recuperar una importación o restauración interrumpida')
     parser.add_argument('--update-recovery', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
+        if args.recover:
+            if args.action != 'restore' or args.identifier or args.update_recovery:
+                raise ValueError('Uso: retro-restore --recover')
+            recover()
+            return
         if args.update_recovery and args.action != 'restore':
             raise ValueError('--update-recovery solo admite restore')
         if args.action == 'create':

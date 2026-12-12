@@ -190,11 +190,7 @@ def _atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
             backup_path = Path(backup.name)
         backup_path.chmod(0o600)
     prepare()
-    with tempfile.NamedTemporaryFile('w', dir=DIR, prefix='.new-', delete=False) as tmp:
-        tmp.write(content)
-        tmp_path = Path(tmp.name)
-    tmp_path.chmod(0o600)
-    tmp_path.replace(path)
+    atomic_state.replace(path, content.encode())
 
 
 def write(key, value):

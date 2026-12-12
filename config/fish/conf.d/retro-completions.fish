@@ -36,6 +36,7 @@ complete -c retro-settings -f -n '__fish_seen_subcommand_from prompt' -a 'standa
 complete -c retro-settings -f -n '__fish_seen_subcommand_from opacity' -a '0.50 0.75 0.85 0.90 1.0'
 complete -c retro-backup -f -a 'create list'
 complete -c retro-restore -f -a '(__retro_snapshot_ids)'
+complete -c retro-restore -l recover -d 'Recuperar una importación o restauración interrumpida'
 complete -c retro-update -l check -d 'Consultar actualizaciones'
 complete -c retro-update -l apply -d 'Aplicar actualización con respaldo'
 complete -c retro-update -l dry-run -d 'Consultar sin aplicar'

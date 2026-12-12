@@ -21,9 +21,13 @@ KEYS = ('prompt', 'profile', 'font', 'font_size', 'opacity', 'cursor_shape', 'ex
 
 
 def read_limited(source, limit):
-    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    for parent in Path(source).absolute().parents:
+        if parent.is_symlink():
+            raise ValueError('La ruta de intercambio contiene un enlace')
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+        details = os.fstat(stream.fileno())
+        if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_mode & 0o022:
             raise ValueError('El archivo de intercambio no es regular')
         raw = stream.read(limit + 1)
     if len(raw) > limit:
@@ -107,6 +111,8 @@ def import_file(source, allow_absolute_paths=False):
 
 
 def _import_file(source, allow_absolute_paths=False):
+    import snapshot
+    snapshot.check_pending()
     data = json.loads(read_limited(source, 65536), object_pairs_hook=pairs)
     name, palette = validate(data)
     if data['version'] == 2:
@@ -141,8 +147,11 @@ def _import_file(source, allow_absolute_paths=False):
     if palette is not None and theme.path(name).exists():
         if theme.palette(name) != palette:
             raise ValueError('Ya existe un tema personal distinto con ese nombre')
-    import snapshot
-    snapshot.create('pre-import')
+    with snapshot.transaction('pre-import', new_theme=name if palette is not None and not theme.path(name).exists() else None):
+        _apply(data, name, palette)
+
+
+def _apply(data, name, palette):
     if palette is not None and not theme.path(name).exists():
         theme.save(name, palette)
     preferences.prepare()

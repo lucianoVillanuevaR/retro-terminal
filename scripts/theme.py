@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import lifecycle_lock
+import atomic_state
 import tomllib
 import stat
 import manifest
@@ -126,18 +127,20 @@ def _save(name, data, replace=False):
             raise ValueError('El tema contiene archivos ajenos')
         if any(p.is_symlink() or not p.is_file() for p in destination.iterdir()):
             raise ValueError('El tema contiene enlaces o archivos inesperados')
-    else:
-        destination.mkdir(mode=0o700)
-        (destination / '.managed').write_text('Retro Terminal personal theme\n')
-    outputs = {'palette.toml': builder.palette_toml(data), **builder.render(data)}
-    for filename, content in outputs.items():
-        target = destination / filename
-        if target.is_symlink():
-            raise ValueError('Enlace inesperado en tema personal')
-        with tempfile.NamedTemporaryFile('w', dir=destination, delete=False) as tmp:
-            tmp.write(content)
-            temp = Path(tmp.name)
-        temp.replace(target)
+    new = not destination.exists()
+    staging = Path(tempfile.mkdtemp(prefix='.theme-', dir=PERSONAL)) if new else destination
+    try:
+        if new:
+            atomic_state.replace(staging / '.managed', b'Retro Terminal personal theme\n')
+        outputs = {'palette.toml': builder.palette_toml(data), **builder.render(data)}
+        for filename, content in outputs.items():
+            atomic_state.replace(staging / filename, content.encode())
+        if new:
+            os.rename(staging, destination)
+            atomic_state.sync_dir(PERSONAL)
+    finally:
+        if new and staging.exists():
+            shutil.rmtree(staging)
     print(f'Tema guardado: {name}')
 
 
@@ -153,9 +156,12 @@ def preview(name):
 
 def import_palette(file):
     source = Path(file)
-    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    if any(parent.is_symlink() for parent in source.absolute().parents):
+        raise ValueError('La ruta del tema contiene un enlace')
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+        details = os.fstat(stream.fileno())
+        if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_mode & 0o022:
             raise ValueError('Archivo de tema inválido')
         raw = stream.read(8193)
     if len(raw) > 8192:

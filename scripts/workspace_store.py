@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 import re
 import stat
-import tempfile
 import lifecycle_lock
+import atomic_state
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'retro-terminal'
 MARKS = CONFIG / 'marks.json'
@@ -70,6 +70,8 @@ def directory(value, *, must_exist=True):
 
 
 def imported_directory(value):
+    if value.startswith('~') or '..' in Path(value).parts:
+        raise ValueError('Ruta importada insegura: no se admite ~ ni ..')
     path = Path(directory(value))
     for parent in (path, *path.parents):
         if parent.is_symlink():
@@ -87,14 +89,17 @@ def pairs(items):
 
 
 def read_file(path):
+    for parent in path.absolute().parents:
+        if parent.is_symlink():
+            raise ValueError('La ruta contiene un enlace inesperado')
     if CONFIG.parent.is_symlink() or CONFIG.is_symlink() or path.is_symlink():
         raise ValueError('Enlace inesperado en el estado XDG')
     if not path.exists():
         return None
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
         details = os.fstat(stream.fileno())
-        if not stat.S_ISREG(details.st_mode) or details.st_size > LIMIT:
+        if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_size > LIMIT:
             raise ValueError('Archivo XDG inválido o demasiado grande')
         if details.st_mode & 0o022:
             raise ValueError('Archivo de intercambio escribible por otros usuarios')
@@ -125,11 +130,7 @@ def _write_file(path, data):
     raw = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode()
     if len(raw) > LIMIT:
         raise ValueError('Estado XDG demasiado grande')
-    with tempfile.NamedTemporaryFile('wb', dir=CONFIG, prefix='.retro-', delete=False) as stream:
-        stream.write(raw)
-        temporary = Path(stream.name)
-    temporary.chmod(0o600)
-    os.replace(temporary, path)
+    atomic_state.replace(path, raw)
 
 
 def validate_marks(data, *, check_paths=True):

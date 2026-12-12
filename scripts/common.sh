@@ -356,6 +356,7 @@ check_configs() {
     log "Enlaces activos: $count"
 }
 backup_existing() {
+    [[ ! -L $STATE_DIR && ! -L $BACKUP_ROOT ]] || fail 'El destino de respaldo manual contiene un enlace inesperado.'
     local stamp; stamp=$(date +%Y%m%d-%H%M%S-%N)
     local paths=("$CONFIG_HOME/kitty" "$CONFIG_HOME/fish" "$CONFIG_HOME/starship.toml"
                  "$CONFIG_HOME/alacritty" "$CONFIG_HOME/ghostty" "$CONFIG_HOME/wezterm"
@@ -365,7 +366,7 @@ backup_existing() {
         if [[ -e $path || -L $path ]]; then
             local target=$BACKUP_ROOT/manual-$stamp/${path#/}
             run mkdir -p -- "$(dirname -- "$target")"
-            run cp -aL -- "$path" "$target"
+            run cp -a -- "$path" "$target"
             log "Respaldo: $target"
         fi
     done
