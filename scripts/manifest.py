@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import secrets
 import stat
-import sys
 import tempfile
 import unicodedata
 import atomic_state

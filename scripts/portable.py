@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import stat
-import sys
 import tomllib
 
 import preferences
@@ -36,12 +35,7 @@ def read_limited(source, limit):
 
 
 def pairs(items):
-    result = {}
-    for key, value in items:
-        if key in result:
-            raise ValueError(f'Campo duplicado: {key}')
-        result[key] = value
-    return result
+    return workspace.pairs(items)
 
 
 def validate(data):

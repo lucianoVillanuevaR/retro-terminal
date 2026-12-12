@@ -110,6 +110,10 @@ assert w.load_marks()['marks'] == {'old':None}
         self.code(f'''import portable, preferences, snapshot
 from pathlib import Path
 source = Path({str(self.source)!r})
+source.write_text('{{"preferences":{{"prompt":"compact","prompt":"standard"}}}}')
+try: portable.import_file(source)
+except ValueError as exc: assert str(exc) == 'Campo duplicado: prompt'
+else: raise AssertionError('nested duplicate accepted')
 for raw in ('{{', '{{"format":"retro-terminal","unknown":1}}', 'x'*65537):
     source.write_text(raw)
     try: portable.import_file(source)
