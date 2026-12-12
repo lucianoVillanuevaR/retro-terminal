@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Auditoría de arquitectura del núcleo compartido: responsabilidades, duplicaciones justificadas, límites y puntos de extensión documentados. El parser portable reutiliza el rechazo de claves JSON duplicadas de Workspace, conservando su interfaz y mensaje; retiradas dos importaciones sin uso. Corregida la descripción del orden de validación/restauración. Sin cambios de formatos, inicio ni VERSION.
+
 - Revisión de Portable Recovery: el snapshot previo conserva los temas personales inactivos afectados; regeneración por intercambio atómico de directorios y publicación de temas nuevos sin reemplazo. Bloqueo mutuo entre recuperación portable y actualización pendiente, con orden de recuperación explícito. Doctor informa ambos marcadores sin escribir. Regresiones de fallos, salida abrupta, publicación concurrente y conservación exacta del contenido.
 
 - Importación general y restauración con snapshot previo, marcador durable y `retro-restore --recover`; recuperación automática ante errores y reintento tras interrupción. Escrituras de preferencias, marcadores y Workspace mediante `atomic_state`; publicación completa de temas nuevos. Lectores rechazan enlaces, archivos especiales y rutas inseguras. El respaldo manual conserva enlaces sin seguirlos y los snapshots rechazan destinos fuera del proyecto. Pruebas de fallos con HOME/XDG temporal; VERSION sigue en 0.11.1.
