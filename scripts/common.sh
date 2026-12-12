@@ -171,7 +171,7 @@ apply_configs() {
     stamp=$(date +%Y%m%d-%H%M%S-%N)
     current=$CONFIG_HOME/retro-terminal/current
     local font_source=font-fallback.conf
-    if command -v fc-match >/dev/null && fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fqi 'JetBrainsMono Nerd Font Mono'; then
+    if command -v fc-match >/dev/null && fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fi 'JetBrainsMono Nerd Font Mono' > /dev/null; then
         font_source=font-nerd.conf
     fi
     local files=('fish/config.fish' 'retro-terminal/VERSION' 'retro-terminal/theme' 'starship/starship.toml')
@@ -254,6 +254,9 @@ apply_configs() {
     fi
     if (( ! DRY_RUN )); then
         python3 "$ROOT/scripts/preferences.py" ensure "$mode" "$emulator"
+        if [[ $theme_target == "$CONFIG_HOME/retro-terminal/themes/"* ]]; then
+            python3 "$ROOT/scripts/theme.py" "${theme_target##*/}"
+        fi
         if [[ $emulator == konsole ]]; then
             local -a render_args=(render-konsole)
             (( REPLACE )) && render_args+=(--replace)

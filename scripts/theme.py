@@ -78,6 +78,8 @@ def _select(name):
     data = palette(name)
     if not managed():
         raise ValueError('La selección de tema no está gestionada por Retro Terminal')
+    if name not in CHOICES:
+        _save(name, data, replace=True)
     changed = active() != name
     if changed:
         temporary = CURRENT.with_name('current.new')
@@ -120,7 +122,7 @@ def _save(name, data, replace=False):
             raise ValueError('El tema ya existe o no está gestionado')
         if (destination / '.managed').is_symlink() or (destination / '.managed').read_text() != 'Retro Terminal personal theme\n':
             raise ValueError('El tema no está gestionado')
-        if set(p.name for p in destination.iterdir()) != {'.managed', 'palette.toml', *builder.render(data)}:
+        if set(p.name for p in destination.iterdir()) - {'.managed', 'palette.toml', *builder.render(data)}:
             raise ValueError('El tema contiene archivos ajenos')
         if any(p.is_symlink() or not p.is_file() for p in destination.iterdir()):
             raise ValueError('El tema contiene enlaces o archivos inesperados')

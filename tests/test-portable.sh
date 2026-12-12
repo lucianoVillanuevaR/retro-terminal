@@ -61,8 +61,8 @@ python3 "$root/scripts/theme.py" dark
 python3 "$root/scripts/snapshot.py" restore "$snapshot" > "$test_home/restore"
 [[ $(readlink "$XDG_CONFIG_HOME/retro-terminal/current") == "$XDG_CONFIG_HOME/retro-terminal/themes/my-theme" ]]
 if command -v fish >/dev/null; then
-    fish -ic 'complete -C "retro-profile de"' | grep -q developer
-    fish -ic 'complete -C "retro-theme preview f"' | grep -q forest
-    fish -ic 'complete -C "retro-settings --set emulator k"' | grep -q konsole
+    fish -ic 'complete -C "retro-profile de"' | grep developer > /dev/null
+    fish -ic 'complete -C "retro-theme preview f"' | grep forest > /dev/null
+    fish -ic 'complete -C "retro-settings --set emulator k"' | grep konsole > /dev/null
 fi
 printf 'Portabilidad, perfiles, temas personales y completado: OK\n'

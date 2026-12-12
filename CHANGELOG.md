@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Corregidas tuberías con `grep -q` para consumir la salida completa y conservar la detección de errores con `pipefail` en Arch/ShellCheck. El modo Off de Experience se filtra en Fish antes de iniciar Python; el interruptor general y la omisión de Workspace siguen teniendo prioridad. Temas personales anteriores se regeneran desde su paleta al seleccionarlos o reinstalarlos. Pruebas focalizadas del benchmark y aislamiento de HOME/XDG incorporadas a ambos trabajos CI.
 - El indicador SSH del prompt usa `$ssh_symbol` nativo de Starship 1.22.1 en los cuatro temas y sus variantes; se elimina `custom.ssh` y su proceso de shell por prompt. Se conservan dos líneas, Git y colores.
 - Retro Experience incorpora modos Always, Smart, Minimal y Off mediante una preferencia opcional y portable. Smart recuerda la bienvenida por sesión Kitty o Konsole identificable en XDG runtime; otros terminales usan Always. No se alteran preferencias existentes.
 - `retro-benchmark` informa mediana, extremos, p95, RSS máximo por proceso, módulos Starship, escenarios Git/SSH y coste de Experience en TTY; `--compare` instala dos checkouts en XDG temporales. Workspace señala rutas que dejaron de existir sin borrarlas.

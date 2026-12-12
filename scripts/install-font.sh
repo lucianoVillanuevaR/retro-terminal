@@ -23,7 +23,7 @@ if [[ -d $font_dir ]]; then
     for file in "${files[@]}"; do [[ -s $font_dir/$file ]] || complete=0; done
     if (( complete )); then
         (cd "$font_dir" && sha256sum --check "$root/scripts/font-checksums.sha256" >/dev/null) || { printf 'La fuente instalada difiere del artefacto oficial\n' >&2; exit 1; }
-        if fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fqi 'JetBrainsMono Nerd Font Mono'; then
+        if fc-match -f '%{family}' 'JetBrainsMono Nerd Font Mono' | grep -Fi 'JetBrainsMono Nerd Font Mono' > /dev/null; then
             printf 'Fuente ya instalada: %s\n' "$font_dir"
             exit 0
         fi

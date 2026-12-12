@@ -18,6 +18,16 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def isolated_env(base):
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith(('RETRO_', 'STARSHIP_', 'SSH_', 'KITTY_', 'KONSOLE_', 'XDG_'))
+           and key not in ('TMUX', 'TMUX_PANE')}
+    env.update(HOME=str(base / 'home'), XDG_CONFIG_HOME=str(base / 'config'),
+               XDG_STATE_HOME=str(base / 'state'), XDG_DATA_HOME=str(base / 'data'),
+               XDG_CACHE_HOME=str(base / 'cache'))
+    return env
+
+
 def sample(command, env, cwd, *, terminal=False):
     start = time.perf_counter_ns()
     env = {**env, 'PWD': str(cwd)}
@@ -153,9 +163,7 @@ def main():
                 base = Path(temporary)
                 home = base / 'home'
                 home.mkdir()
-                env = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(base / 'config'),
-                       'XDG_STATE_HOME': str(base / 'state'), 'XDG_DATA_HOME': str(base / 'data'),
-                       'XDG_CACHE_HOME': str(base / 'cache')}
+                env = isolated_env(base)
                 for key in ('STARSHIP_CONFIG', 'RETRO_WORKSPACE_PANEL', 'RETRO_EXPERIENCE_SEEN'):
                     env.pop(key, None)
                 subprocess.run([str(root.resolve() / 'install.sh'), '--config-only', '--minimal', '--emulator', 'none'],
@@ -167,9 +175,7 @@ def main():
             base = Path(temporary)
             home = base / 'home'
             home.mkdir()
-            env = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(base / 'config'),
-                   'XDG_STATE_HOME': str(base / 'state'), 'XDG_DATA_HOME': str(base / 'data'),
-                   'XDG_CACHE_HOME': str(base / 'cache')}
+            env = isolated_env(base)
             for key in ('STARSHIP_CONFIG', 'RETRO_WORKSPACE_PANEL', 'RETRO_EXPERIENCE_SEEN'):
                 env.pop(key, None)
             subprocess.run([str(ROOT / 'install.sh'), '--config-only', '--minimal', '--emulator', 'none'],

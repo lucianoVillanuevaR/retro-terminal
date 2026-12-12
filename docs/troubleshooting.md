@@ -19,6 +19,8 @@ Para comparar también prompt, módulos, memoria, SSH simulado y Experience: `re
 
 `retro-experience mode always|smart|minimal|off` ajusta el inicio sin cambiar `retro-experience on|off`: Always conserva la experiencia actual; Smart la muestra una vez por sesión identificable de Kitty o Konsole; Minimal imprime una bienvenida breve; Off inicia de inmediato. Smart usa `${XDG_RUNTIME_DIR}` y vuelve a Always si no puede identificar o guardar la sesión. Los respaldos y exportaciones incluyen el modo cuando se configura.
 
+El interruptor general `experience=off` tiene prioridad sobre todos los modos; `experience_mode=off` evita invocar Python desde el hook Fish. Minimal conserva el interruptor de sonido y sus eventos; la previsualización manual ignora el modo automático. Workspace omite bienvenida y sonido de inicio, conservando avisos. Los temas personales anteriores se regeneran desde `palette.toml` al seleccionarlos o reinstalarlos; no se regeneran al cargar Fish.
+
 La comparación local del árbol previo de 0.11.1 (`8fd7919`) con estas correcciones, nueve muestras con `TERM=dumb` y XDG aislado, midió Fish interactivo 58,0 → 52,2 ms de mediana. Con el mismo entorno aislado y `TERM=xterm-256color`, Starship estándar midió 38,3 → 32,9 ms. El sonido se prueba por separado: la duración estética de Core y Orbit no se incluye como costo del núcleo Fish desactivado. Las diferencias pueden variar por equipo y carga.
 
 - **El nombre del panel cambia o muestra una ruta:** recrea la sesión tras editar la definición (`retro-workspace stop NOMBRE` con confirmación, luego `open`). Los nombres 0.11.1 se guardan en `@retro_panel_name`; sin nombre se muestra el directorio actual. `save` recupera el metadato, no el título OSC de la shell.
