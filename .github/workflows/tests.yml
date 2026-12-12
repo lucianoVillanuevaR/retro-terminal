@@ -3,6 +3,15 @@ name: Tests
 on:
   push:
   pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
 
 jobs:
   debian-13:
@@ -16,12 +25,15 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 fish starship fzf zoxide eza bat ripgrep fd-find fontconfig kitty shellcheck tmux
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
       - name: Pruebas
         run: |
           ./tests/check-syntax.sh
+          python3 tests/test-release.py
           ./tests/test-package-locales.sh
           ./tests/test-install.sh
           ./tests/test-install-recovery.sh
@@ -63,12 +75,15 @@ jobs:
       - name: Dependencias de prueba
         run: |
           pacman -Syu --noconfirm --needed ca-certificates git python fish starship fzf zoxide eza bat ripgrep fd fontconfig kitty shellcheck tmux
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
       - name: Pruebas
         run: |
           ./tests/check-syntax.sh
+          python3 tests/test-release.py
           ./tests/test-package-locales.sh
           ./tests/test-install.sh
           ./tests/test-install-recovery.sh
