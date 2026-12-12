@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Preparación de releases sin publicar: README de entrada y guía de uso separada, política SemVer y de canales Git, checklist RC/estable y revisión de distribución. Workflow manual con tag/VERSION, suite Debian/Arch reutilizada, fuentes tracked, SHA-256, notas y publicación voluntaria protegida. Acciones fijadas y permisos explícitos. VERSION permanece en 0.11.1; no se crean tags ni se cambia el inicio.
+
 - Auditoría de arquitectura del núcleo compartido: responsabilidades, duplicaciones justificadas, límites y puntos de extensión documentados. El parser portable reutiliza el rechazo de claves JSON duplicadas de Workspace, conservando su interfaz y mensaje; retiradas dos importaciones sin uso. Corregida la descripción del orden de validación/restauración. Sin cambios de formatos, inicio ni VERSION.
 
 - Revisión de Portable Recovery: el snapshot previo conserva los temas personales inactivos afectados; regeneración por intercambio atómico de directorios y publicación de temas nuevos sin reemplazo. Bloqueo mutuo entre recuperación portable y actualización pendiente, con orden de recuperación explícito. Doctor informa ambos marcadores sin escribir. Regresiones de fallos, salida abrupta, publicación concurrente y conservación exacta del contenido.
