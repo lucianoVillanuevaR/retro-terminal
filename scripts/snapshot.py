@@ -42,12 +42,14 @@ PENDING = STATE_DIR / 'recovery-pending'
 def check_pending():
     if PENDING.exists() or PENDING.is_symlink():
         raise ValueError('Operación interrumpida: ejecuta retro-restore --recover antes de importar o restaurar')
+    if (STATE_DIR / 'update-pending').exists() or (STATE_DIR / 'update-pending').is_symlink():
+        raise ValueError('Actualización interrumpida: ejecuta retro-update --recover antes de importar o restaurar')
 
 
 @contextmanager
-def transaction(label, new_theme=None):
+def transaction(label, new_theme=None, preserve_themes=()):
     check_pending()
-    identifier = create(label)
+    identifier = create(label, preserve_themes=preserve_themes)
     atomic_state.replace(PENDING, json.dumps({'snapshot': identifier, 'new_theme': new_theme}).encode())
     try:
         yield
@@ -162,12 +164,12 @@ def sync_tree(directory):
         atomic_state.sync_dir(parent)
 
 
-def create(label='manual'):
+def create(label='manual', *, preserve_themes=()):
     with lifecycle_lock.hold():
-        return _create(label)
+        return _create(label, preserve_themes=preserve_themes)
 
 
-def _create(label='manual'):
+def _create(label='manual', *, preserve_themes=()):
     if not isinstance(label, str) or len(label) > 100 or any(c in label for c in '\r\n\x00'):
         raise ValueError('Etiqueta de respaldo inválida')
     preferences.check_schema()
@@ -233,6 +235,13 @@ def _create(label='manual'):
             personal = staging / 'personal-theme.toml'
             shutil.copyfile(CONFIG_HOME / 'retro-terminal/themes' / theme / 'palette.toml', personal)
             personal.chmod(0o600)
+        preserved = {name: themes.contents(name) for name in set(preserve_themes)
+                     if name not in themes.CHOICES and themes.path(name).exists()}
+        if preserved:
+            encoded = (json.dumps(preserved, ensure_ascii=False) + '\n').encode()
+            if len(encoded) > 1048576:
+                raise ValueError('Temas de recuperación demasiado grandes')
+            atomic_state.replace(staging / 'rollback-themes.json', encoded)
         metadata['files'] = snapshot_files(staging)
         encoded = (json.dumps(metadata, indent=2) + '\n').encode()
         if len(encoded) > MAX_METADATA:
@@ -284,7 +293,7 @@ def load(identifier):
     if len(managed_names) != len(data['managed_files']) or any(
             not re.fullmatch(r'managed/(0|[1-9][0-9]*)', name) for name in managed_names):
         raise ValueError('Copias gestionadas incompletas o inválidas')
-    allowed = managed_names | {'personal-theme.toml', 'marks.json', 'workspaces.json'} | {
+    allowed = managed_names | {'personal-theme.toml', 'marks.json', 'workspaces.json', 'rollback-themes.json'} | {
         f'preferences/{name}' for name in set(preferences.VALID) | GENERATED_PREFS | {'.managed', '.schema.json'}}
     if set(found) - allowed:
         raise ValueError('Archivo ajeno en respaldo')
@@ -326,14 +335,31 @@ def load(identifier):
         data_file = workspace.read_file(saved)
         if data_file is not None:
             validator(data_file, check_paths=False)
-    known = {'snapshot.json', 'preferences', 'managed', 'personal-theme.toml', 'marks.json', 'workspaces.json'}
+    rollback_themes(source)
+    known = {'snapshot.json', 'preferences', 'managed', 'personal-theme.toml', 'marks.json', 'workspaces.json', 'rollback-themes.json'}
     if any(path.name not in known or path.is_symlink() for path in source.iterdir()):
         raise ValueError('Archivo ajeno o enlace en respaldo')
     return source, data
 
 
+def rollback_themes(source):
+    path = source / 'rollback-themes.json'
+    if not path.exists():
+        return {}
+    if path.is_symlink() or path.stat().st_size > 1048576:
+        raise ValueError('Temas de recuperación inválidos')
+    data = json.loads(path.read_text(), object_pairs_hook=workspace.pairs)
+    if not isinstance(data, dict):
+        raise ValueError('Temas de recuperación inválidos')
+    for name, contents in data.items():
+        themes.validate_contents(name, contents)
+    return data
+
+
 def restore(identifier, *, update_recovery=False):
     with lifecycle_lock.hold():
+        if update_recovery and (PENDING.exists() or PENDING.is_symlink()):
+            raise ValueError('Ejecuta primero retro-restore --recover y después retro-update --recover')
         return _restore(identifier, update_recovery=update_recovery)
 
 
@@ -351,7 +377,8 @@ def _restore(identifier, *, update_recovery=False):
         subprocess.run([str(ROOT / 'install.sh'), *args, '--emulator', emulator, '--dry-run'], env=env,
                        pass_fds=lifecycle_lock.child_fds(), check=True)
     if not update_recovery:
-        with transaction('pre-restore', new_theme=data['theme'] if data['theme'] not in themes.CHOICES and not themes.path(data['theme']).exists() else None):
+        with transaction('pre-restore', new_theme=data['theme'] if data['theme'] not in themes.CHOICES and not themes.path(data['theme']).exists() else None,
+                         preserve_themes=[data['theme'], *rollback_themes(source)]):
             return _restore(identifier, update_recovery=True)
     if data['theme'] not in themes.CHOICES:
         palette = themes.import_palette(source / 'personal-theme.toml')
@@ -384,6 +411,8 @@ def _restore(identifier, *, update_recovery=False):
                        pass_fds=lifecycle_lock.child_fds(), check=True)
     subprocess.run([sys.executable, str(ROOT / 'scripts/theme.py'), data['theme']], env=env,
                    pass_fds=lifecycle_lock.child_fds(), check=True)
+    for name, contents in rollback_themes(source).items():
+        themes.publish_contents(name, contents, exchange=themes.path(name).exists())
     print(f'Respaldo restaurado: {identifier}')
 
 

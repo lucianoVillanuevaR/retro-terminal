@@ -19,3 +19,18 @@ Las importaciones independientes de marcadores y Workspace publican un solo JSON
 El respaldo manual de `install.sh --backup` conserva enlaces simbólicos como enlaces (`cp -a`), sin seguirlos. Esas copias manuales no son snapshots importables; al inspeccionarlas, un enlace puede seguir apuntando a su ubicación original. Los snapshots gestionados rechazan enlaces que resuelvan fuera del proyecto, preferencias o temas gestionados.
 
 Pruebas automatizadas: `python3 tests/test-portable-recovery.py`, con HOME/XDG temporales. Incluyen errores de permisos inyectados, fallo de fsync, fallo de recuperación, salida abrupta del proceso, concurrencia y reintentos. No se afirma haber probado pérdida eléctrica real, corrupción del dispositivo ni todos los sistemas de archivos. Ningún componente de inicio o prompt cambia en esta fase; las mediciones reales de Debian 13 (Fish 52,7 ms; prompt fuera de Git 6,2 ms, Git pequeño 9,1 ms y grande 22,9 ms) permanecen como referencia, sin nueva medición atribuida a este cambio.
+
+### Temas existentes y orden de recuperación
+
+El snapshot `pre-restore` conserva también el contenido completo del tema personal que la restauración va a modificar, aunque no sea el tema activo. Se guarda como carga opcional `rollback-themes.json`, incluida en el inventario SHA-256 y validada con una lista cerrada de archivos. La recuperación repone esos contenidos exactos después de reconstruir las integraciones. Los snapshots históricos que no incluyen esa carga continúan admitidos; no se puede recuperar de ellos una copia de un tema inactivo que nunca guardaron.
+
+La regeneración de un tema existente prepara todos sus archivos en un directorio privado y publica el directorio mediante `renameat2(RENAME_EXCHANGE)`. Los temas nuevos y las preferencias nuevas comparten `atomic_state.publish_directory`, con `RENAME_NOREPLACE`: un destino que aparezca durante la preparación provoca un error en vez de ser sustituido. Una interrupción previa al intercambio conserva el tema anterior completo; después del intercambio queda el tema nuevo completo. Si la regeneración forma parte de una restauración, `recovery-pending` permite recuperar el contenido anterior. Una regeneración independiente se puede repetir; no deja una mezcla de archivos. Un cierre abrupto puede dejar un directorio oculto `.theme-*` con la preparación o la versión anterior; no se elimina automáticamente tras reiniciar.
+
+Las importaciones generales y restauraciones ordinarias se bloquean si existe `update-pending`; primero se ejecuta `retro-update --recover`. La actualización, su recuperación y la migración de manifiesto se bloquean mientras exista `recovery-pending`. Si ambos marcadores provienen de una versión anterior o de una operación fallida, el orden es:
+
+1. `retro-restore --recover`: recupera la importación/restauración y conserva `update-pending`.
+2. `retro-update --recover`: recupera la actualización y elimina su marcador solo al terminar.
+
+`retro-doctor` detecta ambos marcadores, incluso si son enlaces o contienen datos inválidos, e informa de ese orden y sus comandos sin crear estado ni intentar recuperar nada. Los comandos de recuperación validan el marcador y el respaldo; si lo rechazan, conserva ambos para revisión manual.
+
+La revisión se reproduce con `python3 tests/test-recovery-review.py`: las cinco regresiones iniciales fallaron antes de la corrección y pasan después; se añadieron salida abrupta durante restauración, recuperación del tema inactivo y coexistencia de marcadores. Las pruebas usan HOME/XDG temporales, verifican el contenido del tema y comparan los archivos antes y después de Doctor. No se afirma haber probado pérdida eléctrica real ni carreras de escritores externos que ignoren Lifecycle Lock.

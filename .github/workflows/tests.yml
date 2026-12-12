@@ -30,6 +30,7 @@ jobs:
           python3 tests/test-config-schema.py
           python3 tests/test-state-atomic.py
           python3 tests/test-portable-recovery.py
+          python3 tests/test-recovery-review.py
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh
@@ -76,6 +77,7 @@ jobs:
           python3 tests/test-config-schema.py
           python3 tests/test-state-atomic.py
           python3 tests/test-portable-recovery.py
+          python3 tests/test-recovery-review.py
           ./tests/test-modularity.sh
           ./tests/test-shell.sh
           ./tests/test-settings.sh

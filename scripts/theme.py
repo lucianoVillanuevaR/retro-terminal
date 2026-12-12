@@ -127,21 +127,52 @@ def _save(name, data, replace=False):
             raise ValueError('El tema contiene archivos ajenos')
         if any(p.is_symlink() or not p.is_file() for p in destination.iterdir()):
             raise ValueError('El tema contiene enlaces o archivos inesperados')
-    new = not destination.exists()
-    staging = Path(tempfile.mkdtemp(prefix='.theme-', dir=PERSONAL)) if new else destination
+    outputs = {'.managed': 'Retro Terminal personal theme\n',
+               'palette.toml': builder.palette_toml(data), **builder.render(data)}
+    publish_contents(name, outputs, exchange=destination.exists())
+    print(f'Tema guardado: {name}')
+
+
+def validate_contents(name, contents):
+    if name in CHOICES or not NAME.fullmatch(name) or not isinstance(contents, dict):
+        raise ValueError('Tema de recuperación inválido')
+    if contents.get('.managed') != 'Retro Terminal personal theme\n' or 'palette.toml' not in contents:
+        raise ValueError('Tema de recuperación incompleto')
+    if not isinstance(contents['palette.toml'], str):
+        raise ValueError('Paleta de recuperación inválida')
+    data = tomllib.loads(contents['palette.toml'])
+    builder.validate_palette(data)
+    if (set(contents) - {'.managed', 'palette.toml', *builder.render(data)} or
+            any(not isinstance(v, str) or len(v.encode()) > 131072 for v in contents.values())):
+        raise ValueError('Contenido de tema inválido')
+
+
+def contents(name):
+    directory = path(name)
+    palette(name)
+    result = {}
+    for source in directory.iterdir():
+        if source.is_symlink() or not source.is_file() or source.stat().st_nlink != 1 or source.stat().st_size > 131072:
+            raise ValueError('Archivo ajeno en tema personal')
+        result[source.name] = source.read_bytes().decode('utf-8')
+    validate_contents(name, result)
+    return result
+
+
+def publish_contents(name, outputs, *, exchange=False):
+    validate_contents(name, outputs)
+    ensure_personal()
+    destination = path(name)
+    if exchange:
+        contents(name)  # Refuse foreign files before replacing a managed directory.
+    staging = Path(tempfile.mkdtemp(prefix='.theme-', dir=PERSONAL))
     try:
-        if new:
-            atomic_state.replace(staging / '.managed', b'Retro Terminal personal theme\n')
-        outputs = {'palette.toml': builder.palette_toml(data), **builder.render(data)}
         for filename, content in outputs.items():
             atomic_state.replace(staging / filename, content.encode())
-        if new:
-            os.rename(staging, destination)
-            atomic_state.sync_dir(PERSONAL)
+        atomic_state.publish_directory(staging, destination, exchange=exchange)
     finally:
-        if new and staging.exists():
+        if staging.exists():
             shutil.rmtree(staging)
-    print(f'Tema guardado: {name}')
 
 
 def preview(name):

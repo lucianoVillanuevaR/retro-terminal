@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Revisión de Portable Recovery: el snapshot previo conserva los temas personales inactivos afectados; regeneración por intercambio atómico de directorios y publicación de temas nuevos sin reemplazo. Bloqueo mutuo entre recuperación portable y actualización pendiente, con orden de recuperación explícito. Doctor informa ambos marcadores sin escribir. Regresiones de fallos, salida abrupta, publicación concurrente y conservación exacta del contenido.
+
 - Importación general y restauración con snapshot previo, marcador durable y `retro-restore --recover`; recuperación automática ante errores y reintento tras interrupción. Escrituras de preferencias, marcadores y Workspace mediante `atomic_state`; publicación completa de temas nuevos. Lectores rechazan enlaces, archivos especiales y rutas inseguras. El respaldo manual conserva enlaces sin seguirlos y los snapshots rechazan destinos fuera del proyecto. Pruebas de fallos con HOME/XDG temporal; VERSION sigue en 0.11.1.
 
 - Corregidas tuberías con `grep -q` para consumir la salida completa y conservar la detección de errores con `pipefail` en Arch/ShellCheck. El modo Off de Experience se filtra en Fish antes de iniciar Python; el interruptor general y la omisión de Workspace siguen teniendo prioridad. Temas personales anteriores se regeneran desde su paleta al seleccionarlos o reinstalarlos. Pruebas focalizadas del benchmark y aislamiento de HOME/XDG incorporadas a ambos trabajos CI.

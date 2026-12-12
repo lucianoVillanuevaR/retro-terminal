@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+check_recovery_pending() {
+    if [[ -e $STATE_DIR/recovery-pending || -L $STATE_DIR/recovery-pending ]]; then
+        fail 'Operación pendiente: ejecuta primero retro-restore --recover y después retro-update --recover si hay actualización pendiente.'
+    fi
+}
 action=${1:---apply}
 [[ $action == --apply || $action == --check || $action == --dry-run || $action == --recover || $action == --migrate-manifest ]] || fail 'Uso: retro-update [--check|--apply|--recover|--migrate-manifest [--dry-run]]'
 if [[ $action == --migrate-manifest ]]; then
     [[ $# == 1 || ( $# == 2 && $2 == --dry-run ) ]] || fail 'Uso: retro-update --migrate-manifest [--dry-run]'
+    if [[ $# == 1 ]] && ! python3 "$ROOT/scripts/lifecycle_lock.py" held; then
+        exec python3 "$ROOT/scripts/lifecycle_lock.py" run -- "$ROOT/scripts/update.sh" "$@"
+    fi
+    check_recovery_pending
     if [[ $# == 2 ]]; then python3 "$ROOT/scripts/manifest.py" migrate --dry-run
     else python3 "$ROOT/scripts/manifest.py" migrate; fi
     exit
@@ -18,6 +27,7 @@ if [[ $action == --apply || $action == --recover ||
         exec python3 "$ROOT/scripts/lifecycle_lock.py" "$lock_action" -- "$ROOT/scripts/update.sh" "$@"
     fi
 fi
+check_recovery_pending
 manifest_validate_if_present
 python3 "$ROOT/scripts/preferences.py" check-schema >/dev/null
 command -v git >/dev/null || fail 'Git es necesario para actualizar.'

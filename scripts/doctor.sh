@@ -2,7 +2,6 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 source "$ROOT/scripts/emulators.sh"
-manifest_validate_if_present
 issues=0
 report() { printf '%-16s %s\n' "$1" "$2"; }
 missing() { report "$1" "$2"; ((issues+=1)); }
@@ -23,6 +22,13 @@ package_version() {
     fi
 }
 report Proyecto "Retro Terminal $(cat "$ROOT/VERSION")"
+if [[ -e $STATE_DIR/recovery-pending || -L $STATE_DIR/recovery-pending ]]; then
+    missing Recuperación 'pendiente: ejecuta primero retro-restore --recover'
+fi
+if [[ -e $STATE_DIR/update-pending || -L $STATE_DIR/update-pending ]]; then
+    missing Actualización 'pendiente: ejecuta retro-update --recover después de recuperar importaciones/restauraciones'
+fi
+manifest_validate_if_present
 for tool in fish starship fzf zoxide eza rg; do
     if command -v "$tool" >/dev/null 2>&1; then
         report "$tool" "$(version_of "$tool")"
