@@ -37,6 +37,7 @@ VALID.update({f'module_{name}': lambda value: value in ('on', 'off') for name in
               ('atuin', 'delta', 'lazydocker', 'tldr', 'dust', 'duf', 'procs', 'jq', 'yq', 'hyperfine', 'tmux')})
 VALID.update({
     'experience': lambda v: v in ('on', 'off'),
+    'experience_mode': lambda v: v in ('always', 'smart', 'minimal', 'off'),
     'animation': lambda v: v in ('core', 'orbit', 'off'),
     'animation_speed': lambda v: v in ('fast', 'normal', 'cinematic'),
     'animation_duration': lambda v: v.isdecimal() and 200 <= int(v) <= 5000,

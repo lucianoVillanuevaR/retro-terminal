@@ -47,6 +47,14 @@ def imported_path(path, allow_absolute_paths):
     return store.imported_directory(path)
 
 
+def missing_paths(item):
+    paths = {item['path']}
+    for window in item['windows']:
+        paths.add(window['path'] or item['path'])
+        paths.update(path for path in window['panel_paths'] if path)
+    return sorted(path for path in paths if path and not Path(path).is_dir())
+
+
 def tmux(*args, check=True, capture=True, startup=False):
     if not shutil.which('tmux'):
         raise ValueError('Tmux es opcional: instálalo para abrir espacios de trabajo')
@@ -436,7 +444,7 @@ def _main(selected_args=None):
                 args.template = chosen_template
                 args.path = input('Directorio de trabajo (Enter usa el actual): ').strip() or os.getcwd()
             elif action not in ('list',):
-                name = ui.select([(key, key, item['path'] or 'ruta pendiente') for key, item in sorted(items.items())], 'Espacios') if items else None
+                name = ui.select([(key, key, ('RUTA INEXISTENTE: ' if missing_paths(item) else '') + (item['path'] or 'ruta pendiente')) for key, item in sorted(items.items())], 'Espacios') if items else None
                 if not name:
                     return
                 if action == 'edit':
@@ -448,7 +456,9 @@ def _main(selected_args=None):
         if action == 'list':
             for key, item in sorted(items.items()):
                 state = 'activa' if active(key) else 'detenida'
-                print(f'{key}\t{state}\t{item["path"] or "ruta pendiente"}\t{len(item["windows"])} ventanas')
+                missing = missing_paths(item)
+                print(f'{key}\t{state}\t{item["path"] or "ruta pendiente"}\t{len(item["windows"])} ventanas' +
+                      (f'\trutas inexistentes: {", ".join(missing)}' if missing else ''))
             return
         if action == 'detach':
             if not os.environ.get('TMUX') or os.environ['TMUX'].split(',', 1)[0] != str(SOCKET):

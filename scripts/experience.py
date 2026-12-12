@@ -5,6 +5,7 @@ import fcntl
 import gzip
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -43,6 +44,56 @@ def read(key, default):
 def allowed():
     return (sys.stdout.isatty() and sys.stdin.isatty() and os.environ.get('TERM', 'dumb') not in ('', 'dumb')
             and not any(os.environ.get(key) for key in ('SSH_CONNECTION', 'SSH_TTY')))
+
+
+def first_start_in_terminal_session():
+    """Claim one welcome per identifiable terminal process in this login session.
+
+    An unknown terminal or unavailable runtime directory falls back to Always.
+    """
+    kitty = os.environ.get('KITTY_PID', '')
+    konsole = os.environ.get('KONSOLE_DBUS_SERVICE', '')
+    if kitty.isdecimal() and 0 < int(kitty) < 1_000_000_000:
+        terminal_pid = kitty
+        identity = f'kitty:{kitty}'
+    elif re.fullmatch(r':[0-9]{1,8}\.[0-9]{1,8}', konsole):
+        terminal_pid = None
+        identity = f'konsole:{konsole}'
+    else:
+        return True
+    if terminal_pid is not None:
+        try:
+            process = Path('/proc') / terminal_pid / 'stat'
+            fields = process.read_text().rsplit(')', 1)[1].split()
+            identity += ':' + fields[19]  # Linux field 22: process start time; avoids PID reuse.
+        except (OSError, IndexError):
+            return True
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        return True
+    base = Path(runtime)
+    try:
+        info = base.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            return True
+        directory = base / 'retro-terminal-experience'
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            info = directory.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                return True
+        marker = directory / identity.replace(':', '-').replace('.', '-')
+        try:
+            descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        except FileExistsError:
+            info = marker.lstat()
+            return not (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid() and not info.st_mode & 0o077)
+        else:
+            os.close(descriptor)
+            return True
+    except OSError:
+        return True
 
 
 def palette():
@@ -290,39 +341,51 @@ def main():
         elif args.command == 'experience':
             action = values[0] if values else 'status'
             if action in ('on', 'off'): preferences.write('experience', action)
+            elif action == 'mode' and len(values) == 2:
+                preferences.write('experience_mode', values[1])
             elif action == 'gallery':
                 import gallery
                 gallery.menu()
             elif action == 'preview':
+                if values[1:]:
+                    raise ValueError('Uso: retro-experience preview [--startup]')
+                if not allowed():
+                    return 0
+                mode = read('experience_mode', 'always') if args.startup else 'always'
+                if mode == 'off':
+                    return 0
+                if mode == 'smart' and not first_start_in_terminal_session():
+                    return 0
                 kind = read('animation', 'core')
                 banner = read('banner', 'retro')
                 automatic = args.startup
-                if values[1:]:
-                    raise ValueError('Uso: retro-experience preview [--startup]')
-                if allowed():
-                    started = False
-                    def start_sound():
-                        nonlocal started
-                        if started:
-                            return
-                        started = True
-                        if read('sound', 'off') == 'on' and read('sound_startup', 'on') == 'on':
-                            subprocess.Popen([sys.executable, str(Path(__file__)), 'sound', 'play', 'startup'],
-                                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                             stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
-                    if kind != 'off':
-                        animate(kind, int(read('animation_duration', '1400')),
-                                explain_small=not automatic, on_start=start_sound)
-                        if not started and not STOP:
-                            start_sound()
-                    else:
+                started = False
+                def start_sound():
+                    nonlocal started
+                    if started:
+                        return
+                    started = True
+                    if read('sound', 'off') == 'on' and read('sound_startup', 'on') == 'on':
+                        subprocess.Popen([sys.executable, str(Path(__file__)), 'sound', 'play', 'startup'],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+                if mode == 'minimal':
+                    start_sound()
+                    print(banner_text('minimal'))
+                    return 0
+                if kind != 'off':
+                    animate(kind, int(read('animation_duration', '1400')),
+                            explain_small=not automatic, on_start=start_sound)
+                    if not started and not STOP:
                         start_sound()
-                    if not STOP:
-                        text = banner_text(banner)
-                        if text:
-                            print(text)
-            elif action == 'status': print(f'Experiencia: {read("experience", "off")}; animación: {read("animation", "core")}; bienvenida: {read("banner", "retro")}')
-            else: raise ValueError('Uso: retro-experience preview|on|off')
+                else:
+                    start_sound()
+                if not STOP:
+                    text = banner_text(banner)
+                    if text:
+                        print(text)
+            elif action == 'status': print(f'Experiencia: {read("experience", "off")}; modo: {read("experience_mode", "always")}; animación: {read("animation", "core")}; bienvenida: {read("banner", "retro")}')
+            else: raise ValueError('Uso: retro-experience preview|on|off|mode always|smart|minimal|off')
         else:
             if len(values) == 2 and values[0] in ('on', 'off') and values[1].isdecimal():
                 if not 5 <= int(values[1]) <= 3600:

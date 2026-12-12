@@ -363,7 +363,9 @@ retro-update --migrate-manifest            # respalda y consolida duplicados com
 retro-backup              # guarda selección, preferencias y copias de configuraciones
 retro-backup list         # enumera respaldos disponibles
 retro-restore ID          # recupera preferencias, tema e integraciones
-retro-benchmark 5         # mide inicio de Fish e inicializaciones
+retro-benchmark 5         # Fish, prompt, módulos, Git, SSH, RSS y Experience en XDG temporal
+retro-benchmark 5 --compare RUTA_BASE RUTA_CANDIDATA
+retro-experience mode smart   # bienvenida una vez por sesión Kitty/Konsole identificable
 ```
 
 Si actualizas desde una versión anterior que aún no tiene `retro-update`, ejecuta `git pull --ff-only` y `./install.sh --config-only --emulator NOMBRE`. Repite la aplicación para cada integración adicional que ya uses. El instalador conserva el tema y las preferencias gestionadas, incluso si se usa un checkout nuevo y los enlaces anteriores apuntan al anterior. Un tema integrado se vuelve a enlazar al checkout actual; los temas personales permanecen en XDG. `--replace` autoriza respaldo y sustitución de rutas ajenas, no restablece preferencias. `--theme forest`, por ejemplo, selecciona explícitamente ese tema durante la instalación.

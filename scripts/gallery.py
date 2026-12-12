@@ -18,6 +18,7 @@ FIELDS = (
     ('sound_volume', 'Volumen 0-100', None),
     ('banner', 'Bienvenida', ('retro', 'sevasto', 'minimal', 'off')),
     ('experience', 'Inicio automático', ('on', 'off')),
+    ('experience_mode', 'Modo de inicio', ('always', 'smart', 'minimal', 'off')),
     *((f'sound_{event}', f'Evento {event}', ('on', 'off')) for event in EVENTS),
 )
 
