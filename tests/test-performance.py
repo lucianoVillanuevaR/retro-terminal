@@ -13,6 +13,12 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import benchmark
 
 assert benchmark.stats([1, 2, 3, 4]) == (2.5, 1, 4, 4)
+try:
+    benchmark.sample([sys.executable, '-c', 'raise SystemExit(7)'], os.environ, ROOT)
+except RuntimeError:
+    pass
+else:
+    raise AssertionError('Benchmark ocultó un fallo del proceso medido')
 with tempfile.TemporaryDirectory(prefix='retro-performance-test-') as temporary:
     base = Path(temporary)
     personal = base / 'personal'
@@ -65,4 +71,9 @@ assert '$ssh_symbol' in (d / 'starship-narrow.toml').read_text()
 assert theme.palette('legacy') == p
 '''
     subprocess.run([sys.executable, '-c', code], env={**env, 'PYTHONPATH': str(ROOT / 'scripts')}, check=True)
+    legacy = Path(env['XDG_CONFIG_HOME']) / 'retro-terminal/themes/legacy/starship.toml'
+    legacy.write_text('[custom.ssh]\nwhen = "true"\n')
+    subprocess.run([str(ROOT / 'install.sh'), '--config-only', '--minimal', '--emulator', 'none'],
+                   env=env, capture_output=True, check=True)
+    assert 'custom.ssh' not in legacy.read_text()
 print('Benchmark aislado y temas personales anteriores: OK')
