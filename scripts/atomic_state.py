@@ -4,6 +4,19 @@ from pathlib import Path
 import tempfile
 import argparse
 import re
+import ctypes
+
+
+def publish_directory(staging, destination, *, exchange=False):
+    """Linux atomic publication: NOREPLACE for new paths, EXCHANGE for existing ones."""
+    staging, destination = Path(staging), Path(destination)
+    rename = ctypes.CDLL(None, use_errno=True).renameat2
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(staging), -100, os.fsencode(destination), 2 if exchange else 1):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), str(destination))
+    sync_dir(destination.parent)
 
 
 def sync_dir(path):

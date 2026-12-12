@@ -8,7 +8,6 @@ import re
 import shutil
 import tempfile
 import importlib.util
-import ctypes
 import lifecycle_lock
 import atomic_state
 import stat
@@ -141,13 +140,7 @@ def validate_legacy():
 
 def _publish_new_directory(staging):
     # Linux renameat2 with NOREPLACE prevents adopting an empty foreign directory.
-    rename = ctypes.CDLL(None, use_errno=True).renameat2
-    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
-    rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(staging), -100, os.fsencode(DIR), 1):
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error), str(DIR))
-    atomic_state.sync_dir(DIR.parent)
+    atomic_state.publish_directory(staging, DIR)
 
 
 def prepare():
@@ -190,11 +183,7 @@ def _atomic(path, content, managed=False, marker=MARKER, replace_foreign=False):
             backup_path = Path(backup.name)
         backup_path.chmod(0o600)
     prepare()
-    with tempfile.NamedTemporaryFile('w', dir=DIR, prefix='.new-', delete=False) as tmp:
-        tmp.write(content)
-        tmp_path = Path(tmp.name)
-    tmp_path.chmod(0o600)
-    tmp_path.replace(path)
+    atomic_state.replace(path, content.encode())
 
 
 def write(key, value):

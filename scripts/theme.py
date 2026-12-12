@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import lifecycle_lock
+import atomic_state
 import tomllib
 import stat
 import manifest
@@ -126,19 +127,52 @@ def _save(name, data, replace=False):
             raise ValueError('El tema contiene archivos ajenos')
         if any(p.is_symlink() or not p.is_file() for p in destination.iterdir()):
             raise ValueError('El tema contiene enlaces o archivos inesperados')
-    else:
-        destination.mkdir(mode=0o700)
-        (destination / '.managed').write_text('Retro Terminal personal theme\n')
-    outputs = {'palette.toml': builder.palette_toml(data), **builder.render(data)}
-    for filename, content in outputs.items():
-        target = destination / filename
-        if target.is_symlink():
-            raise ValueError('Enlace inesperado en tema personal')
-        with tempfile.NamedTemporaryFile('w', dir=destination, delete=False) as tmp:
-            tmp.write(content)
-            temp = Path(tmp.name)
-        temp.replace(target)
+    outputs = {'.managed': 'Retro Terminal personal theme\n',
+               'palette.toml': builder.palette_toml(data), **builder.render(data)}
+    publish_contents(name, outputs, exchange=destination.exists())
     print(f'Tema guardado: {name}')
+
+
+def validate_contents(name, contents):
+    if name in CHOICES or not NAME.fullmatch(name) or not isinstance(contents, dict):
+        raise ValueError('Tema de recuperación inválido')
+    if contents.get('.managed') != 'Retro Terminal personal theme\n' or 'palette.toml' not in contents:
+        raise ValueError('Tema de recuperación incompleto')
+    if not isinstance(contents['palette.toml'], str):
+        raise ValueError('Paleta de recuperación inválida')
+    data = tomllib.loads(contents['palette.toml'])
+    builder.validate_palette(data)
+    if (set(contents) - {'.managed', 'palette.toml', *builder.render(data)} or
+            any(not isinstance(v, str) or len(v.encode()) > 131072 for v in contents.values())):
+        raise ValueError('Contenido de tema inválido')
+
+
+def contents(name):
+    directory = path(name)
+    palette(name)
+    result = {}
+    for source in directory.iterdir():
+        if source.is_symlink() or not source.is_file() or source.stat().st_nlink != 1 or source.stat().st_size > 131072:
+            raise ValueError('Archivo ajeno en tema personal')
+        result[source.name] = source.read_bytes().decode('utf-8')
+    validate_contents(name, result)
+    return result
+
+
+def publish_contents(name, outputs, *, exchange=False):
+    validate_contents(name, outputs)
+    ensure_personal()
+    destination = path(name)
+    if exchange:
+        contents(name)  # Refuse foreign files before replacing a managed directory.
+    staging = Path(tempfile.mkdtemp(prefix='.theme-', dir=PERSONAL))
+    try:
+        for filename, content in outputs.items():
+            atomic_state.replace(staging / filename, content.encode())
+        atomic_state.publish_directory(staging, destination, exchange=exchange)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
 
 
 def preview(name):
@@ -153,9 +187,12 @@ def preview(name):
 
 def import_palette(file):
     source = Path(file)
-    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    if any(parent.is_symlink() for parent in source.absolute().parents):
+        raise ValueError('La ruta del tema contiene un enlace')
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+        details = os.fstat(stream.fileno())
+        if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1 or details.st_mode & 0o022:
             raise ValueError('Archivo de tema inválido')
         raw = stream.read(8193)
     if len(raw) > 8192:
