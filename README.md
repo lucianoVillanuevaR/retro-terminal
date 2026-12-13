@@ -6,7 +6,7 @@ Entorno de terminal modular para Linux con identidad retro, Fish y prompt Starsh
 
 Retro Experience ofrece animaciones Core/Orbit, banner y sonidos independientes, desactivados por defecto. Smart evita repetir la bienvenida en sesiones identificables. Workspace usa Tmux bajo demanda y un socket privado, sin tocar sesiones personales.
 
-La versión del programa se define únicamente en [VERSION](VERSION). Actualmente es **0.11.1**, previa a la primera release estable. Esta fase prepara la distribución; no anuncia 1.0.0 ni un Release Candidate.
+La versión del programa se define únicamente en [VERSION](VERSION). Este árbol prepara **1.0.0-rc.1**, el primer candidato a la primera release estable. La creación del tag y su publicación requieren autorización posterior; todavía no es 1.0.0 estable.
 
 ## Requisitos y compatibilidad
 

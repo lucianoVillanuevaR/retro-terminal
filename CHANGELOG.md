@@ -1,14 +1,14 @@
 # Changelog
 
-## Sin publicar
+## 1.0.0-rc.1 - 2026-12-12
 
-- Preparación de releases sin publicar: README de entrada y guía de uso separada, política SemVer y de canales Git, checklist RC/estable y revisión de distribución. Workflow manual con tag/VERSION, suite Debian/Arch reutilizada, fuentes tracked, SHA-256, notas y publicación voluntaria protegida. Acciones fijadas y permisos explícitos. VERSION permanece en 0.11.1; no se crean tags ni se cambia el inicio.
+- Preparación de releases sin publicar: README de entrada y guía de uso separada, política SemVer y de canales Git, checklist RC/estable y revisión de distribución. Workflow manual con tag/VERSION, suite Debian/Arch reutilizada, fuentes tracked, SHA-256, notas y publicación voluntaria protegida. Acciones fijadas y permisos explícitos. El candidato consolida las fases integradas; no se crean tags ni se cambia el inicio.
 
-- Auditoría de arquitectura del núcleo compartido: responsabilidades, duplicaciones justificadas, límites y puntos de extensión documentados. El parser portable reutiliza el rechazo de claves JSON duplicadas de Workspace, conservando su interfaz y mensaje; retiradas dos importaciones sin uso. Corregida la descripción del orden de validación/restauración. Sin cambios de formatos, inicio ni VERSION.
+- Auditoría de arquitectura del núcleo compartido: responsabilidades, duplicaciones justificadas, límites y puntos de extensión documentados. El parser portable reutiliza el rechazo de claves JSON duplicadas de Workspace, conservando su interfaz y mensaje; retiradas dos importaciones sin uso. Corregida la descripción del orden de validación/restauración. Sin cambios de formatos ni inicio.
 
 - Revisión de Portable Recovery: el snapshot previo conserva los temas personales inactivos afectados; regeneración por intercambio atómico de directorios y publicación de temas nuevos sin reemplazo. Bloqueo mutuo entre recuperación portable y actualización pendiente, con orden de recuperación explícito. Doctor informa ambos marcadores sin escribir. Regresiones de fallos, salida abrupta, publicación concurrente y conservación exacta del contenido.
 
-- Importación general y restauración con snapshot previo, marcador durable y `retro-restore --recover`; recuperación automática ante errores y reintento tras interrupción. Escrituras de preferencias, marcadores y Workspace mediante `atomic_state`; publicación completa de temas nuevos. Lectores rechazan enlaces, archivos especiales y rutas inseguras. El respaldo manual conserva enlaces sin seguirlos y los snapshots rechazan destinos fuera del proyecto. Pruebas de fallos con HOME/XDG temporal; VERSION sigue en 0.11.1.
+- Importación general y restauración con snapshot previo, marcador durable y `retro-restore --recover`; recuperación automática ante errores y reintento tras interrupción. Escrituras de preferencias, marcadores y Workspace mediante `atomic_state`; publicación completa de temas nuevos. Lectores rechazan enlaces, archivos especiales y rutas inseguras. El respaldo manual conserva enlaces sin seguirlos y los snapshots rechazan destinos fuera del proyecto. Pruebas de fallos con HOME/XDG temporal.
 
 - Corregidas tuberías con `grep -q` para consumir la salida completa y conservar la detección de errores con `pipefail` en Arch/ShellCheck. El modo Off de Experience se filtra en Fish antes de iniciar Python; el interruptor general y la omisión de Workspace siguen teniendo prioridad. Temas personales anteriores se regeneran desde su paleta al seleccionarlos o reinstalarlos. Pruebas focalizadas del benchmark y aislamiento de HOME/XDG incorporadas a ambos trabajos CI.
 - El indicador SSH del prompt usa `$ssh_symbol` nativo de Starship 1.22.1 en los cuatro temas y sus variantes; se elimina `custom.ssh` y su proceso de shell por prompt. Se conservan dos líneas, Git y colores.
@@ -25,6 +25,9 @@
 - `retro-doctor` admite `helpers.rc` de XFCE con claves sin sección y avisa si falta, está vacío, es ilegible o contiene líneas inválidas; continúa el diagnóstico. El cambio explícito de terminal predeterminada conserva el formato de ese archivo.
 - El instalador reconoce enlaces gestionados de un checkout anterior y migra el tema integrado elegido al checkout actual. `--replace` respalda rutas ajenas sin restablecer preferencias; `--theme` explícito se aplica al instalar.
 - Regresiones con XDG aislado para XFCE y actualización desde 0.9.0 en otro checkout; incorporadas al CI Debian 13 y Arch Linux.
+
+- Compatibilidad: preferencias locales esquema 1; intercambio portable versiones 1/2, Marks 1 y Workspace 1/2 conservados. El cambio de versión no introduce migraciones ni dependencias.
+- Alcance del candidato: CachyOS, Wayland, audio y demás verificaciones gráficas pendientes se detallan en la checklist; CI Arch no las acredita. Referencias previas del usuario: Fish 52,7 ms y prompt 6,2/9,1/22,9 ms fuera de Git/Git pequeño/Git grande, con Smart validado en Konsole. No se repiten benchmarks porque no cambia el inicio.
 
 ## 0.11.1 - 2026-11-30
 
