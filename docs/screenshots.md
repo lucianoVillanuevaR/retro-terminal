@@ -1,151 +1,41 @@
-# Capturas reales y wallpaper de KDE
+# Capturas reales de KDE/X11
 
-La presentación principal debe usar **Konsole y el wallpaper actual de KDE**, con ventanas centradas y sin maximizar. El perfil RetroTerminal conserva Forest, opacidad **0.9**, su fuente heredada y el prompt actual; solo la identidad visible y los datos de trabajo se sustituyen por demostración en un entorno temporal. No se aplican fondos artificiales ni se simula transparencia editando píxeles.
+Los dos README presentan cuatro capturas reales en una cuadrícula 2×2, sin desplegables. Los cuatro temas y los GIF Core/Orbit existentes también permanecen visibles. Cada fotografía enlaza a su PNG completo.
 
-## Estado de esta revisión
+## Tomas realizadas
 
-Se inspeccionó el wallpaper actual en modo de lectura: escena espacial, sin nombres, documentos, rostros ni información personal visible. No se copia el archivo original al repositorio ni se atribuye su autoría al proyecto.
-
-KDE tenía un solo escritorio virtual. Se creó uno temporal, se comprobó su fondo con Spectacle y se intentó fotografiar la demostración. La comprobación de privacidad detectó otra ventana visible y abortó antes de guardar las tres tomas finales. **No se insistió ni se presentan esas tomas como realizadas.** La instancia propia y el escritorio temporal se cerraron y el escritorio original quedó restaurado; ninguna aplicación personal fue cerrada.
-
-Los README retiran de la vista principal las dos fotografías con bandas artificiales. Mantienen las imágenes técnicas legibles y los GIF existentes. Las tres sustituciones quedan para captura manual con Spectacle, conforme a la alternativa solicitada. No se enlazan archivos inexistentes ni se muestran imágenes vacías.
-
-## Capturas manuales prioritarias
-
-Guardar en `assets/screenshots/`, solo después de revisar cada PNG:
-
-| Nombre previsto | Escena |
+| Archivo | Contenido real |
 | --- | --- |
-| `konsole-terminal-desktop.png` | Proyecto Git de demostración: prompt, estado, árbol de archivos y pruebas reales |
-| `konsole-control-center-desktop.png` | Menú `retro` completo y estable, con las ocho categorías |
-| `konsole-workspace-desktop.png` | Cuatro paneles: Git, archivos, monitor local y terminal de trabajo |
+| [konsole-terminal-desktop.png](../assets/screenshots/konsole-terminal-desktop.png) | Fastfetch y `retro-info`, con prompt Fish/Starship de dos líneas |
+| [konsole-control-center-desktop.png](../assets/screenshots/konsole-control-center-desktop.png) | Control Center, Forest y las ocho categorías completas |
+| [konsole-settings-desktop.png](../assets/screenshots/konsole-settings-desktop.png) | Retro Settings y sus siete categorías completas |
+| [konsole-workspace-desktop.png](../assets/screenshots/konsole-workspace-desktop.png) | Cuatro paneles en orden visual: Git, Files, Monitor y Tests |
 
-Estos nombres son instrucciones, no enlaces a capturas ya disponibles.
+Sesión real Debian 13, KDE/X11 y Konsole 25.04.2. Las cuatro imágenes usan la misma ventana centrada, sin maximizar, de aproximadamente 1400 × 760 px. El encuadre final es de **1600 × 940 px**, con wallpaper real alrededor y sin paneles del escritorio ni otras aplicaciones.
 
-### Preparar el entorno aislado
+Se copió el perfil personal **RetroTerminal** a un entorno temporal, conservando Forest y **Opacity=0.9**. Su fuente monoespaciada heredada, Monospace (DejaVu Sans Mono en este equipo), se amplió a **16 pt** únicamente en la copia temporal. La transparencia procede del compositor y del perfil; el wallpaper de agujero negro ya estaba configurado por el usuario. No se cambió ni se creó un fondo, ni se recompuso la terminal sobre otra imagen. El wallpaper no es un activo original del proyecto y su archivo fuente no se distribuye.
 
-Desde Bash, en el clon revisado, guarda primero las rutas de origen. Este ejemplo no cambia HOME/XDG de tu shell; solo los procesos de demostración usan los directorios temporales. Mantén DISPLAY, XAUTHORITY, DBus y el runtime de la sesión gráfica real.
+## Procedimiento y privacidad
 
-```bash
-retro_capture=$(mktemp -d -t retro-spectacle.XXXXXXXX)
-retro_source_config=${XDG_CONFIG_HOME:-$HOME/.config}
-retro_source_data=${XDG_DATA_HOME:-$HOME/.local/share}
-mkdir -p "$retro_capture"/{home,config,data/konsole,state,cache}
-retro_capture_env() {
-    env HOME="$retro_capture/home" \
-        XDG_CONFIG_HOME="$retro_capture/config" \
-        XDG_DATA_HOME="$retro_capture/data" \
-        XDG_STATE_HOME="$retro_capture/state" \
-        XDG_CACHE_HOME="$retro_capture/cache" \
-        USER=demo LOGNAME=demo fish_history= PYTHONDONTWRITEBYTECODE=1 "$@"
-}
-retro_capture_env ./install.sh --core --config-only --theme forest --dry-run
-retro_capture_env ./install.sh --core --config-only --theme forest
-cp -L -- "$retro_source_data/konsole/RetroTerminal.profile" "$retro_capture/data/konsole/"
-cp -L -- "$retro_source_data/konsole/RetroTerminal.colorscheme" "$retro_capture/data/konsole/"
-cp -a -- themes/retro-forest "$retro_capture/theme"
-ln -sfn -- "$retro_capture/theme" "$retro_capture/config/retro-terminal/current"
-```
+- Instalación con HOME y rutas XDG temporales, sin paquetes ni cambios de shell de login. Se ejecutó primero el dry-run y después la instalación de configuración con Konsole y Forest.
+- Solo se copiaron el perfil visual y su colorscheme. No se copiaron historial, credenciales, configuraciones de proyectos ni preferencias privadas. El prompt temporal utiliza las etiquetas de demostración `demo` y `retro-demo`.
+- Fastfetch ejecutó únicamente OS, Kernel, Shell, Terminal, CPU, GPU, Memory y Colors. Se omitieron usuario, hostname, IP, red y discos personales. `retro-info` muestra el estado de la instalación aislada.
+- Workspace ejecutó comandos reales sobre un proyecto Git temporal: estado y último commit, árbol de `src/tests/docs`, monitor limitado a ese repositorio y dos pruebas unitarias reales aprobadas. Su salida resumida omite únicamente el separador horizontal de unittest. El monitor no enumera procesos ni archivos personales.
+- Se creó un escritorio virtual temporal y se movió únicamente la ventana de demostración. Se comprobó que era la única ventana normal de ese escritorio. Ninguna ventana personal se cerró ni se trasladó.
+- Spectacle capturó el escritorio X11 compuesto. ImageMagick recortó el mismo rectángulo en todas las tomas y retiró metadatos; no escaló, recoloreó, ocultó texto ni añadió márgenes. Cada PNG final fue inspeccionado visualmente para comprobar privacidad, wallpaper y legibilidad.
+- Se respetó el máximo de dos intentos por escena: Terminal 1, Control Center 2, Settings 1 y Workspace 2. La segunda toma de Control Center corrigió el reconocimiento del tema en el entorno temporal; la de Workspace mejoró el ajuste del texto a los paneles.
+- Al terminar se cerraron el servidor Tmux privado y la instancia propia de Konsole, se restauró el escritorio original y se eliminó el escritorio temporal. Se verificaron por SHA-256 los archivos personales de Konsole y kdeglobals: permanecieron sin cambios.
 
-Revisa las copias del perfil antes de abrirlas: deben apuntar a Fish y al colorscheme RetroTerminal, sin directorios personales, variables sensibles ni comandos de proyectos reales. No cambies Opacity=0.9 ni la fuente. Si tu fuente depende de `General/fixed` en kdeglobals, copia únicamente esa opción visual al kdeglobals temporal; no copies el archivo completo ni estados de sesión.
+No se ejecutó el automatizador anterior `docs/capture-desktop.py`: únicamente se reutilizó su función de creación del proyecto de demostración. No se añadió otro automatizador al repositorio.
 
-Prepara los datos y la identidad ficticia reutilizando solo la función de creación del proyecto existente. `runpy.run_path` no ejecuta el capturador porque no usa el nombre `__main__`:
+## Activos anteriores y límites
 
-```bash
-retro_capture_env python3 - "$PWD/docs/capture-desktop.py" "$retro_capture" <<'PY'
-import os, re, runpy, sys
-from pathlib import Path
-base = Path(sys.argv[2])
-helpers = runpy.run_path(sys.argv[1])
-env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull,
-       'GIT_CONFIG_SYSTEM': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
-helpers['make_project'](base / 'home/retro-demo', env)
-for path in (base / 'theme').glob('starship*.toml'):
-    section = ''
-    lines = path.read_text().splitlines()
-    for index, line in enumerate(lines):
-        if line.startswith('['):
-            section = line
-        if line.startswith('format = ') and section in ('[username]', '[hostname]'):
-            label = 'demo' if section == '[username]' else 'retro-demo'
-            lines[index] = re.sub(r'\$user(?:name)?|\$hostname', label, line)
-    path.write_text('\n'.join(lines) + '\n')
-PY
-retro_capture_env konsole --separate --profile RetroTerminal \
-    --workdir "$retro_capture/home/retro-demo" \
-    --qwindowgeometry 1278x661 -e fish --private
-```
+Se conservan sin modificar las cuatro capturas de paletas (`terminal-dark.png`, `terminal-amber.png`, `terminal-forest.png`, `terminal-midnight.png`), los GIF `experience-core.gif` y `experience-orbit.gif`, los menús técnicos de Kitty y la galería. Las fotografías anteriores `terminal-demo.png` y `workspace.png` con fondo neutro siguen como registro histórico; la presentación principal usa las nuevas tomas con wallpaper real.
 
-No ejecutes `docs/capture-desktop.py` completo para estas tres vistas: su método anterior crea un fondo neutro que ya no se acepta para la presentación principal. No se amplió ese automatizador ni se modificó código funcional en esta revisión.
+`benchmark.png` y `benchmark.txt` conservan su medición anterior; **no se repitieron benchmarks**. No se modificaron VERSION, código funcional, configuraciones ni workflows.
 
-### Escritorio y encuadre
+Estas imágenes documentan las cuatro escenas y el título visible de Workspace en esta sesión Debian KDE/X11. No acreditan el conjunto de operaciones gráficas de Workspace, Wayland, compatibilidad completa con CachyOS ni audición real. Esas verificaciones conservan sus límites y pendientes. No se esperó CI ni se hizo merge.
 
-1. En la vista general de KDE, crea o elige un escritorio virtual vacío con el mismo wallpaper. No cierres aplicaciones personales. Anota el escritorio original para volver después.
-2. Mueve **solo la ventana de demostración** a ese escritorio. Restáurala si aparece maximizada y céntrala. Conserva aproximadamente 1278 × 661 px y deja 70–100 px de wallpaper alrededor. No cambies el wallpaper, el compositor ni preferencias globales.
-3. Comprueba que se ve el wallpaper real a través del fondo de Konsole. La transparencia procede del perfil, no de un montaje. No muestres otras aplicaciones detrás.
-4. Revisa toda la región exterior: sin archivos del escritorio, notificaciones, paneles con información personal, otras ventanas ni cursor sobre texto. Si aparece algo, cancela la selección y espera; no edites esos datos después para ocultarlos.
+## Validación de la entrega
 
-### Las tres escenas
-
-En la ventana aislada de Fish, para la principal:
-
-```fish
-clear
-git status --short --branch
-eza --tree --level=2 --icons=never --git-ignore
-python3 -m unittest discover -s tests -v
-git diff --stat
-```
-
-Para Control Center, ejecuta `clear; retro`. Espera a ver el título, `8/8`, las ocho categorías y la última opción de respaldos. Captura solo cuando el menú esté completo y estable; Esc vuelve a la shell.
-
-Para Workspace:
-
-```fish
-retro-workspace create demo --path "$PWD"
-retro-workspace edit demo --layout terminal 4
-retro-workspace edit demo --panel-name terminal 1 Git
-retro-workspace edit demo --panel-name terminal 2 Files
-retro-workspace edit demo --panel-name terminal 3 Monitor
-retro-workspace edit demo --panel-name terminal 4 Work
-retro-workspace open demo
-```
-
-Usa Ctrl+B y las flechas para cambiar de panel. Ejecuta en el orden visual:
-
-| Panel | Comando real sobre datos temporales |
-| --- | --- |
-| Superior izquierdo | `git status --short --branch; git log -1 --oneline` |
-| Superior derecho | `eza --tree --level=2 --icons=never --git-ignore` |
-| Inferior izquierdo | `python3 tools/monitor.py` |
-| Inferior derecho | `python3 -m unittest discover -s tests -v; git diff --stat` |
-
-Espera a que se vean los cuatro nombres y sus salidas. El monitor consulta únicamente el repositorio temporal; no enumera procesos personales.
-
-### Fotografiar con Spectacle
-
-1. Abre Spectacle desde KDE y elige **Región rectangular**. También puedes iniciarlo desde KRunner, sin escribir el comando dentro de la escena:
-
-   ```bash
-   spectacle --new-instance --region --background --nonotify --output /tmp/konsole-terminal-desktop.png
-   ```
-
-2. Selecciona la ventana completa, con decoraciones y el margen de wallpaper. Excluye paneles y notificaciones. No elijas «ventana activa»: puede omitir el wallpaper exterior o guardar transparencia sin el fondo real.
-3. Repite con el mismo encuadre para `konsole-control-center-desktop.png` y `konsole-workspace-desktop.png`, cambiando el nombre de salida en Spectacle. No añadas cursor ni anotaciones.
-4. Revisa cada PNG al 100 % y a ancho de README: prompt sin identidad personal, ningún archivo o aviso privado, fuente legible y wallpaper apropiado. Revisa metadatos antes de publicarlo. Si algo falla, repite manualmente la toma; no reconstruyas ni recolorees la terminal.
-5. Tras la revisión, guarda los tres archivos en `assets/screenshots/`. El `.gitignore` excluye imágenes nuevas: añade solo los PNG revisados con `git add -f` y actualiza ambos README a la vez. No sobrescribas las capturas técnicas ni los GIF.
-6. Al terminar, detén el monitor con Ctrl+C, desconecta de Tmux con Ctrl+B y D, y ejecuta `retro-workspace stop demo` en la shell temporal. Cierra únicamente la ventana de demostración, vuelve al escritorio original y elimina el escritorio temporal. Conserva los PNG revisados antes de limpiar el directorio temporal.
-
-## Evidencia técnica conservada
-
-| Archivo | Alcance |
-| --- | --- |
-| [control-center.png](../assets/screenshots/control-center.png), [settings.png](../assets/screenshots/settings.png), [theme-selector.png](../assets/screenshots/theme-selector.png) | Menús opacos de Kitty/X11, con márgenes recortados y contenido comprobado |
-| [terminal-dark.png](../assets/screenshots/terminal-dark.png), [terminal-amber.png](../assets/screenshots/terminal-amber.png), [terminal-forest.png](../assets/screenshots/terminal-forest.png), [terminal-midnight.png](../assets/screenshots/terminal-midnight.png) | Paletas técnicas existentes; Forest aparece una vez por README |
-| [experience.png](../assets/screenshots/experience.png) | Galería técnica de Kitty |
-| [experience-core.gif](../assets/screenshots/experience-core.gif), [experience-orbit.gif](../assets/screenshots/experience-orbit.gif) | Grabaciones anteriores con 12 vistas distintas de cada figura; conservadas sin cambios |
-| [benchmark.png](../assets/screenshots/benchmark.png), [benchmark.txt](../assets/screenshots/benchmark.txt) | Medición anterior, sin nuevas ejecuciones ni cambios de valores |
-
-Las fotografías anteriores [terminal-demo.png](../assets/screenshots/terminal-demo.png) y [workspace.png](../assets/screenshots/workspace.png) permanecen como registro de la revisión con fondo neutro; ya no se presentan en los README como estética del escritorio habitual. No se alteraron sus píxeles para sustituir el fondo.
-
-Se conservan las referencias de rendimiento y sus limitaciones. No se repitieron benchmarks ni la suite funcional. La nueva revisión no valida Wayland, CachyOS, audio audible ni el conjunto de operaciones gráficas de Workspace. La futura incorporación de las tres capturas exige inspección visual real; no basta con que exista un PNG.
+Sintaxis Bash/Fish/Python, generación de temas con `--check`, referencias locales de ambos README y geometría/metadatos de los PNG comprobados. ShellCheck no está disponible. Se completó un ciclo de instalación, reinstalación y desinstalación con XDG temporal. El dry-run no cambió configuración ni estado gestionado; la detección de fuente mediante Fontconfig creó su caché en el XDG_CACHE_HOME temporal vacío. No se modificó código para abordar ese efecto en esta entrega documental.

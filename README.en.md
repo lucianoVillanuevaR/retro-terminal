@@ -14,9 +14,18 @@ The program version is defined in [VERSION](VERSION). The RC is a **prerelease**
 
 ## Preview
 
-![Eight Control Center categories in a technical Kitty capture](assets/screenshots/control-center.png)
+<table>
+<tr>
+<td width="50%" align="center"><strong>Terminal · fastfetch + retro-info</strong><br><a href="assets/screenshots/konsole-terminal-desktop.png"><img src="assets/screenshots/konsole-terminal-desktop.png" alt="Terminal · fastfetch + retro-info — Konsole, Forest, KDE/X11" width="100%"></a></td>
+<td width="50%" align="center"><strong>Control Center</strong><br><a href="assets/screenshots/konsole-control-center-desktop.png"><img src="assets/screenshots/konsole-control-center-desktop.png" alt="Control Center — Konsole, Forest, KDE/X11" width="100%"></a></td>
+</tr>
+<tr>
+<td width="50%" align="center"><strong>Retro Settings</strong><br><a href="assets/screenshots/konsole-settings-desktop.png"><img src="assets/screenshots/konsole-settings-desktop.png" alt="Retro Settings — Konsole, Forest, KDE/X11" width="100%"></a></td>
+<td width="50%" align="center"><strong>Workspace · Git / Files / Monitor / Tests</strong><br><a href="assets/screenshots/konsole-workspace-desktop.png"><img src="assets/screenshots/konsole-workspace-desktop.png" alt="Workspace · Git / Files / Monitor / Tests — Konsole, Forest, KDE/X11" width="100%"></a></td>
+</tr>
+</table>
 
-Real technical Kitty/X11 view, retained for readability. The [screenshot guide](docs/screenshots.md) distinguishes this evidence from Konsole views with the usual KDE wallpaper and explains how to obtain them with Spectacle.
+Real Konsole captures on Debian 13/KDE/X11, with the existing black hole wallpaper, RetroTerminal profile, Forest and original 0.9 opacity. The inherited monospace font is enlarged to 16 pt in the isolated session. Click any image for full size. [Capture details](docs/screenshots.md).
 
 <details>
 <summary>Menus: Settings and themes (Kitty)</summary>
@@ -29,8 +38,7 @@ Opaque technical captures, with margins cropped for readability.
 
 </details>
 
-<details>
-<summary>Retro Experience: gallery and real animations</summary>
+### Retro Experience
 
 ![Retro Experience gallery in Kitty](assets/screenshots/experience.png)
 
@@ -38,9 +46,7 @@ Opaque technical captures, with margins cropped for readability.
 
 ![Earlier technical Orbit recording in Konsole](assets/screenshots/experience-orbit.gif)
 
-Technical recordings retained without new captures or background changes. Previews do not enable startup effects or sound.
-
-</details>
+Existing technical recordings retained without changing their frames. Previews do not enable startup effects or sound.
 
 ## Key features
 
@@ -137,7 +143,7 @@ These are results from that machine, **not guarantees or new RC measurements**. 
 | --- | --- |
 | Debian 13 / Arch Linux | CI for syntax, installation, migrations, recovery and isolated Tmux |
 | Debian KDE/X11 / CachyOS XFCE/X11 | Historical graphical checks in 0.9/0.10; full current validation pending |
-| Konsole | Smart validated by the user; Workspace titles tested with simulated DBus, graphical review pending |
+| Konsole | Smart validated by the user; four-pane Workspace and its title photographed on Debian KDE/X11; other graphical operations pending |
 | Kitty | Current RC captures on Debian 13/KDE/X11; prompt, menus, four palettes, Workspace and Experience reviewed |
 | XFCE Terminal | Existing configuration and tests; historical graphical scope in the matrix |
 | Alacritty / Ghostty / WezTerm / VS Code | Configuration and automated tests; current graphical inspection pending |
