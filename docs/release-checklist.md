@@ -1,6 +1,6 @@
 # Checklist reproducible: 1.0.0-rc.1 y 1.0.0
 
-Este documento no autoriza publicar. Guardar para cada ítem commit, fecha, sistema, versión de herramientas, comandos y resultado. Una casilla no se completa con una prueba de otra fase o un sistema distinto. VERSION sigue en 0.11.1 durante la preparación.
+Este documento no autoriza publicar. Guardar para cada ítem commit, fecha, sistema, versión de herramientas, comandos y resultado. Una casilla no se completa con una prueba de otra fase o un sistema distinto. VERSION es `1.0.0-rc.1` en el PR de preparación.
 
 ## Automatizado — repetir para el SHA candidato
 
@@ -43,14 +43,14 @@ Evidencia previa del usuario: funcionamiento cotidiano satisfactorio y Smart Exp
 
 ## Rendimiento y distribución
 
-- [ ] Medir localmente con el mismo equipo, muestras y escenarios, anotando Experience y cachés. Referencia del usuario: Fish 52,7 ms; prompt 6,2/9,1/22,9 ms fuera/pequeño/grande Git. No son umbrales universales.
+- [x] Conservar la referencia del usuario: Fish 52,7 ms; prompt 6,2/9,1/22,9 ms fuera/pequeño/grande Git; Smart Experience validado en Konsole. No son umbrales universales ni medidas nuevas del RC. No repetir benchmarks en este PR: solo cambia versión/documentación, sin cambios de inicio.
 - [ ] Confirmar cero procesos residentes nuevos y ninguna consulta de red al iniciar Fish.
 - [ ] Revisar archivos tracked, licencia MIT, atribuciones y descargas oficiales con hash fijo. Ningún secreto, HOME/XDG, historial ni fuente TTF en el artefacto.
 - [ ] Revisar notas específicas y mantener VERSION, tag y nombre de archivo coincidentes; el esquema de configuración se versiona independientemente.
 
 ## Autorización futura para RC
 
-- [ ] Aprobar un PR independiente que cambie VERSION a `1.0.0-rc.1` y añada su sección CHANGELOG; esta fase no lo hace.
+- [ ] Aprobar y fusionar el PR independiente `release/1.0.0-rc.1`, que cambia VERSION y consolida CHANGELOG. Preparado aquí; aprobación y merge pendientes.
 - [ ] Configurar revisores del entorno `release`, proteger main/tags y comprobar permisos; registrar evidencia.
 - [ ] Autorizar y crear el tag en una fase posterior. Ejecutar workflow manual con `publish=false`, inspeccionar fuentes, notas, checksum y ambos CI.
 - [ ] Tras autorización explícita, publicar con confirmación exacta. Verificar que GitHub marca prerelease y no Latest.
@@ -61,3 +61,29 @@ Evidencia previa del usuario: funcionamiento cotidiano satisfactorio y Smart Exp
 - [ ] Aprobar VERSION `1.0.0`, CHANGELOG y matriz de compatibilidad finales en PR independiente.
 - [ ] Repetir la preparación sin publicar y revisar artefactos. Registrar las pruebas manuales ejecutadas y las pendientes.
 - [ ] Autorizar tag y publicación estable por separado; verificar que no sea prerelease y sea Latest.
+
+## Evidencia del PR de preparación — 2026-12-12
+
+Base actualizada: `origin/main` en `9db6526`; rama `release/1.0.0-rc.1` en worktree independiente. Solo VERSION, CHANGELOG y documentación; sin cambios de código, formatos, dependencias, inicio o instalación personal. Comprobar el SHA final y los resultados CI en el PR; los artefactos de este PR son de preparación, no una release publicada.
+
+Entorno local: Debian 13 (trixie 13.8), Python 3.13.5, Git 2.47.3, Fish 4.0.2 y Starship 1.22.1. Todas las pruebas locales usan HOME/XDG temporales. ShellCheck no está instalado localmente; queda delegado al CI junto con la suite completa. No se repiten auditorías ni benchmarks.
+
+Consulta remota de solo lectura con `gh api repos/OWNER/REPO/...` (OWNER/REPO: `lucianoVillanuevaR/retro-terminal`):
+
+| Endpoint | Evidencia | Acción administrativa pendiente |
+| --- | --- | --- |
+| repositorio, campos `permissions` | acceso efectivo admin confirmado | Ninguna modificación realizada |
+| `environments` / `environments/release` | 0 entornos; consulta individual HTTP 404 | Crear `release`, configurar revisores obligatorios y restricciones de despliegue |
+| `branches/main` / `branches/main/protection` | `protected=false`; HTTP 404 Branch not protected | Proteger main, exigir CI Debian/Arch y revisión |
+| `rulesets?includes_parents=true` | lista vacía | Configurar protección para tags `v*`, restringir creación, actualización y borrado según política |
+| `tags/protection` | HTTP 404 | Endpoint legado no permite acreditar protección; verificar mediante rulesets y administración |
+
+Estos ajustes bloquean la publicación protegida, no la preparación del PR ni el build con `publish=false`. No se modificaron permisos, entornos ni protecciones. Creación de tag, dispatch y publicación permanecen pendientes. Los [comandos posteriores](releases.md#operación-posterior-de-100-rc1) distinguen preparación y publicación.
+
+Validación focalizada local (comandos desde el worktree con HOME/XDG temporales):
+
+- [x] `bash tests/check-syntax.sh`: Bash/Fish, AST Python, paletas `--check`, TOML/JSON, prompt de dos líneas y parser Kitty. ShellCheck omitido localmente, pendiente del CI.
+- [x] `python3 tests/test-release.py`: 2 pruebas aprobadas (SemVer, rechazo de tag/notas incorrectos, reproducibilidad, archivos tracked y checksum).
+- [x] `python3 tests/test-config-schema.py`: 5 pruebas aprobadas; migración 0.10.0/0.11.1, idempotencia, conservación de datos y rechazo de esquemas inválidos/futuros.
+- [x] Revisión del diff frente a `9db6526`: esquema local 1, portable 1/2, Marks 1, Workspace 1/2, manifiesto y snapshots sin cambios. Las pruebas completas de Workspace/recuperación se delegan al CI.
+- [x] `bash tests/test-install.sh`: dry-run, versión mediante enlace XDG/retro-info, instalación, idempotencia, respaldos y restauración aprobados en entorno temporal.

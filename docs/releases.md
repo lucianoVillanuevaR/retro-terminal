@@ -1,6 +1,6 @@
 # Versionado y publicación
 
-`VERSION` es la fuente de verdad del programa; `retro-info` la lee mediante el enlace XDG. No se cambia a 1.0.0 en esta fase. El badge remite a ese archivo para evitar otra versión numérica mantenida a mano. Las menciones históricas de documentación y CHANGELOG no son otra fuente de versión.
+`VERSION` es la fuente de verdad del programa; `retro-info` la lee mediante el enlace XDG. Este PR prepara `1.0.0-rc.1`; el tag y la publicación quedan para una fase posterior. El badge remite a ese archivo para evitar otra versión numérica mantenida a mano. Las menciones históricas de documentación y CHANGELOG no son otra fuente de versión.
 
 ## Política
 
@@ -39,3 +39,48 @@ No sobrescribe releases existentes ni sube artefactos con `--clobber`; ante una 
 La ruta real de publicación y las protecciones del entorno no se han ejecutado aquí: requieren una fase independiente y autorización. Las pruebas locales/CI verifican reglas de versión, notas, reproducibilidad, checksums y exclusión de archivos personales sin crear tags.
 
 Referencias del workflow: [reutilización de workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows) y [gh release create](https://cli.github.com/manual/gh_release_create).
+
+## Operación posterior de 1.0.0-rc.1
+
+Estos comandos son instrucciones para una fase autorizada posterior; no se ejecutan en el PR de preparación. Primero fusionar el PR con ambos CI aprobados, resolver los requisitos administrativos de la checklist y seleccionar el SHA de merge revisado. Usar un clon de operaciones independiente de la instalación personal. No etiquetar el SHA de la rama antes del merge ni asumir que el HEAD futuro de main es el candidato.
+
+```bash
+# En un clon de operaciones limpio, después del merge y su autorización:
+set -euo pipefail
+REPO=lucianoVillanuevaR/retro-terminal
+PR=$(gh pr list --repo "$REPO" --state merged --head release/1.0.0-rc.1 --json number --jq '.[0].number')
+test -n "$PR" && test "$PR" != null
+RC_COMMIT=$(gh pr view "$PR" --repo "$REPO" --json mergeCommit --jq .mergeCommit.oid)
+test -n "$RC_COMMIT" && test "$RC_COMMIT" != null
+test -z "$(git status --porcelain)"
+git fetch origin main
+git merge-base --is-ancestor "$RC_COMMIT" origin/main
+test "$(git show "$RC_COMMIT:VERSION")" = 1.0.0-rc.1
+# Revisar este SHA y los checks antes de continuar:
+gh pr checks "$PR" --repo "$REPO"
+git show --stat "$RC_COMMIT"
+git tag -a v1.0.0-rc.1 "$RC_COMMIT" -m 'Retro Terminal 1.0.0-rc.1'
+git push origin refs/tags/v1.0.0-rc.1
+gh workflow run release.yml --repo "$REPO" --ref main \
+  -f tag=v1.0.0-rc.1 -f publish=false
+```
+
+El SHA de merge puede diferir del SHA del PR; el workflow repite la suite sobre el commit etiquetado. Identificar la ejecución recién creada en `gh run list --repo "$REPO" --workflow release.yml --event workflow_dispatch --limit 5` y usar su ID en lugar de `RUN_ID`:
+
+```bash
+gh run watch RUN_ID --repo "$REPO" --exit-status
+# DESTINO debe ser un directorio nuevo elegido para esta descarga.
+gh run download RUN_ID --repo "$REPO" --name release-candidate-files --dir "$DESTINO"
+(cd "$DESTINO" && sha256sum --check SHA256SUMS)
+tar -tzf "$DESTINO/retro-terminal-1.0.0-rc.1.tar.gz"
+cat "$DESTINO/release-notes.md"
+```
+
+Tras revisar artefactos, validaciones pendientes y obtener autorización explícita de publicación en otra fase:
+
+```bash
+gh workflow run release.yml --repo "$REPO" --ref main \
+  -f tag=v1.0.0-rc.1 -f publish=true -f confirmation='publish v1.0.0-rc.1'
+```
+
+Aprobar el entorno `release` solo después de los tests. Verificar posteriormente `gh release view v1.0.0-rc.1 --repo "$REPO" --json tagName,isPrerelease,assets,url` y que no sea Latest en GitHub. No mover el tag ni sobrescribir artefactos.
