@@ -1,0 +1,12 @@
+Memoria: wait4 mide el RSS máximo del proceso lanzado (Fish, Starship, zoxide o fzf); no suma hijos.
+Inicio Fish interactivo: mediana 55.5 ms; mín 54.4; máx 64.9; p95 64.9; RSS máx mediana 17684 KiB
+Starship init: mediana 5.6 ms; mín 5.2; máx 6.2; p95 6.2; RSS máx mediana 11464 KiB
+zoxide init: mediana 4.0 ms; mín 3.7; máx 4.2; p95 4.2; RSS máx mediana 11464 KiB
+fzf init: mediana 7.2 ms; mín 5.4; máx 7.5; p95 7.5; RSS máx mediana 11464 KiB
+Prompt fuera de Git: mediana 7.0 ms; mín 6.6; máx 7.1; p95 7.1; RSS máx mediana 11464 KiB
+Prompt Git pequeño: mediana 10.4 ms; mín 10.0; máx 10.6; p95 10.6; RSS máx mediana 11428 KiB
+Prompt Git grande (1200 archivos): mediana 24.4 ms; mín 22.5; máx 27.6; p95 27.6; RSS máx mediana 11432 KiB
+Prompt SSH simulado: mediana 9.3 ms; mín 8.9; máx 9.8; p95 9.8; RSS máx mediana 11440 KiB
+Inicio Experience desactivado: mediana 55.8 ms; mín 55.6; máx 56.4; p95 56.4; RSS máx mediana 17708 KiB
+Inicio Experience activado: mediana 1588.9 ms; mín 1583.7; máx 1592.4; p95 1592.4; RSS máx mediana 17720 KiB
+Cuello de botella medido: Inicio Fish interactivo (55.5 ms de mediana).

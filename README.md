@@ -14,17 +14,28 @@ La versión del programa se define en [VERSION](VERSION). El RC es una **prerele
 
 ## Vista previa
 
-![Menú histórico de Retro Palette en una ventana Kitty sobre X11](assets/screenshots/retro-palette-x11.png)
+![Terminal principal con el tema Forest y prompt de dos líneas](assets/screenshots/terminal-forest.png)
 
-Captura real existente de Retro Palette en Kitty/X11, anterior al Control Center actual. Ilustra la identidad visual; no acredita el aspecto del RC ni validación en Wayland o CachyOS.
+Ventanas reales de Kitty en Debian 13, KDE Plasma/X11, con HOME/XDG temporales e identidades de demostración. [Método y límites de las capturas](docs/screenshots.md).
 
-### Galería
-
-| Vista real disponible | Contexto |
+| Control Center | Retro Settings |
 | --- | --- |
-| [Retro Palette en X11](assets/screenshots/retro-palette-x11.png) | Menú histórico; captura conservada sin modificaciones |
+| ![Ocho categorías del Control Center](assets/screenshots/control-center.png) | ![Menú de Retro Settings](assets/screenshots/settings.png) |
 
-La galería crecerá con capturas reales revisadas. La [guía de capturas](docs/screenshots.md) define las vistas pendientes, nombres y condiciones de reproducción; solo se añadirán imágenes cuando existan.
+| Selector de temas | Workspace: cuatro paneles Fish |
+| --- | --- |
+| ![Selector de paletas](assets/screenshots/theme-selector.png) | ![Workspace aislado con cuatro paneles](assets/screenshots/workspace.png) |
+
+<details>
+<summary>Retro Experience: galería y animación real (GIF)</summary>
+
+![Galería de Retro Experience](assets/screenshots/experience.png)
+
+![Animación Core capturada en una ventana real](assets/screenshots/experience-core.gif)
+
+[Ver Retro Orbit](assets/screenshots/experience-orbit.png). Las previsualizaciones no activan efectos ni sonido al iniciar.
+
+</details>
 
 ## Características principales
 
@@ -93,12 +104,12 @@ Para desinstalar desde Bash, revisa `./install.sh --dry-run --uninstall` y ejecu
 
 ## Temas disponibles
 
-| Tema | Identidad | Selección |
+| Tema | Vista real | Selección |
 | --- | --- | --- |
-| Dark | Gris oscuro y tonos cálidos | `retro-theme dark` |
-| Amber | Ámbar sobre fondo oscuro | `retro-theme amber` |
-| Forest | Verde suave y fondo bosque | `retro-theme forest` |
-| Midnight | Azul nocturno | `retro-theme midnight` |
+| Dark | ![Dark](assets/screenshots/terminal-dark.png) | `retro-theme dark` |
+| Amber | ![Amber](assets/screenshots/terminal-amber.png) | `retro-theme amber` |
+| Forest | ![Forest](assets/screenshots/terminal-forest.png) | `retro-theme forest` |
+| Midnight | ![Midnight](assets/screenshots/terminal-midnight.png) | `retro-theme midnight` |
 
 Previsualiza con `retro-theme preview forest`. Las paletas oficiales viven en `themes/retro-*/palette.toml`; los temas personales se generan desde su propia paleta y validan contraste antes de guardar.
 
@@ -113,7 +124,7 @@ Referencia comunicada por el usuario en Debian 13, durante la etapa 0.11.1:
 | Prompt en Git pequeño | 9,1 ms |
 | Prompt en Git grande | 22,9 ms |
 
-Son resultados de ese equipo, **no garantías ni mediciones nuevas del RC**. La carga, las cachés y el repositorio afectan los tiempos. No se dispone del protocolo completo de esa referencia; no se mezcla con la [comparación reproducible de cinco muestras](docs/performance-0.11.1.md), que documenta otras cifras, herramientas y escenarios. El tiempo estético de la animación no representa el coste del núcleo. Esta actualización visual no repite benchmarks.
+Son resultados de ese equipo, **no garantías ni mediciones nuevas del RC**. La carga, las cachés y el repositorio afectan los tiempos. No se dispone del protocolo completo de esa referencia; no se mezcla con la [comparación reproducible de cinco muestras](docs/performance-0.11.1.md), que documenta otras cifras, herramientas y escenarios. El tiempo estético de la animación no representa el coste del núcleo. La captura de [Retro Benchmark](assets/screenshots/benchmark.png) incluye otra medición local real de cinco muestras, registrada por separado en [benchmark.txt](assets/screenshots/benchmark.txt). No es una comparación entre versiones; se omite la salida de módulos que identifica al usuario o equipo.
 
 ## Compatibilidad
 
@@ -122,7 +133,8 @@ Son resultados de ese equipo, **no garantías ni mediciones nuevas del RC**. La 
 | Debian 13 / Arch Linux | CI de sintaxis, instalación, migraciones, recuperación y Tmux aislado |
 | Debian KDE/X11 / CachyOS XFCE/X11 | Comprobaciones gráficas históricas en 0.9/0.10; validación actual completa pendiente |
 | Konsole | Smart validado por el usuario; títulos Workspace con DBus simulado, revisión gráfica pendiente |
-| Kitty / XFCE Terminal | Configuración y pruebas existentes; alcance gráfico histórico en la matriz |
+| Kitty | Capturas actuales del RC en Debian 13/KDE/X11; revisión de prompt, menús, cuatro paletas, Workspace y Experience |
+| XFCE Terminal | Configuración y pruebas existentes; alcance gráfico histórico en la matriz |
 | Alacritty / Ghostty / WezTerm / VS Code | Configuración y pruebas automatizadas; inspección gráfica actual pendiente |
 | Wayland | Sesión gráfica real pendiente |
 
@@ -150,9 +162,9 @@ Resumen del estado existente y de la [checklist de lanzamiento](docs/release-che
 - [x] Validación de estado, respaldos, recuperación y esquema de preferencias independiente.
 - [x] Primera prerelease [1.0.0-rc.1](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) publicada.
 - [ ] Completar y registrar verificaciones manuales pendientes, incluidas CachyOS, Wayland y gráficos de Workspace.
-- [ ] Ampliar la galería con capturas reales revisadas.
+- [x] Galería de capturas reales del RC en Kitty/KDE/X11.
 - [ ] Resolver o documentar hallazgos del RC y completar la checklist para 1.0.0 estable.
 
 ## Licencia
 
-[MIT](LICENSE). Banner original incluido bajo la licencia del proyecto. La captura existente mantiene su contexto histórico. Consulta [distribución y atribuciones](docs/distribution.md) para dependencias y fuentes; sus binarios no se incluyen en el tarball.
+[MIT](LICENSE). Banner original incluido bajo la licencia del proyecto. Las capturas proceden de ventanas reales de demostración. Consulta [distribución y atribuciones](docs/distribution.md) para dependencias y fuentes; sus binarios no se incluyen en el tarball.

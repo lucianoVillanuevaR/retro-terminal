@@ -14,17 +14,28 @@ The program version is defined in [VERSION](VERSION). The RC is a **prerelease**
 
 ## Preview
 
-![Historical Retro Palette menu in a Kitty window on X11](assets/screenshots/retro-palette-x11.png)
+![Main terminal with Forest colors and the two-line prompt](assets/screenshots/terminal-forest.png)
 
-Existing real screenshot of Retro Palette in Kitty/X11, predating the current Control Center. It illustrates the visual identity; it does not establish the RC's appearance or validation on Wayland or CachyOS.
+Real Kitty windows on Debian 13, KDE Plasma/X11, with temporary HOME/XDG directories and demo identities. [Capture method and limits](docs/screenshots.md).
 
-### Gallery
-
-| Available real view | Context |
+| Control Center | Retro Settings |
 | --- | --- |
-| [Retro Palette on X11](assets/screenshots/retro-palette-x11.png) | Historical menu; existing screenshot kept unchanged |
+| ![Eight Control Center categories](assets/screenshots/control-center.png) | ![Retro Settings menu](assets/screenshots/settings.png) |
 
-The gallery will grow with reviewed real screenshots. The [screenshot guide](docs/screenshots.md) defines missing views, filenames and reproduction conditions; images will only be added once they exist.
+| Theme selector | Workspace: four Fish panes |
+| --- | --- |
+| ![Palette selector](assets/screenshots/theme-selector.png) | ![Isolated four-pane Workspace](assets/screenshots/workspace.png) |
+
+<details>
+<summary>Retro Experience: gallery and real animation (GIF)</summary>
+
+![Retro Experience gallery](assets/screenshots/experience.png)
+
+![Core animation captured in a real window](assets/screenshots/experience-core.gif)
+
+[View Retro Orbit](assets/screenshots/experience-orbit.png). Previews do not enable startup effects or sound.
+
+</details>
 
 ## Key features
 
@@ -93,12 +104,12 @@ To uninstall from Bash, review `./install.sh --dry-run --uninstall` and run `./i
 
 ## Available themes
 
-| Theme | Identity | Selection |
+| Theme | Real view | Selection |
 | --- | --- | --- |
-| Dark | Dark gray and warm tones | `retro-theme dark` |
-| Amber | Amber on a dark background | `retro-theme amber` |
-| Forest | Soft green and forest background | `retro-theme forest` |
-| Midnight | Midnight blue | `retro-theme midnight` |
+| Dark | ![Dark](assets/screenshots/terminal-dark.png) | `retro-theme dark` |
+| Amber | ![Amber](assets/screenshots/terminal-amber.png) | `retro-theme amber` |
+| Forest | ![Forest](assets/screenshots/terminal-forest.png) | `retro-theme forest` |
+| Midnight | ![Midnight](assets/screenshots/terminal-midnight.png) | `retro-theme midnight` |
 
 Preview with `retro-theme preview forest`. Official palettes live in `themes/retro-*/palette.toml`; personal themes are generated from their own palette and validate contrast before saving.
 
@@ -113,7 +124,7 @@ Reference reported by the user on Debian 13 during the 0.11.1 phase:
 | Prompt in a small Git repository | 9.1 ms |
 | Prompt in a large Git repository | 22.9 ms |
 
-These are results from that machine, **not guarantees or new RC measurements**. Load, caches and the repository affect timings. The full protocol for this reference is unavailable; it is kept separate from the [reproducible five-sample comparison](docs/performance-0.11.1.md), which documents different figures, tools and scenarios. The animation's aesthetic duration does not represent core overhead. This visual update does not repeat benchmarks.
+These are results from that machine, **not guarantees or new RC measurements**. Load, caches and the repository affect timings. The full protocol for this reference is unavailable; it is kept separate from the [reproducible five-sample comparison](docs/performance-0.11.1.md), which documents different figures, tools and scenarios. The animation's aesthetic duration does not represent core overhead. The [Retro Benchmark capture](assets/screenshots/benchmark.png) includes a separate real local five-sample run, recorded in [benchmark.txt](assets/screenshots/benchmark.txt). It is not a comparison between versions; module output identifying the user or host is omitted.
 
 ## Compatibility
 
@@ -122,7 +133,8 @@ These are results from that machine, **not guarantees or new RC measurements**. 
 | Debian 13 / Arch Linux | CI for syntax, installation, migrations, recovery and isolated Tmux |
 | Debian KDE/X11 / CachyOS XFCE/X11 | Historical graphical checks in 0.9/0.10; full current validation pending |
 | Konsole | Smart validated by the user; Workspace titles tested with simulated DBus, graphical review pending |
-| Kitty / XFCE Terminal | Existing configuration and tests; historical graphical scope in the matrix |
+| Kitty | Current RC captures on Debian 13/KDE/X11; prompt, menus, four palettes, Workspace and Experience reviewed |
+| XFCE Terminal | Existing configuration and tests; historical graphical scope in the matrix |
 | Alacritty / Ghostty / WezTerm / VS Code | Configuration and automated tests; current graphical inspection pending |
 | Wayland | Real graphical session pending |
 
@@ -152,9 +164,9 @@ Summary of the existing state and [release checklist](docs/release-checklist.md)
 - [x] State validation, backups, recovery and an independent preference schema.
 - [x] First prerelease [1.0.0-rc.1](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) published.
 - [ ] Complete and record pending manual checks, including CachyOS, Wayland and Workspace graphics.
-- [ ] Expand the gallery with reviewed real screenshots.
+- [x] Gallery of real RC screenshots in Kitty/KDE/X11.
 - [ ] Resolve or document RC findings and complete the checklist for stable 1.0.0.
 
 ## License
 
-[MIT](LICENSE). Original banner included under the project license. The existing screenshot retains its historical context. See [distribution and attributions](docs/distribution.md) for dependencies and fonts; their binaries are not included in the tarball.
+[MIT](LICENSE). Original banner included under the project license. Screenshots come from real demo windows. See [distribution and attributions](docs/distribution.md) for dependencies and fonts; their binaries are not included in the tarball.
