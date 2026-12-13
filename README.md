@@ -14,26 +14,39 @@ La versión del programa se define en [VERSION](VERSION). El RC es una **prerele
 
 ## Vista previa
 
-![Terminal principal con el tema Forest y prompt de dos líneas](assets/screenshots/terminal-forest.png)
+![Proyecto Git de demostración en Konsole con el perfil RetroTerminal](assets/screenshots/terminal-demo.png)
 
-Ventanas reales de Kitty en Debian 13, KDE Plasma/X11, con HOME/XDG temporales e identidades de demostración. [Método y límites de las capturas](docs/screenshots.md).
+Ventana real de Konsole en Debian 13, KDE Plasma/X11, con el perfil RetroTerminal reproducido en HOME/XDG temporales. Transparencia y prompt reales; archivos y comandos de un proyecto Git de demostración. [Método y límites](docs/screenshots.md).
 
-| Control Center | Retro Settings |
-| --- | --- |
-| ![Ocho categorías del Control Center](assets/screenshots/control-center.png) | ![Menú de Retro Settings](assets/screenshots/settings.png) |
+### Workspace
 
-| Selector de temas | Workspace: cuatro paneles Fish |
-| --- | --- |
-| ![Selector de paletas](assets/screenshots/theme-selector.png) | ![Workspace aislado con cuatro paneles](assets/screenshots/workspace.png) |
+![Workspace en Konsole: Git, archivos, monitor local y pruebas en cuatro paneles](assets/screenshots/workspace.png)
+
+Cuatro paneles reales sobre datos temporales: estado e historial Git, árbol de archivos, monitor del repositorio y terminal de trabajo con pruebas. Socket Tmux privado, sin procesos ni archivos personales.
 
 <details>
-<summary>Retro Experience: galería y animación real (GIF)</summary>
+<summary>Menús: Control Center, Settings y temas (Kitty)</summary>
 
-![Galería de Retro Experience](assets/screenshots/experience.png)
+Capturas técnicas opacas de Kitty, con márgenes recortados para facilitar la lectura.
 
-![Animación Core capturada en una ventana real](assets/screenshots/experience-core.gif)
+![Ocho categorías del Control Center](assets/screenshots/control-center.png)
 
-[Ver Retro Orbit](assets/screenshots/experience-orbit.png). Las previsualizaciones no activan efectos ni sonido al iniciar.
+![Menú de Retro Settings](assets/screenshots/settings.png)
+
+![Selector de cuatro paletas](assets/screenshots/theme-selector.png)
+
+</details>
+
+<details>
+<summary>Retro Experience: galería y animaciones reales</summary>
+
+![Galería de Retro Experience en Kitty](assets/screenshots/experience.png)
+
+![Animación Core capturada en Kitty](assets/screenshots/experience-core.gif)
+
+![Animación Orbit capturada en Konsole](assets/screenshots/experience-orbit.gif)
+
+Core conserva su captura técnica original. Orbit muestra movimiento real en Konsole; las previsualizaciones no activan efectos ni sonido al iniciar.
 
 </details>
 

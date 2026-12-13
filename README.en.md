@@ -14,26 +14,39 @@ The program version is defined in [VERSION](VERSION). The RC is a **prerelease**
 
 ## Preview
 
-![Main terminal with Forest colors and the two-line prompt](assets/screenshots/terminal-forest.png)
+![Demonstration Git project in Konsole with the RetroTerminal profile](assets/screenshots/terminal-demo.png)
 
-Real Kitty windows on Debian 13, KDE Plasma/X11, with temporary HOME/XDG directories and demo identities. [Capture method and limits](docs/screenshots.md).
+Real Konsole window on Debian 13, KDE Plasma/X11, with the RetroTerminal profile reproduced in temporary HOME/XDG directories. Actual transparency and prompt; files and commands from a demonstration Git project. [Method and limits](docs/screenshots.md).
 
-| Control Center | Retro Settings |
-| --- | --- |
-| ![Eight Control Center categories](assets/screenshots/control-center.png) | ![Retro Settings menu](assets/screenshots/settings.png) |
+### Workspace
 
-| Theme selector | Workspace: four Fish panes |
-| --- | --- |
-| ![Palette selector](assets/screenshots/theme-selector.png) | ![Isolated four-pane Workspace](assets/screenshots/workspace.png) |
+![Konsole Workspace: Git, files, a local monitor and tests in four panes](assets/screenshots/workspace.png)
+
+Four real panes using temporary data: Git status and history, a file tree, a repository monitor and a working terminal running tests. Private Tmux socket, without personal processes or files.
 
 <details>
-<summary>Retro Experience: gallery and real animation (GIF)</summary>
+<summary>Menus: Control Center, Settings and themes (Kitty)</summary>
 
-![Retro Experience gallery](assets/screenshots/experience.png)
+Opaque technical Kitty captures, with margins cropped for readability.
 
-![Core animation captured in a real window](assets/screenshots/experience-core.gif)
+![Eight Control Center categories](assets/screenshots/control-center.png)
 
-[View Retro Orbit](assets/screenshots/experience-orbit.png). Previews do not enable startup effects or sound.
+![Retro Settings menu](assets/screenshots/settings.png)
+
+![Four-palette selector](assets/screenshots/theme-selector.png)
+
+</details>
+
+<details>
+<summary>Retro Experience: gallery and real animations</summary>
+
+![Retro Experience gallery in Kitty](assets/screenshots/experience.png)
+
+![Core animation captured in Kitty](assets/screenshots/experience-core.gif)
+
+![Orbit animation captured in Konsole](assets/screenshots/experience-orbit.gif)
+
+Core retains its original technical capture. Orbit shows actual motion in Konsole; previews do not enable startup effects or sound.
 
 </details>
 
