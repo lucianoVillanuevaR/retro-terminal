@@ -14,22 +14,14 @@ La versión del programa se define en [VERSION](VERSION). El RC es una **prerele
 
 ## Vista previa
 
-![Proyecto Git de demostración en Konsole con el perfil RetroTerminal](assets/screenshots/terminal-demo.png)
+![Ocho categorías del Control Center en una captura técnica de Kitty](assets/screenshots/control-center.png)
 
-Ventana real de Konsole en Debian 13, KDE Plasma/X11, con el perfil RetroTerminal reproducido en HOME/XDG temporales. Transparencia y prompt reales; archivos y comandos de un proyecto Git de demostración. [Método y límites](docs/screenshots.md).
-
-### Workspace
-
-![Workspace en Konsole: Git, archivos, monitor local y pruebas en cuatro paneles](assets/screenshots/workspace.png)
-
-Cuatro paneles reales sobre datos temporales: estado e historial Git, árbol de archivos, monitor del repositorio y terminal de trabajo con pruebas. Socket Tmux privado, sin procesos ni archivos personales.
+Vista técnica real de Kitty/X11, conservada por su legibilidad. La [guía de capturas](docs/screenshots.md) distingue esta evidencia de las tomas de Konsole con el wallpaper habitual de KDE y explica cómo obtenerlas con Spectacle.
 
 <details>
-<summary>Menús: Control Center, Settings y temas (Kitty)</summary>
+<summary>Menús: Settings y temas (Kitty)</summary>
 
-Capturas técnicas opacas de Kitty, con márgenes recortados para facilitar la lectura.
-
-![Ocho categorías del Control Center](assets/screenshots/control-center.png)
+Capturas técnicas opacas, con márgenes recortados para facilitar la lectura.
 
 ![Menú de Retro Settings](assets/screenshots/settings.png)
 
@@ -44,9 +36,9 @@ Capturas técnicas opacas de Kitty, con márgenes recortados para facilitar la l
 
 ![Animación Core capturada en Kitty](assets/screenshots/experience-core.gif)
 
-![Animación Orbit capturada en Konsole](assets/screenshots/experience-orbit.gif)
+![Grabación técnica anterior de Orbit en Konsole](assets/screenshots/experience-orbit.gif)
 
-Core conserva su captura técnica original. Orbit muestra movimiento real en Konsole; las previsualizaciones no activan efectos ni sonido al iniciar.
+Grabaciones técnicas conservadas, sin nuevas capturas ni cambios de fondo. Las previsualizaciones no activan efectos ni sonido al iniciar.
 
 </details>
 
