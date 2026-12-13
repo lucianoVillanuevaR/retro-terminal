@@ -1,62 +1,160 @@
+![Retro Terminal: a modular Linux terminal environment with Fish and Starship](assets/retro-terminal-banner.svg)
+
 # Retro Terminal
 
-Retro Terminal is a modular Fish and Starship environment for Debian 13 and Arch Linux. The core works without a graphical emulator. Optional visual integrations cover Kitty, Konsole, Alacritty, Ghostty, WezTerm, and XFCE Terminal. Effects and sound are disabled by default.
+[Español](README.md) · [English](README.en.md)
 
-## Quick install
+A modular Linux terminal environment with Fish, a two-line Starship prompt and four retro palettes. An emulator-independent core, tools that run on demand and local XDG preferences.
+
+[![Release](https://img.shields.io/github/v/release/lucianoVillanuevaR/retro-terminal?include_prereleases&label=release&color=A9C487)](https://github.com/lucianoVillanuevaR/retro-terminal/releases) [![CI](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml) [![MIT](https://img.shields.io/badge/license-MIT-E2B86B)](LICENSE)
+
+[**1.0.0-rc.1 released**](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) · [User guide](docs/user-guide.md) · [Compatibility](docs/compatibility.md)
+
+The program version is defined in [VERSION](VERSION). The RC is a **prerelease**, ahead of the first stable version.
+
+## Preview
+
+![Historical Retro Palette menu in a Kitty window on X11](assets/screenshots/retro-palette-x11.png)
+
+Existing real screenshot of Retro Palette in Kitty/X11, predating the current Control Center. It illustrates the visual identity; it does not establish the RC's appearance or validation on Wayland or CachyOS.
+
+### Gallery
+
+| Available real view | Context |
+| --- | --- |
+| [Retro Palette on X11](assets/screenshots/retro-palette-x11.png) | Historical menu; existing screenshot kept unchanged |
+
+The gallery will grow with reviewed real screenshots. The [screenshot guide](docs/screenshots.md) defines missing views, filenames and reproduction conditions; images will only be added once they exist.
+
+## Key features
+
+- **Fish and Starship:** two-line prompt, automatic variant for narrow panes, native completions and abbreviation profiles.
+- **Control Center:** eight categories, fzf or a numeric menu, narrow windows and `NO_COLOR`. Enter/0 cancel without a selection; Esc goes back and Ctrl+C cancels.
+- **Themes:** four official palettes and personal themes; application colors are generated from `palette.toml`.
+- **Workspace:** Tmux on demand with a private socket; 1/2/4-pane layouts, names, paths and selection, without storing commands or terminal content.
+- **Local tools:** marks, search scoped to the current directory and clipboard access on demand. Optional modules add no startup processes; Atuin does not enable sync or history hooks automatically.
+- **Retro Experience:** Core/Orbit, banner, six original sounds and Smart mode for identifiable sessions. Effects, audio and notifications are off by default.
+- **Recoverable state:** backups, portable exchange and recovery from interrupted operations; validation before writing.
+
+## Quick installation
+
+Requires Bash, Git and Python **3.11+**; Fish and Starship to use the core. fzf, zoxide, eza, bat, ripgrep and fd are recommended tools. A graphical emulator and Nerd Font are optional.
+
+Run as a regular user and keep the clone in a permanent location: installation links to its files.
 
 ```bash
 git clone https://github.com/lucianoVillanuevaR/retro-terminal.git
 cd retro-terminal
-./install.sh --dry-run --minimal
-./install.sh --minimal
+./install.sh --core --dry-run
+./install.sh --core
 fish
 ```
 
-The installer does not change your login shell. Package installation requires `--packages`. Existing unrelated configuration requires `--replace`, which makes a backup first. `--dry-run` makes no changes.
+The example configures the core without an emulator or package installation. For packages, first review `./install.sh --core --packages --dry-run`, then run `./install.sh --core --packages` if appropriate. Only the package manager uses `sudo`; do not run the whole installer as root. Local candidates are checked, with no remote scripts or optional packages in minimal mode.
 
-## Features
+| Mode | Scope |
+| --- | --- |
+| `--core` | Core without an emulator |
+| `--minimal --emulator konsole` | Core and selected integration; Kitty is the default if the emulator is omitted |
+| `--full --emulator kitty` | Additional configurations; packages only with `--packages` |
+| `--config-only --emulator none` | Configuration without packages or an emulator |
 
-- `retro` opens the eight category Control Center with fzf or a numeric menu. Enter, 0, Esc, and Ctrl+C cancel. Direct `retro-*` commands remain available.
-- Four official palettes and custom XDG palettes control supported terminal integrations. `retro-theme preview NAME` and `retro-settings` offer previews before applying changes.
-- Kitty supports a verified `block`, `beam`, or `underline` cursor preference. Other integrations report this control as unavailable.
-- Retro Experience offers optional Core and Orbit animations, six original sounds, separate banner and audio preferences, and an interactive gallery (`retro-experience gallery`). It does not run in noninteractive shells or SSH sessions.
-- Sound events now match specific actions: `startup` for an interactive Experience welcome, `navigation` for a menu selection, `confirm` for an applied setting, `theme` for a theme change, and `complete`/`error` for long Fish commands. `retro-sound test startup` reports backend, effective volume and outcome; `--preview` tests a WAV without changing preferences. Exit code 0 means a backend accepted playback, not that it was audibly heard. `retro-notify on 5` enables a five-second threshold (valid range 5–3600 seconds); Ctrl+C does not notify.
-- Retro Workspace uses a private Tmux socket. Definitions persist in XDG and can capture window order, 1/2/4 panel layouts, paths and names per panel, selection, and optional mouse navigation. `retro-workspace save NAME` captures layout and paths from an active Retro session; it never stores running commands or terminal contents.
-- Project marks, local search, and a stateless X11 or Wayland clipboard work on demand. Backups, portable imports, diagnostics, and updates validate their input.
+`--minimal` and `--full` accept `--emulator none`. The installer stops on unrelated files: only `--replace` authorizes backing them up and replacing them; review `--dry-run --replace` first. The login shell changes only with `--set-default-shell` and is restored with `--restore-default-shell`; ordinary installation and uninstallation do not run `chsh`.
 
-## 0.11.1 polish
+**Channels:** the example follows `main`, which may include unreleased changes. To pin the RC, see the [official tag](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) and [version policy](docs/releases.md). A tag checkout leaves detached HEAD: `retro-update --apply` requires a clean clone on `main`, fast-forward advancement and a prior backup. The tarball supports installation, but not Git updates; verify its SHA-256 and retain the extracted directory.
 
-The Control Center uses eight categories; Retro Settings has seven submenus. Menus show the version, active theme, current category and navigation hints. fzf sizes to the options; the numeric fallback also accepts arrows, Enter, Esc and Ctrl+C. Visual changes require confirmation.
+## Main commands
 
-Workspace pane labels are kept in private Tmux metadata, so shell title updates do not erase them. Four panes always map to top left, top right, bottom left, bottom right. `save` captures compatible resized layouts. The private Tmux server requests a `Retro Workspace — NAME` terminal title where supported. Below 64 columns Fish selects a shorter two-line Starship prompt without changing saved preferences.
+Inside Fish, start with `retro` or `retro-help`.
 
-## Workspace example
+| Command | Purpose |
+| --- | --- |
+| `retro`, `retro-settings` | Control Center and settings |
+| `retro-theme list`, `retro-theme amber` | List or select themes |
+| `retro-profile minimal` | Conditional abbreviations |
+| `retro-experience on`, `retro-experience mode smart` | Optional welcome and Smart mode |
+| `retro-experience off` | Disable audiovisual startup |
+| `retro-workspace`, `retro-mark`, `retro-search` | Workspaces, marks and local search |
+| `retro-doctor`, `retro-info` | Read-only diagnosis and status |
+| `retro-backup`, `retro-update --check` | Backup and update query |
+| `retro-benchmark 5` | Isolated local measurement |
 
-```fish
-retro-workspace create project --path '/path/with spaces' --template developer
-retro-workspace edit project --panel-path frontend 2 '/path/to/logs'
-retro-workspace edit project --panel-name frontend 2 logs --mouse on
-retro-workspace open project
-retro-workspace save project
-retro-workspace stop project
-```
+Preferences live in `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`; personal themes in `retro-terminal/themes/`. Do not edit generated formats or commit personal preferences to Git.
 
-After a restart, `retro-workspace open project` recreates Fish panels from the saved definition. Closing a definition does not close an active session. Stopping a session requires confirmation. Legacy 0.10.0 definitions load and migrate when edited.
+### Updates and recovery
 
-## Personalization and privacy
+`retro-update --check` only queries. `retro-update --apply` backs up and reapplies with `--config-only`, without packages or `chsh`. Updating `main` does not mean installing the latest stable release. Fish makes no network requests at startup.
 
-Official colors live in `themes/retro-*/palette.toml`; generated application files come from `scripts/build-themes.py`. Custom themes and preferences live under `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/`. Portable exports exclude personal paths by default. Workspace definitions contain paths and layout only, never shell history, credentials, or terminal content. Effects, sound, and task notifications are opt in.
+`retro-export preferences.json`, `retro-import preferences.json` and `retro-restore ID` exchange and recover data. Exports omit the emulator, credentials and history; Marks/Workspace paths are omitted by default. Import and restore validate content and save a prior snapshot.
 
-## Compatibility and testing
+If Doctor reports pending operations, run `retro-restore --recover` first and then `retro-update --recover` when applicable. Keep markers and backups; do not delete state to bypass validation. See [integrity and recovery](docs/state-integrity.md).
 
-CI runs syntax, installation, migration, and integration checks on Debian 13 and Arch Linux. Existing manual checks cover Debian KDE/X11 and CachyOS XFCE/X11. This branch has no real Wayland graphical validation. See [compatibility](docs/compatibility.md), [command guide](docs/commands.md), and [troubleshooting](docs/troubleshooting.md).
+To uninstall from Bash, review `./install.sh --dry-run --uninstall` and run `./install.sh --uninstall`. It restores backed-up originals and preserves modified paths and history; keep the clone until finished. If you changed the login shell, restore it explicitly. The manual `--backup` preserves links as links and is not a snapshot for `retro-restore`.
 
-## Contributions and license
+## Available themes
 
-Use a feature branch, preserve XDG isolation in tests, and run the checks in `.github/workflows/tests.yml`. Changes should use Conventional Commits. Retro Terminal is licensed under [MIT](LICENSE).
+| Theme | Identity | Selection |
+| --- | --- | --- |
+| Dark | Dark gray and warm tones | `retro-theme dark` |
+| Amber | Amber on a dark background | `retro-theme amber` |
+| Forest | Soft green and forest background | `retro-theme forest` |
+| Midnight | Midnight blue | `retro-theme midnight` |
 
-## Isolated validation
+Preview with `retro-theme preview forest`. Official palettes live in `themes/retro-*/palette.toml`; personal themes are generated from their own palette and validate contrast before saving.
 
-Use a fresh temporary HOME and XDG directories before running `./install.sh --config-only --minimal --emulator none`, `./tests/check-syntax.sh`, `./tests/test-ui.sh`, and `python3 tests/test-workspace.py`. The Spanish README has exact copyable commands. A local seven-sample comparison under matching isolated conditions measured Fish startup at 66/62 ms and Starship prompt at 40/43 ms for 0.11.0/0.11.1. The prompt was 3 ms slower in that run. New graphical checks on Debian KDE/X11, CachyOS and real Wayland remain pending; Arch CI does not validate CachyOS graphics.
+## Performance
 
-Portable Workspace exports omit Tmux-version-specific geometry; local definitions and backups retain it. Names, pane order, selection and permitted paths remain portable.
+Reference reported by the user on Debian 13 during the 0.11.1 phase:
+
+| Scenario | Reported time |
+| --- | ---: |
+| Fish startup | 52.7 ms |
+| Prompt outside Git | 6.2 ms |
+| Prompt in a small Git repository | 9.1 ms |
+| Prompt in a large Git repository | 22.9 ms |
+
+These are results from that machine, **not guarantees or new RC measurements**. Load, caches and the repository affect timings. The full protocol for this reference is unavailable; it is kept separate from the [reproducible five-sample comparison](docs/performance-0.11.1.md), which documents different figures, tools and scenarios. The animation's aesthetic duration does not represent core overhead. This visual update does not repeat benchmarks.
+
+## Compatibility
+
+| Environment | Evidence and limits |
+| --- | --- |
+| Debian 13 / Arch Linux | CI for syntax, installation, migrations, recovery and isolated Tmux |
+| Debian KDE/X11 / CachyOS XFCE/X11 | Historical graphical checks in 0.9/0.10; full current validation pending |
+| Konsole | Smart validated by the user; Workspace titles tested with simulated DBus, graphical review pending |
+| Kitty / XFCE Terminal | Existing configuration and tests; historical graphical scope in the matrix |
+| Alacritty / Ghostty / WezTerm / VS Code | Configuration and automated tests; current graphical inspection pending |
+| Wayland | Real graphical session pending |
+
+**Arch CI does not establish full CachyOS compatibility.** See the [matrix](docs/compatibility.md) and [manual validation](docs/cachyos-validation.md).
+
+Opacity and shading are different; options depend on the emulator. Managed cursor shape is offered only in Kitty. Clipboard requires a local backend; audio requires activation and an available backend. Playback exit code 0 does not prove audible sound.
+
+## Documentation
+
+The detailed guides below are currently in Spanish.
+
+| Topic | Document |
+| --- | --- |
+| Usage and commands | [Guide](docs/user-guide.md) · [Catalog](docs/commands.md) |
+| Diagnosis | [Troubleshooting](docs/troubleshooting.md) |
+| Data and recovery | [Integrity](docs/state-integrity.md) · [Schema](docs/config-schema.md) · [Manifest](docs/managed-manifest.md) |
+| Architecture | [Shared core](docs/shared-core-audit.md) · [Workspace](docs/workspace-architecture.md) |
+| Distribution | [Releases and channels](docs/releases.md) · [Checklist](docs/release-checklist.md) · [Attributions](docs/distribution.md) |
+| Visual evidence | [Screenshots and gallery](docs/screenshots.md) |
+
+## Roadmap
+
+Summary of the existing state and [release checklist](docs/release-checklist.md), without committed dates or new feature promises:
+
+- [x] Fish/Starship core, four themes and Control Center.
+- [x] Workspace, Marks, search, optional modules and Retro Experience.
+- [x] State validation, backups, recovery and an independent preference schema.
+- [x] First prerelease [1.0.0-rc.1](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) published.
+- [ ] Complete and record pending manual checks, including CachyOS, Wayland and Workspace graphics.
+- [ ] Expand the gallery with reviewed real screenshots.
+- [ ] Resolve or document RC findings and complete the checklist for stable 1.0.0.
+
+## License
+
+[MIT](LICENSE). Original banner included under the project license. The existing screenshot retains its historical context. See [distribution and attributions](docs/distribution.md) for dependencies and fonts; their binaries are not included in the tarball.
