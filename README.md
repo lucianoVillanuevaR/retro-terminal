@@ -1,25 +1,64 @@
+![Retro Terminal: entorno modular de terminal Linux con Fish y Starship](assets/retro-terminal-banner.svg)
+
 # Retro Terminal
 
-[![Versión](https://img.shields.io/badge/version-consultar_VERSION-D8B45B)](VERSION) [![Licencia MIT](https://img.shields.io/badge/license-MIT-8EC07C)](LICENSE) [![Pruebas](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml)
+[Español](README.md) · [English](README.en.md)
 
-Entorno de terminal modular para Linux con identidad retro, Fish y prompt Starship de dos líneas. Incluye cuatro paletas, autocompletado, búsqueda y navegación, menús con fzf o números y herramientas opcionales. Funciona sin emulador propio; integra Kitty, Konsole, Alacritty, Ghostty, WezTerm y XFCE Terminal.
+Entorno modular de terminal para Linux con Fish, un prompt Starship de dos líneas y cuatro paletas retro. Un núcleo independiente del emulador, herramientas bajo demanda y preferencias locales en XDG.
 
-Retro Experience ofrece animaciones Core/Orbit, banner y sonidos independientes, desactivados por defecto. Smart evita repetir la bienvenida en sesiones identificables. Workspace usa Tmux bajo demanda y un socket privado, sin tocar sesiones personales.
+[![Release](https://img.shields.io/github/v/release/lucianoVillanuevaR/retro-terminal?include_prereleases&label=release&color=A9C487)](https://github.com/lucianoVillanuevaR/retro-terminal/releases) [![CI](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml) [![MIT](https://img.shields.io/badge/license-MIT-E2B86B)](LICENSE)
 
-La versión del programa se define únicamente en [VERSION](VERSION). Este árbol prepara **1.0.0-rc.1**, el primer candidato a la primera release estable. La creación del tag y su publicación requieren autorización posterior; todavía no es 1.0.0 estable.
+[**1.0.0-rc.1 publicada**](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) · [Guía de uso](docs/user-guide.md) · [Compatibilidad](docs/compatibility.md)
 
-## Requisitos y compatibilidad
+La versión del programa se define en [VERSION](VERSION). El RC es una **prerelease**, previa a la primera versión estable.
 
-- Debian 13 o Arch Linux para las pruebas automatizadas; CachyOS requiere su validación manual propia.
-- Bash, Python **3.11 o posterior** (`tomllib`) y Git. Fish y Starship para usar el núcleo; se ha comprobado Starship 1.22.1 y Fish 4.0.2 en Debian.
-- fzf, zoxide, eza, bat/batcat, ripgrep y fd/fdfind son herramientas principales recomendadas. Los menús tienen fallback numérico; los módulos y Tmux son opcionales.
-- Emulador gráfico opcional. No hace falta Nerd Font: el prompt y los menús admiten fuentes normales. El script de fuente es una instalación separada y verifica SHA-256.
+## Vista previa
 
-El [CI de Debian 13 y Arch](https://github.com/lucianoVillanuevaR/retro-terminal/actions/workflows/tests.yml) verifica lógica, instalación y recuperación con XDG temporal. **No acredita una sesión gráfica de CachyOS o Wayland.** Consulta la [matriz de compatibilidad](docs/compatibility.md) y las [validaciones manuales](docs/cachyos-validation.md).
+<table>
+<tr>
+<td width="50%" align="center"><strong>Terminal · fastfetch + retro-info</strong><br><a href="assets/screenshots/konsole-terminal-desktop.png"><img src="assets/screenshots/konsole-terminal-desktop.png" alt="Terminal · fastfetch + retro-info — Konsole, Forest, KDE/X11" width="100%"></a></td>
+<td width="50%" align="center"><strong>Control Center</strong><br><a href="assets/screenshots/konsole-control-center-desktop.png"><img src="assets/screenshots/konsole-control-center-desktop.png" alt="Control Center — Konsole, Forest, KDE/X11" width="100%"></a></td>
+</tr>
+<tr>
+<td width="50%" align="center"><strong>Retro Settings</strong><br><a href="assets/screenshots/konsole-settings-desktop.png"><img src="assets/screenshots/konsole-settings-desktop.png" alt="Retro Settings — Konsole, Forest, KDE/X11" width="100%"></a></td>
+<td width="50%" align="center"><strong>Workspace · Git / Files / Monitor / Tests</strong><br><a href="assets/screenshots/konsole-workspace-desktop.png"><img src="assets/screenshots/konsole-workspace-desktop.png" alt="Workspace · Git / Files / Monitor / Tests — Konsole, Forest, KDE/X11" width="100%"></a></td>
+</tr>
+</table>
 
-## Instalación rápida y segura
+Capturas reales de Konsole en Debian 13/KDE/X11, con el wallpaper existente de agujero negro, perfil RetroTerminal, Forest y opacidad original de 0,9. La fuente monoespaciada heredada se amplía a 16 pt en la sesión aislada. Pulsa una imagen para verla completa. [Detalles de las capturas](docs/screenshots.md).
 
-Ejecuta como usuario normal, conservando el clon en una ruta permanente: las configuraciones se enlazan a él.
+<details>
+<summary>Selector de temas (Kitty)</summary>
+
+Capturas técnicas opacas, con márgenes recortados para facilitar la lectura.
+
+![Selector de cuatro paletas](assets/screenshots/theme-selector.png)
+
+</details>
+
+### Retro Experience
+
+![Animación Core capturada en Kitty](assets/screenshots/experience-core.gif)
+
+![Grabación técnica anterior de Orbit en Konsole](assets/screenshots/experience-orbit.gif)
+
+Grabaciones técnicas existentes conservadas sin alterar sus fotogramas. Las previsualizaciones no activan efectos ni sonido al iniciar.
+
+## Características principales
+
+- **Fish y Starship:** prompt de dos líneas, variante automática para paneles estrechos, completado nativo y perfiles de abreviaciones.
+- **Control Center:** ocho categorías, fzf o menú numérico, ventanas estrechas y `NO_COLOR`. Enter/0 cancelan sin selección; Esc vuelve y Ctrl+C cancela.
+- **Temas:** cuatro paletas oficiales y temas personales; los colores de las aplicaciones se generan desde `palette.toml`.
+- **Workspace:** Tmux bajo demanda en un socket privado; distribuciones de 1/2/4 paneles, nombres, rutas y selección, sin almacenar comandos ni contenido de terminal.
+- **Herramientas locales:** marcadores, búsqueda limitada al directorio actual y portapapeles bajo demanda. Módulos opcionales sin procesos nuevos al inicio; Atuin no activa sincronización ni hooks de historial automáticamente.
+- **Retro Experience:** Core/Orbit, banner, seis sonidos originales y modo Smart para sesiones identificables. Efectos, audio y avisos desactivados por defecto.
+- **Estado recuperable:** respaldos, intercambios portables y recuperación de operaciones interrumpidas; validación antes de escribir.
+
+## Instalación rápida
+
+Requiere Bash, Git y Python **3.11+**; Fish y Starship para usar el núcleo. fzf, zoxide, eza, bat, ripgrep y fd son herramientas recomendadas. El emulador gráfico y Nerd Font son opcionales.
+
+Ejecuta como usuario normal y conserva el clon en una ruta permanente: la instalación enlaza sus archivos.
 
 ```bash
 git clone https://github.com/lucianoVillanuevaR/retro-terminal.git
@@ -29,85 +68,110 @@ cd retro-terminal
 fish
 ```
 
-El ejemplo instala configuraciones sin emulador y no autoriza paquetes. Revisa los avisos de dependencias. Para instalarlas desde el gestor local, inspecciona `./install.sh --core --packages --dry-run` y, si procede, ejecuta `./install.sh --core --packages`. Solo el gestor usa `sudo`; no ejecutes todo el instalador con privilegios.
+El ejemplo configura el núcleo sin emulador ni instalación de paquetes. Para paquetes, revisa primero `./install.sh --core --packages --dry-run` y después, si procede, `./install.sh --core --packages`. Solo el gestor usa `sudo`; no ejecutes todo el instalador con privilegios. Se comprueban candidatos locales, sin scripts remotos ni paquetes opcionales en modo mínimo.
 
 | Modalidad | Alcance |
 | --- | --- |
-| `--core` | Núcleo sin integración ni paquete de emulador |
-| `--minimal --emulator konsole` | Núcleo e integración elegida; Kitty es el valor por defecto si se omite el emulador |
-| `--full --emulator kitty` | Añade configuraciones complementarias; paquetes solo con `--packages` |
-| `--config-only --emulator none` | Configuración completa sin instalar paquetes ni emulador |
+| `--core` | Núcleo sin emulador |
+| `--minimal --emulator konsole` | Núcleo e integración elegida; Kitty por defecto si se omite el emulador |
+| `--full --emulator kitty` | Configuraciones complementarias; paquetes solo con `--packages` |
+| `--config-only --emulator none` | Configuración sin paquetes ni emulador |
 
-`--minimal` y `--full` también admiten `--emulator none`. El instalador verifica disponibilidad en el gestor local antes de proponer paquetes y avisa si alguno no tiene candidato. No descarga scripts remotos ni instala herramientas opcionales en modo mínimo.
+`--minimal` y `--full` admiten `--emulator none`. Ante archivos ajenos, el instalador se detiene: solo `--replace` autoriza respaldarlos y sustituirlos; revisa antes `--dry-run --replace`. La shell de login cambia únicamente con `--set-default-shell` y se restaura con `--restore-default-shell`; la instalación y desinstalación ordinarias no ejecutan `chsh`.
 
-Si hay configuraciones ajenas, se detiene: revisa el conflicto. Solo `--replace` autoriza respaldarlas y sustituirlas. Repite primero con `--dry-run --replace`. La shell de login solo cambia con `--set-default-shell`, es voluntaria y se revierte con `--restore-default-shell`; instalación y desinstalación ordinarias no ejecutan `chsh`.
+**Canales:** el ejemplo sigue `main`, que puede incluir cambios aún no publicados. Para fijar el RC, consulta el [tag oficial](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) y la [política de versiones](docs/releases.md). Un checkout en tag queda en detached HEAD: `retro-update --apply` exige un clon limpio en `main`, avance fast-forward y respaldo previo. El tarball permite instalar, pero no actualizar mediante Git; verifica su SHA-256 y conserva el directorio extraído.
 
-**Canal de instalación:** el clon anterior sigue `main`, que puede contener cambios aún no publicados. Una release futura será un tag revisado e inmutable. Su archivo fuente servirá para instalar, pero `retro-update` necesita un clon Git. Consulta [versionado y canales](docs/releases.md) antes de elegir una versión fija.
+## Comandos principales
 
-## Uso y personalización
-
-Dentro de Fish, `retro` abre el Control Center. fzf o el menú numérico permiten navegar; Enter/0 cancelan cuando no hay selección, Esc vuelve y Ctrl+C cancela. La interfaz admite ventanas estrechas y `NO_COLOR`.
+Dentro de Fish, empieza con `retro` o `retro-help`.
 
 | Comando | Uso |
 | --- | --- |
-| `retro`, `retro-settings` | Menús y ajustes |
-| `retro-theme list`, `retro-theme amber` | Consultar o seleccionar paleta |
-| `retro-profile minimal` | Abreviaciones condicionales, independientes del tema |
-| `retro-experience on`, `retro-experience mode smart` | Activar bienvenida y elegir modo |
+| `retro`, `retro-settings` | Control Center y ajustes |
+| `retro-theme list`, `retro-theme amber` | Listar o seleccionar temas |
+| `retro-profile minimal` | Abreviaciones condicionales |
+| `retro-experience on`, `retro-experience mode smart` | Bienvenida opcional y modo Smart |
 | `retro-experience off` | Desactivar inicio audiovisual |
-| `retro-experience mode always\|smart\|minimal\|off` | Elegir comportamiento automático; Off evita Python en ese hook |
 | `retro-workspace`, `retro-mark`, `retro-search` | Espacios, marcadores y búsqueda local |
 | `retro-doctor`, `retro-info` | Diagnóstico de solo lectura y estado |
-| `retro-benchmark 5` | Medición local con HOME/XDG temporales |
+| `retro-backup`, `retro-update --check` | Respaldo y consulta de actualizaciones |
+| `retro-benchmark 5` | Medición local aislada |
 
-Preferencias en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`, temas personales en `retro-terminal/themes/` y selección activa mediante el enlace `retro-terminal/current`. No edites los formatos generados ni añadas preferencias personales al repositorio. Usa los comandos y menús; las paletas oficiales viven en `themes/retro-*/palette.toml`.
+Preferencias en `${XDG_CONFIG_HOME:-~/.config}/retro-terminal/preferences/`; temas personales en `retro-terminal/themes/`. No edites formatos generados ni incorpores preferencias personales a Git.
 
-La [guía de uso](docs/user-guide.md) reúne atajos, paletas, Workspace, módulos, fuente y configuración por emulador. El [catálogo de comandos](docs/commands.md) permite encontrar una operación sin recorrer la guía.
+### Actualización y recuperación
 
-## Actualización, recuperación y desinstalación
+`retro-update --check` solo consulta. `retro-update --apply` respalda y reaplica con `--config-only`, sin paquetes ni `chsh`. Actualizar `main` no equivale a instalar la última release estable. Fish no consulta la red al iniciar.
 
-```fish
-retro-backup
-retro-update --check
-retro-update --apply
-```
+`retro-export preferences.json`, `retro-import preferences.json` y `retro-restore ID` permiten intercambiar y recuperar datos. Las exportaciones omiten emulador, credenciales e historial; las rutas de Marks/Workspace se omiten por defecto. Importación y restauración validan el contenido y guardan un snapshot previo.
 
-`--check` consulta sin aplicar. La aplicación exige un clon limpio en `main`, avance fast-forward y respaldo previo; reaplica configuraciones sin paquetes ni `chsh`. **Actualizar desde `main` no significa instalar la última release estable.** Un clon en tag/detached HEAD no cumple ese contrato. El inicio de Fish no consulta la red.
+Si Doctor informa operaciones pendientes, ejecuta primero `retro-restore --recover` y después `retro-update --recover` cuando corresponda. Conserva marcadores y respaldos; no borres estado para saltar validaciones. Consulta [integridad y recuperación](docs/state-integrity.md).
 
-```fish
-retro-export preferencias.json
-retro-import preferencias.json
-retro-restore IDENTIFICADOR
-```
+Para desinstalar desde Bash, revisa `./install.sh --dry-run --uninstall` y ejecuta `./install.sh --uninstall`. Recupera originales respaldados, conserva rutas modificadas e historial; mantén el clon hasta terminar. Si cambiaste la shell de login, restáurala explícitamente. El respaldo manual `--backup` conserva enlaces como enlaces y no es un snapshot para `retro-restore`.
 
-Las exportaciones omiten emulador, credenciales e historial; las rutas de marcadores y Workspace se omiten salvo autorización explícita. Importaciones y restauraciones validan datos, guardan un snapshot previo y ofrecen recuperación. Si Doctor informa operaciones pendientes:
+## Temas disponibles
 
-1. `retro-restore --recover` para importación/restauración interrumpida.
-2. Después, `retro-update --recover` si también hay una actualización pendiente.
+| Tema | Vista real | Selección |
+| --- | --- | --- |
+| Dark | ![Dark](assets/screenshots/terminal-dark.png) | `retro-theme dark` |
+| Amber | ![Amber](assets/screenshots/terminal-amber.png) | `retro-theme amber` |
+| Forest | ![Forest](assets/screenshots/terminal-forest.png) | `retro-theme forest` |
+| Midnight | ![Midnight](assets/screenshots/terminal-midnight.png) | `retro-theme midnight` |
 
-Conserva marcadores y respaldos hasta completar la recuperación. Si hay permisos, datos corruptos o archivos ajenos, corrige la causa y reintenta; no borres el estado para saltar la validación. Consulta [integridad y recuperación](docs/state-integrity.md), [esquema](docs/config-schema.md) y [problemas frecuentes](docs/troubleshooting.md).
+Previsualiza con `retro-theme preview forest`. Las paletas oficiales viven en `themes/retro-*/palette.toml`; los temas personales se generan desde su propia paleta y validan contraste antes de guardar.
 
-Para retirar la instalación desde Bash:
+## Rendimiento
 
-```bash
-./install.sh --dry-run --uninstall
-./install.sh --uninstall
-```
+Referencia comunicada por el usuario en Debian 13, durante la etapa 0.11.1:
 
-Solo retira enlaces gestionados y recupera originales respaldados con `--replace`; conserva rutas modificadas después de instalar. No borra el repositorio ni el historial de Fish. Si elegiste cambiar la shell de login, restáurala explícitamente. Conserva el clon hasta completar la desinstalación. El respaldo manual `--backup` conserva enlaces como enlaces; no es un snapshot importable por `retro-restore`.
+| Escenario | Tiempo informado |
+| --- | ---: |
+| Inicio Fish | 52,7 ms |
+| Prompt fuera de Git | 6,2 ms |
+| Prompt en Git pequeño | 9,1 ms |
+| Prompt en Git grande | 22,9 ms |
 
-## Evidencia y límites conocidos
+Son resultados de ese equipo, **no garantías ni mediciones nuevas del RC**. La carga, las cachés y el repositorio afectan los tiempos. No se dispone del protocolo completo de esa referencia; no se mezcla con la [comparación reproducible de cinco muestras](docs/performance-0.11.1.md), que documenta otras cifras, herramientas y escenarios. El tiempo estético de la animación no representa el coste del núcleo. La captura de [Retro Benchmark](assets/screenshots/benchmark.png) incluye otra medición local real de cinco muestras, registrada por separado en [benchmark.txt](assets/screenshots/benchmark.txt). No es una comparación entre versiones; se omite la salida de módulos que identifica al usuario o equipo.
 
-Referencia real comunicada por el usuario en Debian 13: inicio Fish **52,7 ms**, prompt fuera de Git **6,2 ms**, Git pequeño **9,1 ms**, Git grande **22,9 ms**; Smart Experience validado en Konsole. Son mediciones de ese equipo, no umbrales garantizados ni nuevas mediciones de esta fase.
+## Compatibilidad
 
-- Wayland real y la validación actual completa de CachyOS siguen pendientes.
-- El título Workspace en Konsole tiene lógica DBus probada automáticamente; la validación de Smart no acredita todas las operaciones gráficas de Workspace.
-- Opacidad y sombreado no son equivalentes; las opciones visuales dependen del emulador. La forma de cursor gestionada se ofrece solo en Kitty.
-- Portapapeles necesita un backend local; el audio requiere uno disponible y activación explícita. Un código 0 no prueba audición.
-- No hay capturas nuevas de esta fase. Se conservan los activos existentes; no se generan imágenes de compatibilidad ficticias.
+| Entorno | Evidencia y límites |
+| --- | --- |
+| Debian 13 / Arch Linux | CI de sintaxis, instalación, migraciones, recuperación y Tmux aislado |
+| Debian KDE/X11 / CachyOS XFCE/X11 | Comprobaciones gráficas históricas en 0.9/0.10; validación actual completa pendiente |
+| Konsole | Smart validado por el usuario; Workspace de cuatro paneles y su título fotografiados en Debian KDE/X11; otras operaciones gráficas pendientes |
+| Kitty | Capturas actuales del RC en Debian 13/KDE/X11; revisión de prompt, menús, cuatro paletas, Workspace y Experience |
+| XFCE Terminal | Configuración y pruebas existentes; alcance gráfico histórico en la matriz |
+| Alacritty / Ghostty / WezTerm / VS Code | Configuración y pruebas automatizadas; inspección gráfica actual pendiente |
+| Wayland | Sesión gráfica real pendiente |
 
-## Desarrollo y lanzamiento
+**CI Arch no acredita compatibilidad completa con CachyOS.** Consulta la [matriz](docs/compatibility.md) y la [validación manual](docs/cachyos-validation.md).
 
-[Auditoría del núcleo](docs/shared-core-audit.md) · [Contrato del manifiesto](docs/managed-manifest.md) · [Rendimiento](docs/performance-0.11.1.md) · [Política y proceso de releases](docs/releases.md) · [Checklist RC y estable](docs/release-checklist.md) · [Distribución y atribuciones](docs/distribution.md).
+Opacidad y sombreado no son equivalentes; las opciones dependen del emulador. La forma de cursor gestionada se ofrece solo en Kitty. Clipboard requiere un backend local; el audio requiere activación y backend disponible. Un código 0 de reproducción no prueba audición.
 
-Las pruebas usan HOME/XDG temporales; el CI completo corre en Debian 13 y Arch Linux. La primera publicación `1.0.0-rc.1` requiere una fase posterior, aprobación y validaciones manuales registradas. No se crean tags ni releases con este PR. Licencia del proyecto: [MIT](LICENSE).
+## Documentación
+
+| Tema | Documento |
+| --- | --- |
+| Uso y comandos | [Guía](docs/user-guide.md) · [Catálogo](docs/commands.md) |
+| Diagnóstico | [Problemas frecuentes](docs/troubleshooting.md) |
+| Datos y recuperación | [Integridad](docs/state-integrity.md) · [Esquema](docs/config-schema.md) · [Manifiesto](docs/managed-manifest.md) |
+| Arquitectura | [Núcleo compartido](docs/shared-core-audit.md) · [Workspace](docs/workspace-architecture.md) |
+| Distribución | [Releases y canales](docs/releases.md) · [Checklist](docs/release-checklist.md) · [Atribuciones](docs/distribution.md) |
+| Evidencia visual | [Capturas y galería](docs/screenshots.md) |
+
+## Roadmap
+
+Resumen del estado existente y de la [checklist de lanzamiento](docs/release-checklist.md), sin fechas comprometidas ni nuevas funciones prometidas:
+
+- [x] Núcleo Fish/Starship, cuatro temas y Control Center.
+- [x] Workspace, Marks, búsqueda, módulos opcionales y Retro Experience.
+- [x] Validación de estado, respaldos, recuperación y esquema de preferencias independiente.
+- [x] Primera prerelease [1.0.0-rc.1](https://github.com/lucianoVillanuevaR/retro-terminal/releases/tag/v1.0.0-rc.1) publicada.
+- [ ] Completar y registrar verificaciones manuales pendientes, incluidas CachyOS, Wayland y gráficos de Workspace.
+- [x] Galería de capturas reales del RC en Kitty/KDE/X11.
+- [ ] Resolver o documentar hallazgos del RC y completar la checklist para 1.0.0 estable.
+
+## Licencia
+
+[MIT](LICENSE). Banner original incluido bajo la licencia del proyecto. Las capturas proceden de ventanas reales de demostración. Consulta [distribución y atribuciones](docs/distribution.md) para dependencias y fuentes; sus binarios no se incluyen en el tarball.

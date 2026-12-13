@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title description">
+  <title id="title">Retro Terminal</title>
+  <desc id="description">A modular Linux terminal environment with Fish and Starship. Forest green and amber on a dark background.</desc>
+  <rect x="1" y="1" width="1198" height="298" rx="16" fill="#1C2520" stroke="#647368" stroke-width="2"/>
+  <path d="M56 56H1144" stroke="#647368"/>
+  <path d="M56 56H168" stroke="#E2B86B" stroke-width="3"/>
+  <g font-family="'DejaVu Sans Mono', 'Liberation Mono', monospace">
+    <text x="56" y="97" fill="#A9C487" font-size="16" letter-spacing="3">FISH / STARSHIP / LINUX</text>
+    <text x="56" y="175" fill="#E2B86B" font-size="56" aria-hidden="true">&gt;_</text>
+    <text x="154" y="175" fill="#E7EBD8" font-size="64" font-weight="700">Retro Terminal</text>
+    <text x="58" y="226" fill="#D3D9C0" font-size="22">A modular terminal. A focused workspace.</text>
+  </g>
+  <path d="M1040 216H1144M1144 216V244" fill="none" stroke="#A9C487" stroke-width="2"/>
+</svg>
