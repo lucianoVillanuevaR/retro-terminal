@@ -28,11 +28,9 @@ La versión del programa se define en [VERSION](VERSION). El RC es una **prerele
 Capturas reales de Konsole en Debian 13/KDE/X11, con el wallpaper existente de agujero negro, perfil RetroTerminal, Forest y opacidad original de 0,9. La fuente monoespaciada heredada se amplía a 16 pt en la sesión aislada. Pulsa una imagen para verla completa. [Detalles de las capturas](docs/screenshots.md).
 
 <details>
-<summary>Menús: Settings y temas (Kitty)</summary>
+<summary>Selector de temas (Kitty)</summary>
 
 Capturas técnicas opacas, con márgenes recortados para facilitar la lectura.
-
-![Menú de Retro Settings](assets/screenshots/settings.png)
 
 ![Selector de cuatro paletas](assets/screenshots/theme-selector.png)
 

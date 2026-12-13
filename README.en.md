@@ -28,11 +28,9 @@ The program version is defined in [VERSION](VERSION). The RC is a **prerelease**
 Real Konsole captures on Debian 13/KDE/X11, with the existing black hole wallpaper, RetroTerminal profile, Forest and original 0.9 opacity. The inherited monospace font is enlarged to 16 pt in the isolated session. Click any image for full size. [Capture details](docs/screenshots.md).
 
 <details>
-<summary>Menus: Settings and themes (Kitty)</summary>
+<summary>Theme selector (Kitty)</summary>
 
 Opaque technical captures, with margins cropped for readability.
-
-![Retro Settings menu](assets/screenshots/settings.png)
 
 ![Four-palette selector](assets/screenshots/theme-selector.png)
 
