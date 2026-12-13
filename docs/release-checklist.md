@@ -10,7 +10,7 @@ Este documento no autoriza publicar. Guardar para cada ítem commit, fecha, sist
 - [ ] `test-config-schema.py`, `test-manifest.py`, `test-lifecycle-lock.py`, `test-state-atomic.py`: validación, permisos y carreras.
 - [ ] `test-portable-recovery.py`, `test-recovery-review.py`, `test-update.sh`: importación/restauración fallidas, temas inactivos, orden de marcadores, recuperación y reintento. No se declara pérdida eléctrica real.
 - [ ] `test-performance.py`, `test-experience.py`, `test-workspace.py`, `test-ui.sh`, `test-sound.py`: aislamiento, modos, dos líneas, ventana estrecha, NO_COLOR, backends simulados, Tmux privado y cancelación.
-- [ ] `test-release.py`: tag/VERSION, notas, tarball reproducible y SHA-256, sin archivos no versionados. Revisar también el listado real del tarball y ejecutar `sha256sum --check SHA256SUMS`.
+- [x] `test-release.py`: tag/VERSION, notas, tarball reproducible y SHA-256, sin archivos no versionados. Listado real revisado y `sha256sum --check SHA256SUMS` aprobado localmente; repetir para el SHA etiquetado.
 
 ## Instalación y paquetes reales — pendiente por plataforma
 
@@ -87,3 +87,9 @@ Validación focalizada local (comandos desde el worktree con HOME/XDG temporales
 - [x] `python3 tests/test-config-schema.py`: 5 pruebas aprobadas; migración 0.10.0/0.11.1, idempotencia, conservación de datos y rechazo de esquemas inválidos/futuros.
 - [x] Revisión del diff frente a `9db6526`: esquema local 1, portable 1/2, Marks 1, Workspace 1/2, manifiesto y snapshots sin cambios. Las pruebas completas de Workspace/recuperación se delegan al CI.
 - [x] `bash tests/test-install.sh`: dry-run, versión mediante enlace XDG/retro-info, instalación, idempotencia, respaldos y restauración aprobados en entorno temporal.
+- [x] `bash tests/test-portable.sh`: importación/exportación v1, preferencias, perfiles, temas personales, reinstalación y completado aprobados.
+- [x] `python3 scripts/release.py v1.0.0-rc.1 SALIDA_NUEVA`, dos veces sobre el mismo HEAD: tarballs idénticos; `sha256sum --check SHA256SUMS` aprobado. 237 entradas de archivos coinciden exactamente con `git ls-tree -r HEAD`; 7 enlaces relativos versionados resuelven dentro del árbol distribuido. VERSION, licencia MIT, permisos ejecutables de Git y notas específicas revisados. Sin .git, estado XDG, historial, fuentes TTF/OTF ni archivos personales detectados; búsqueda de claves privadas/tokens y rutas del entorno sin hallazgos. No acredita detección universal de secretos.
+- [x] Notas consolidadas desde «Sin publicar», README y canal Git coherentes con `1.0.0-rc.1`; documentación histórica conservada. No cambia el contrato de instalación ni los formatos.
+- [ ] Suite completa en CI Debian 13 y Arch sobre el SHA final del PR: registrar enlaces y conclusiones en el PR. El workflow de release la repetirá sobre el futuro tag.
+
+La evidencia local de artefactos se registra además en el PR con SHA del commit y checksum: no se incorpora el hash del tarball dentro de su propio contenido. Tras cambios exclusivamente documentales de evidencia, regenerar el artefacto final; las pruebas de código no requieren repetición si el código no cambia.
