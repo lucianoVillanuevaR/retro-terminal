@@ -38,8 +38,6 @@ Capturas técnicas opacas, con márgenes recortados para facilitar la lectura.
 
 ### Retro Experience
 
-![Galería de Retro Experience en Kitty](assets/screenshots/experience.png)
-
 ![Animación Core capturada en Kitty](assets/screenshots/experience-core.gif)
 
 ![Grabación técnica anterior de Orbit en Konsole](assets/screenshots/experience-orbit.gif)
