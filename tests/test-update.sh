@@ -4,7 +4,7 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 test_home=$(mktemp -d -t retro-update.XXXXXXXX)
 trap 'rm -rf -- "$test_home"' EXIT
 mkdir -p "$test_home/source" "$test_home/bin" "$test_home/user"
-tar --exclude='__pycache__' --exclude='*.pyc' --exclude='.pytest_cache' -C "$root" -cf - .gitignore install.sh VERSION README.md AGENTS.md CHANGELOG.md scripts config themes tests .github | tar -C "$test_home/source" -xf -
+tar --exclude='__pycache__' --exclude='*.pyc' --exclude='.pytest_cache' -C "$root" -cf - .gitignore install.sh VERSION README.md CHANGELOG.md scripts config themes tests .github | tar -C "$test_home/source" -xf -
 git -C "$test_home/source" init -q -b main
 git -C "$test_home/source" add .
 git -C "$test_home/source" -c user.name='Retro Test' -c user.email='test@example.invalid' commit -qm 'test: initial fixture'

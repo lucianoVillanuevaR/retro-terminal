@@ -16,7 +16,8 @@ python3 "$work/v050/scripts/theme.py" forest > /dev/null
 printf 'history-kept\n' > "$work/history"
 mkdir -p "$XDG_DATA_HOME/fish"
 cp "$work/history" "$XDG_DATA_HOME/fish/fish_history"
-tar -C "$root" --exclude=.git -cf - . | tar -C "$work/v050" -xf -
+tar -C "$root" --exclude=.git --exclude=AGENTS.override.md -cf - . | tar -C "$work/v050" -xf -
+[[ ! -e $work/v050/AGENTS.override.md ]]
 "$work/v050/install.sh" --dry-run --config-only --minimal --emulator kitty > "$work/dry-run.log"
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
 "$work/v050/install.sh" --config-only --minimal --emulator kitty > "$work/install-060.log"

@@ -33,9 +33,6 @@ class ConfigSchemaTests(unittest.TestCase):
         self.prefs = self.base / 'config/retro-terminal/preferences'
         self.schema = self.prefs / '.schema.json'
         self.old = self.base / 'old'
-        self.old.mkdir()
-        with tarfile.open(fileobj=io.BytesIO(self.archive)) as archive:
-            archive.extractall(self.old, filter='data')
 
     def command(self, *args, success=True):
         result = subprocess.run([str(item) for item in args], env=self.env,
@@ -47,6 +44,11 @@ class ConfigSchemaTests(unittest.TestCase):
         return result
 
     def install_old(self):
+        # Only three migration cases need this tree; the two fresh-install
+        # regressions must not extract a historical checkout they never use.
+        self.old.mkdir()
+        with tarfile.open(fileobj=io.BytesIO(self.archive)) as archive:
+            archive.extractall(self.old, filter='data')
         self.command(self.old / 'install.sh', '--config-only', '--minimal', '--emulator', 'none')
         self.assertFalse(self.schema.exists())
 
@@ -121,6 +123,7 @@ with mock.patch.object(preferences.atomic_state, 'sync_dir', side_effect=OSError
         self.assertEqual((self.prefs / 'prompt').read_bytes(), original)
 
     def test_new_install_recovers_before_managed_marker_without_adopting_foreign_dir(self):
+        self.assertFalse(self.old.exists())
         self.prefs.mkdir(parents=True)
         self.command(sys.executable, PREFERENCES, 'migrate', success=False)
         self.assertEqual(list(self.prefs.iterdir()), [])
@@ -145,6 +148,7 @@ with mock.patch.object(preferences.atomic_state, 'replace', side_effect=OSError(
         self.assertEqual(json.loads(self.schema.read_text()), {'schema_version': 1})
 
     def test_new_install_does_not_replace_racing_foreign_directory(self):
+        self.assertFalse(self.old.exists())
         code = '''
 import sys
 from unittest import mock

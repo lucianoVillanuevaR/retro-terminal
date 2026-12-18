@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref || github.sha }}
       - name: Pruebas
-        run: ./tests/run.sh --full
+        run: ./tests/run.sh --full --jobs 2
 
   arch-linux:
     runs-on: ubuntu-latest
@@ -56,4 +56,4 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref || github.sha }}
       - name: Pruebas
-        run: ./tests/run.sh --full
+        run: ./tests/run.sh --full --jobs 2

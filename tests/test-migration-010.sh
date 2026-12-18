@@ -14,7 +14,8 @@ python3 "$work/source/scripts/marks.py" add project "$work/project with spaces"
 python3 "$work/source/scripts/workspace.py" create project --path "$work/project with spaces" --template developer
 mkdir -p "$XDG_DATA_HOME/fish"
 printf 'historial-conservado\n' > "$XDG_DATA_HOME/fish/fish_history"
-tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
+tar -C "$root" --exclude=.git --exclude=AGENTS.override.md -cf - . | tar -C "$work/source" -xf -
+[[ ! -e $work/source/AGENTS.override.md ]]
 "$work/source/install.sh" --dry-run --config-only --minimal --emulator none > "$work/dry.log"
 [[ ! -e $XDG_CONFIG_HOME/retro-terminal/preferences/.schema.json ]]
 "$work/source/install.sh" --config-only --minimal --emulator none > "$work/new.log"

@@ -13,7 +13,8 @@ python3 "$work/source/scripts/theme.py" amber > /dev/null
 snapshot=$(python3 "$work/source/scripts/snapshot.py" create | awk '{print $3}')
 mkdir -p "$XDG_DATA_HOME/fish"
 printf 'historial-conservado\n' > "$XDG_DATA_HOME/fish/fish_history"
-tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
+tar -C "$root" --exclude=.git --exclude=AGENTS.override.md -cf - . | tar -C "$work/source" -xf -
+[[ ! -e $work/source/AGENTS.override.md ]]
 "$work/source/install.sh" --dry-run --config-only --minimal --emulator none > "$work/dry.log"
 "$work/source/install.sh" --config-only --minimal --emulator none > "$work/new.log"
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == "$(cat "$root/VERSION")" ]]
