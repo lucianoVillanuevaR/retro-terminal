@@ -202,8 +202,86 @@ API del conector omite los tiempos, por lo que se consultaron los metadatos
 REST de los jobs. El intento de lectura parcial no proporcionó un rango
 utilizable; no se descargaron logs completos de ejecuciones correctas. Por ello no se
 presenta un ranking de archivos CI que esos metadatos no permiten demostrar.
-Las duraciones de la nueva ejecución CI quedan pendientes; no se espera CI
-para validar localmente este cambio.
+Ese análisis corresponde a la ejecución secuencial anterior. El ranking
+posterior, con dos procesos por job, se recoge a continuación.
+
+## Costes por archivo y esperas de bloqueo
+
+Fuente: [CI de main en c1d3329](https://github.com/lucianoVillanuevaR/retro-terminal/actions/runs/50212577761),
+ya terminado. Se recuperaron las 33 duraciones de cada job mediante rangos
+HTTP positivos: 48 KiB del final de cada log, con respuesta 206. El servidor
+no había aplicado los rangos de sufijo del intento anterior. No se
+descargaron logs completos ni se esperó otra ejecución CI.
+
+| Archivo | Debian 13 | Arch Linux |
+| --- | ---: | ---: |
+| `test-manifest.py` | 42,149 s | 82,597 s |
+| `test-lifecycle-lock.py` | 45,373 s | 58,719 s |
+| `test-portable-recovery.py` | 27,714 s | 58,592 s |
+| `test-install.sh` | 25,763 s | 54,944 s |
+| `test-recovery-review.py` | 19,347 s | 41,207 s |
+| `test-workspace.py` | 22,026 s | 39,437 s |
+| `test-experience.py` | 29,106 s | 34,478 s |
+
+Son duraciones por archivo con `--jobs 2`, incluidas las condiciones de carga
+de cada job; no son tiempos aislados ni se suman para obtener su duración.
+Bloqueos es uno de los dos archivos más lentos en ambos sistemas y contiene
+una pausa artificial de ocho segundos en el simulador de `fc-match`.
+
+La prueba mantiene ahora al primer instalador detenido hasta que ambos
+competidores hayan sido rechazados, mediante un archivo de liberación y un
+timeout de 15 segundos. Los intentos de instalar y desinstalar se lanzan
+juntos reutilizando `call`; ambos conservan el timeout productivo de tres
+segundos, el código 2 y el diagnóstico de bloqueo ocupado. Antes de liberar
+se comprueba que el primer instalador sigue activo. Después se comprueban su
+salida correcta y la desinstalación. El archivo se libera también en `finally`.
+Las otras comprobaciones secuenciales de exclusión permanecen en la suite.
+
+La prueba de TTY espera al prompt mediante `select`, con límite de cinco
+segundos, en lugar de dormir 200 ms antes de enviar entrada. Conserva las
+comprobaciones de terminal controlador, lectura interactiva, código 23 y
+propagación de señal/código 143.
+
+Comparación local de los dos casos modificados, con HOME/XDG temporales
+nuevos y sin otras pruebas ejecutándose a la vez:
+
+| Caso | Antes | Después | Ahorro |
+| --- | ---: | ---: | ---: |
+| Dos instalaciones reales y desinstalación | 12,728 s | 9,094 s | 3,634 s (28,6%) |
+| TTY y estado de salida | 0,316 s | 0,167 s | 0,149 s (47,2%) |
+
+Los tiempos de los casos se midieron entre `startTest` y `stopTest` de
+`unittest`, sin incluir el fixture compartido de clase. Es una pareja de
+mediciones por caso, primero el original; carga y cachés pueden influir.
+No se extrapolan estos porcentajes al CI completo.
+
+El archivo completo conservó sus 13 casos aprobados: **64,676 s antes y
+57,036 s después**, un ahorro observado de **7,640 s (11,8%)**, incluyendo
+el fixture de clase y el aislamiento/limpieza del ejecutor. Esta comparación
+también es una pareja de mediciones locales, no una garantía de ahorro CI.
+Solo se ejecutó este archivo, sus dos casos modificados por separado, la
+comprobación AST del archivo y `git diff --check`. El propio archivo ejercita
+dry-run y ciclos de instalación/desinstalación en HOME/XDG temporales.
+
+Para repetir exclusivamente el archivo desde la raíz del repositorio:
+
+```bash
+python3 -I -B - <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path('tests').resolve()))
+import runner
+selected = [t for t in runner.inventory()
+            if t.path == 'tests/test-lifecycle-lock.py']
+raise SystemExit(runner.run_selected(selected))
+PY
+```
+
+No se sustituyen instalaciones de seguridad por copias de estado mutable ni
+se omiten generaciones dentro de escenarios de recuperación. Los fixtures
+históricos de esquema ya se preparan bajo demanda desde la optimización
+anterior. El cambio se limita al archivo de bloqueos: no añade dependencias
+ni modifica código productivo, el ejecutor o la selección de pruebas.
 
 ## Comparación local del mismo grupo
 

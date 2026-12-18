@@ -5,6 +5,8 @@ import fcntl
 from pathlib import Path
 import pty
 import signal
+import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +14,7 @@ import termios
 import time
 import unittest
 from unittest import mock
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import lifecycle_lock
@@ -114,9 +117,26 @@ class LifecycleLock(unittest.TestCase):
         shim = self.base / 'bin'
         shim.mkdir(exist_ok=True)
         marker = self.base / 'install-started'
-        (shim / 'fc-match').write_text('#!/bin/sh\nprintf ready > "$RETRO_TEST_MARKER"\nsleep 8\nexec /usr/bin/fc-match "$@"\n')
+        release = self.base / 'install-release'
+        real_fc_match = shutil.which('fc-match')
+        self.assertIsNotNone(real_fc_match)
+        (shim / 'fc-match').write_text('''#!/usr/bin/env python3
+import os, sys, time
+from pathlib import Path
+Path(os.environ['RETRO_TEST_MARKER']).write_text('ready')
+release = Path(os.environ['RETRO_TEST_RELEASE'])
+deadline = time.monotonic() + 15
+while not release.is_file():
+    if time.monotonic() >= deadline:
+        raise SystemExit('El test no liberó el instalador bloqueado')
+    time.sleep(.01)
+command = os.environ['RETRO_REAL_FC_MATCH']
+os.execv(command, [command, *sys.argv[1:]])
+''')
         (shim / 'fc-match').chmod(0o700)
-        slow = {**other, 'PATH': str(shim) + ':' + os.environ['PATH'], 'RETRO_TEST_MARKER': str(marker)}
+        slow = {**other, 'PATH': str(shim) + ':' + os.environ['PATH'],
+                'RETRO_TEST_MARKER': str(marker), 'RETRO_TEST_RELEASE': str(release),
+                'RETRO_REAL_FC_MATCH': real_fc_match}
         first = subprocess.Popen([str(INSTALL), '--core'], env=slow, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.PIPE)
         try:
@@ -126,13 +146,21 @@ class LifecycleLock(unittest.TestCase):
                 self.assertIsNone(first.poll(), first.stderr.read().decode() if first.poll() is not None else '')
                 time.sleep(0.02)
             self.assertTrue(marker.exists())
-            for command in ((INSTALL, '--core'), (INSTALL, '--uninstall')):
-                result = self.call(*command, env=other, check=False)
-                self.assertEqual(result.returncode, 2, result.stderr)
-                self.assertIn('Otra operación', result.stderr)
+            # Both contenders must exercise the real lock timeout while the
+            # first installer is held; neither depends on a fixed sleep window.
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                contenders = [pool.submit(self.call, *command, env=other, check=False)
+                              for command in ((INSTALL, '--core'), (INSTALL, '--uninstall'))]
+                for contender in contenders:
+                    result = contender.result(timeout=15)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn('Otra operación', result.stderr)
+            self.assertIsNone(first.poll(), 'El instalador se liberó antes de comprobar los rechazos')
+            release.touch()
             self.assertEqual(first.wait(timeout=10), 0)
             self.call(INSTALL, '--uninstall', env=other)
         finally:
+            release.touch()
             if first.poll() is None:
                 first.terminate()
                 first.wait(timeout=5)
@@ -288,7 +316,15 @@ class LifecycleLock(unittest.TestCase):
                                  preexec_fn=controlling_tty)
         os.close(slave)
         try:
-            time.sleep(0.2)
+            output = bytearray()
+            deadline = time.monotonic() + 5
+            while b'Nombre: ' not in output and time.monotonic() < deadline:
+                readable, _, _ = select.select([master], [], [], max(0, deadline - time.monotonic()))
+                self.assertTrue(readable, 'El hijo no mostró el prompt en su TTY')
+                chunk = os.read(master, 65536)
+                self.assertTrue(chunk, 'La TTY se cerró antes de mostrar el prompt')
+                output.extend(chunk)
+            self.assertIn(b'Nombre: ', output, 'El hijo no mostró el prompt en su TTY')
             os.write(master, b'retro\n')
             self.assertEqual(child.wait(timeout=5), 23)
         finally:
