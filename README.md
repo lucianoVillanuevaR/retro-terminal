@@ -155,6 +155,7 @@ Opacidad y sombreado no son equivalentes; las opciones dependen del emulador. La
 | --- | --- |
 | Uso y comandos | [Guía](docs/user-guide.md) · [Catálogo](docs/commands.md) |
 | Diagnóstico | [Problemas frecuentes](docs/troubleshooting.md) |
+| Desarrollo y CI | [Ejecutor de pruebas, modos y aislamiento](docs/testing.md) |
 | Datos y recuperación | [Integridad](docs/state-integrity.md) · [Esquema](docs/config-schema.md) · [Manifiesto](docs/managed-manifest.md) |
 | Arquitectura | [Núcleo compartido](docs/shared-core-audit.md) · [Workspace](docs/workspace-architecture.md) |
 | Distribución | [Releases y canales](docs/releases.md) · [Checklist](docs/release-checklist.md) · [Atribuciones](docs/distribution.md) |
