@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sequential Linux test runner. No production modules are imported here."""
+"""Isolated Linux test runner. No production modules are imported here."""
 import argparse
 import ctypes
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import json
 import os
 from pathlib import Path
@@ -176,7 +176,7 @@ def cleanup_children():
         raise RuntimeError('Quedan hijos vivos; se conserva el entorno temporal')
 
 
-def run_selected(tests, root=ROOT, timeout=600):
+def _run_sequential(tests, root=ROOT, timeout=600, report=None, base_override=None):
     subreaper()
     previous = {}
     interrupted = None
@@ -188,14 +188,17 @@ def run_selected(tests, root=ROOT, timeout=600):
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         previous[number] = signal.signal(number, interrupt)
     results = []
+    cleanup_failed = False
     total = time.monotonic()
     try:
         for test in tests:
-            print(f'RUN {test.path} [{test.group}]', flush=True)
+            if report is None:
+                print(f'RUN {test.path} [{test.group}]', flush=True)
             started = time.monotonic()
             # Ignore inherited TMPDIR: the enclosing tree is private even when
             # callers supply personal or untrusted cache/runtime directories.
-            base = Path(tempfile.mkdtemp(prefix='retro-suite-', dir='/tmp'))
+            base = (Path(base_override) if base_override is not None else
+                    Path(tempfile.mkdtemp(prefix='retro-suite-', dir='/tmp')))
             process = None
             code = 1
             cleaned = False
@@ -256,7 +259,8 @@ def run_selected(tests, root=ROOT, timeout=600):
                 code = 128 + interrupted
             elapsed = time.monotonic() - started
             results.append((test.path, code, elapsed))
-            print(f'{"PASS" if code == 0 else "FAIL"} {test.path}: {elapsed:.3f}s (exit {code})', flush=True)
+            if report is None:
+                print(f'{"PASS" if code == 0 else "FAIL"} {test.path}: {elapsed:.3f}s (exit {code})', flush=True)
             if interrupted is not None or cleanup_failed:
                 break
     except Interrupted as error:
@@ -265,13 +269,197 @@ def run_selected(tests, root=ROOT, timeout=600):
         for number, handler in previous.items():
             signal.signal(number, handler)
         passed = sum(code == 0 for _, code, _ in results)
-        print(f'Resumen: {passed} OK, {len(results) - passed} fallidas, '
-              f'{len(tests) - len(results)} pendientes; {time.monotonic() - total:.3f}s', flush=True)
-    return (128 + interrupted if interrupted is not None
+        if report is None:
+            print(f'Resumen: {passed} OK, {len(results) - passed} fallidas, '
+                  f'{len(tests) - len(results)} pendientes; {time.monotonic() - total:.3f}s', flush=True)
+    code = (128 + interrupted if interrupted is not None
             else next((code for _, code, _ in results if code), 0))
+    if report is not None:
+        with os.fdopen(os.open(report, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as stream:
+            json.dump({'code': code, 'elapsed': time.monotonic() - total,
+                       'cleanup_failed': cleanup_failed}, stream)
+    return code
+
+
+def resource(test):
+    # Settings also executes benchmark.sh. Both groups must drain all workers.
+    if test.group in ('performance', 'settings'):
+        return 'exclusive'
+    if test.group == 'experience':
+        return 'experience:1'
+    return 'normal'
+
+
+@dataclass
+class Worker:
+    index: int
+    test: Test
+    process: subprocess.Popen
+    log: Path
+    report: Path
+    started: float
+
+
+def _launch(index, test, root, timeout, directory):
+    log = directory / f'{index}.log'
+    report = directory / f'{index}.json'
+    base = directory / str(index)
+    base.mkdir(mode=0o700)
+    payload = json.dumps({'test': asdict(test), 'root': str(root),
+                          'timeout': timeout, 'report': str(report), 'base': str(base)})
+    command = [sys.executable, '-I', '-B', str(Path(__file__).resolve()), '--_worker', payload]
+    started = time.monotonic()
+    with os.fdopen(os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as output:
+        process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT,
+                                   start_new_session=True)
+    return Worker(index, test, process, log, report, started)
+
+
+def _collect(worker):
+    code = worker.process.wait()
+    code = 128 - code if code < 0 else code
+    elapsed = time.monotonic() - worker.started
+    fatal = False
+    preserve = False
+    try:
+        data = json.loads(worker.report.read_text())
+        if (set(data) != {'code', 'elapsed', 'cleanup_failed'}
+                or type(data['code']) is not int or data['code'] != code
+                or type(data['cleanup_failed']) is not bool
+                or not isinstance(data['elapsed'], (int, float))
+                or not 0 <= data['elapsed'] < float('inf')):
+            raise ValueError('Informe de supervisor inválido')
+        elapsed = data['elapsed']
+        fatal = data['cleanup_failed']
+        preserve = fatal
+    except (OSError, ValueError, TypeError):
+        code = code or 1
+        fatal = True
+        print(f'ERROR supervisor sin informe válido: {worker.test.path}', file=sys.stderr, flush=True)
+    # Replay a complete file at a time; simultaneous scripts cannot mix logs.
+    with worker.log.open(errors='replace') as stream:
+        shutil.copyfileobj(stream, sys.stdout)
+    print(f'{"PASS" if code == 0 else "FAIL"} {worker.test.path}: {elapsed:.3f}s (exit {code})', flush=True)
+    return code, elapsed, fatal, preserve
+
+
+def _stop_workers(active, number):
+    for worker in active.values():
+        if worker.process.poll() is None:
+            worker.process.send_signal(number)
+    until = time.monotonic() + 8
+    while any(worker.process.poll() is None for worker in active.values()) and time.monotonic() < until:
+        time.sleep(0.02)
+    for worker in active.values():
+        if worker.process.poll() is None:
+            worker.process.kill()
+    for worker in active.values():
+        worker.process.wait(timeout=2)
+
+
+def _run_parallel(tests, root, timeout, jobs):
+    # Each worker is a subreaper for exactly one file. The scheduler only reaps
+    # adopted orphans after every worker has stopped; it never scans live peers
+    # during a file's normal cleanup.
+    subreaper()
+    directory = Path(tempfile.mkdtemp(prefix='retro-jobs-', dir='/tmp'))
+    active = {}
+    results = {}
+    next_index = 0
+    interrupted = None
+    fatal = False
+    cleaned = False
+    preserve = False
+    started = time.monotonic()
+    previous = {}
+    def interrupt(number, _frame):
+        nonlocal interrupted
+        interrupted = number
+    def collect(index):
+        nonlocal fatal, preserve
+        worker = active.pop(index)
+        code, elapsed, failed_cleanup, keep_tree = _collect(worker)
+        results[index] = (code, elapsed)
+        fatal = fatal or failed_cleanup
+        preserve = preserve or keep_tree
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            previous[number] = signal.signal(number, interrupt)
+        while next_index < len(tests) or active:
+            for index, worker in list(active.items()):
+                if worker.process.poll() is not None:
+                    collect(index)
+            if interrupted is not None or fatal:
+                break
+            while next_index < len(tests) and len(active) < jobs:
+                if interrupted is not None:
+                    break
+                test = tests[next_index]
+                running = [resource(worker.test) for worker in active.values()]
+                kind = resource(test)
+                if ('exclusive' in running or (kind == 'exclusive' and active)
+                        or (kind == 'experience:1' and kind in running)):
+                    break
+                print(f'RUN {test.path} [{test.group}]', flush=True)
+                try:
+                    active[next_index] = _launch(next_index, test, root, timeout, directory)
+                except OSError as error:
+                    print(f'ERROR {test.path}: {error}', file=sys.stderr, flush=True)
+                    print(f'FAIL {test.path}: 0.000s (exit 127)', flush=True)
+                    results[next_index] = (127, 0.0)
+                    fatal = True
+                    break
+                next_index += 1
+            if active:
+                time.sleep(0.02)
+            elif fatal:
+                break
+    finally:
+        try:
+            try:
+                _stop_workers(active, interrupted or signal.SIGTERM)
+                for index in list(active):
+                    collect(index)
+            finally:
+                cleanup_children()
+            cleaned = True
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            fatal = True
+            print(f'ERROR limpieza del ejecutor: {error}', file=sys.stderr, flush=True)
+        finally:
+            if cleaned and not preserve:
+                try:
+                    shutil.rmtree(directory)
+                except OSError as error:
+                    fatal = True
+                    print(f'ERROR limpieza del ejecutor: {error}', file=sys.stderr, flush=True)
+                    print(f'Entorno conservado: {directory}', file=sys.stderr)
+            else:
+                print(f'Entorno conservado: {directory}', file=sys.stderr)
+            for number, handler in previous.items():
+                signal.signal(number, handler)
+            passed = sum(code == 0 for code, _ in results.values())
+            print(f'Resumen: {passed} OK, {len(results) - passed} fallidas, '
+                  f'{len(tests) - len(results)} pendientes; {time.monotonic() - started:.3f}s', flush=True)
+    # Completion order must not alter the first failing entry in inventory order.
+    return (128 + interrupted if interrupted is not None else
+            next((results[index][0] for index in sorted(results) if results[index][0]), int(fatal)))
+
+
+def run_selected(tests, root=ROOT, timeout=600, jobs=1):
+    if type(jobs) is not int or not 1 <= jobs <= 32:
+        raise ValueError('jobs debe estar entre 1 y 32')
+    if jobs == 1:
+        return _run_sequential(tests, root, timeout)
+    return _run_parallel(tests, root, timeout, jobs)
 
 
 def main(argv=None):
+    arguments = sys.argv[1:] if argv is None else argv
+    if len(arguments) == 2 and arguments[0] == '--_worker':
+        data = json.loads(arguments[1])
+        return _run_sequential([Test(**data['test'])], Path(data['root']),
+                               data['timeout'], Path(data['report']), Path(data['base']))
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--quick', action='store_true', help='Comprobaciones rápidas y ciclo de instalación')
@@ -281,9 +469,12 @@ def main(argv=None):
     modes.add_argument('--full', action='store_true', help='Suite CI completa (predeterminado)')
     parser.add_argument('--list', action='store_true', help='Mostrar selección sin ejecutarla')
     parser.add_argument('--timeout', type=float, default=600, metavar='SEGUNDOS', help='Límite por prueba (600)')
+    parser.add_argument('--jobs', type=int, default=1, metavar='N', help='Archivos simultáneos, entre 1 y 32 (1)')
     args = parser.parse_args(argv)
     if not 0 < args.timeout < float('inf'):
         parser.error('--timeout debe ser positivo y finito')
+    if not 1 <= args.jobs <= 32:
+        parser.error('--jobs debe estar entre 1 y 32')
     tests = inventory()
     reason = 'Suite completa'
     if args.quick:
@@ -303,9 +494,10 @@ def main(argv=None):
     print(f'{reason}: {len(tests)} pruebas', flush=True)
     if args.list:
         for test in tests:
-            print(f'{test.path}\t{test.group}' + ('\tquick' if test.quick else ''))
+            print(f'{test.path}\t{test.group}' + ('\tquick' if test.quick else '')
+                  + (f'\t{resource(test)}' if resource(test) != 'normal' else ''))
         return 0
-    return run_selected(tests, timeout=args.timeout)
+    return run_selected(tests, timeout=args.timeout, jobs=args.jobs)
 
 
 if __name__ == '__main__':

@@ -17,7 +17,8 @@ snapshot=$(python3 "$work/source/scripts/snapshot.py" create | awk '{print $3}')
 cp "$XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml" "$work/palette.toml"
 mkdir -p "$XDG_DATA_HOME/fish"
 printf 'history-kept\n' > "$XDG_DATA_HOME/fish/fish_history"
-tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
+tar -C "$root" --exclude=.git --exclude=AGENTS.override.md -cf - . | tar -C "$work/source" -xf -
+[[ ! -e $work/source/AGENTS.override.md ]]
 "$work/source/install.sh" --dry-run --config-only --minimal --emulator kitty > "$work/dry-run.log"
 "$work/source/install.sh" --config-only --minimal --emulator kitty > "$work/new.log"
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/VERSION") == $(cat "$root/VERSION") ]]

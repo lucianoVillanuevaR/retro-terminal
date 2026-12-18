@@ -17,7 +17,8 @@ cp "$XDG_CONFIG_HOME/retro-terminal/themes/personal/palette.toml" "$work/palette
 printf 'history-kept\n' > "$work/history"
 mkdir -p "$XDG_DATA_HOME/fish"
 cp "$work/history" "$XDG_DATA_HOME/fish/fish_history"
-tar -C "$root" --exclude=.git -cf - . | tar -C "$work/source" -xf -
+tar -C "$root" --exclude=.git --exclude=AGENTS.override.md -cf - . | tar -C "$work/source" -xf -
+[[ ! -e $work/source/AGENTS.override.md ]]
 "$work/source/install.sh" --dry-run --config-only --minimal --emulator kitty > "$work/dry-run.log"
 [[ $(cat "$XDG_CONFIG_HOME/retro-terminal/preferences/prompt") == compact ]]
 "$work/source/install.sh" --config-only --minimal --emulator kitty > "$work/install-new.log"

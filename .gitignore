@@ -6,3 +6,4 @@ __pycache__/
 .pytest_cache/
 assets/screenshots/*
 !assets/screenshots/.gitkeep
+/AGENTS.override.md

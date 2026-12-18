@@ -41,15 +41,15 @@ class RunnerTests(unittest.TestCase):
         return subprocess.run(args, env=self.env, text=True, capture_output=True,
                               timeout=30, **kwargs)
 
-    def fixture(self, name, source):
+    def fixture(self, name, source, group='fixture'):
         path = self.repo / 'tests' / name
         path.write_text(source)
-        return runner.Test('tests/' + name, 'fixture')
+        return runner.Test('tests/' + name, group)
 
-    def supervisor(self, tests, timeout=10):
+    def supervisor(self, tests, timeout=10, jobs=1):
         source = (f'import sys; sys.path.insert(0, {str(ROOT / "tests")!r}); '
                   'from pathlib import Path; import runner; from runner import Test; '
-                  f'sys.exit(runner.run_selected({tests!r}, Path({str(self.repo)!r}), {timeout!r}))')
+                  f'sys.exit(runner.run_selected({tests!r}, Path({str(self.repo)!r}), {timeout!r}, jobs={jobs!r}))')
         return [sys.executable, '-I', '-B', '-c', source]
 
     def test_inventory_preserves_every_ci_entry_in_order(self):
@@ -86,7 +86,8 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(sum(line.startswith('tests/') for line in result.stdout.splitlines()), expected)
                 self.assertNotIn('RUN ', result.stdout)
-        for args in (('--group', 'missing'), ('--quick', '--full'), ('--timeout', '0'), ('--timeout', 'nan')):
+        for args in (('--group', 'missing'), ('--quick', '--full'), ('--timeout', '0'), ('--timeout', 'nan'),
+                     ('--jobs', '0'), ('--jobs', '-1'), ('--jobs', '33'), ('--jobs', '1.5')):
             result = self.command(str(ROOT / 'tests/run.sh'), *args, '--list')
             self.assertEqual(result.returncode, 2)
 
@@ -183,7 +184,7 @@ with Path('report.jsonl').open('a') as out: out.write(json.dumps(paths) + '\\n')
         finally:
             shutil.rmtree(home.parent)
 
-    def daemon_fixture(self, name, exit_code=0, wait=False):
+    def daemon_fixture(self, name, exit_code=0, wait=False, prefix=''):
         return self.fixture(name, f'''import os, time
 from pathlib import Path
 pid = os.fork()
@@ -192,18 +193,18 @@ if pid == 0:
     if os.fork(): os._exit(0)
     with open(os.devnull, 'rb+') as devnull:
         for fd in (0,1,2): os.dup2(devnull.fileno(), fd)
-    Path('daemon.pid').write_text(str(os.getpid()))
+    Path('{prefix}daemon.pid').write_text(str(os.getpid()))
     while True: time.sleep(1)
 os.waitpid(pid, 0)
-while not Path('daemon.pid').exists(): time.sleep(.01)
-Path('environment-path').write_text(os.environ['HOME'])
+while not Path('{prefix}daemon.pid').exists(): time.sleep(.01)
+Path('{prefix}environment-path').write_text(os.environ['HOME'])
 {'time.sleep(60)' if wait else f'raise SystemExit({exit_code})'}
 ''')
 
-    def assert_daemon_cleaned(self):
-        pid = int((self.repo / 'daemon.pid').read_text())
+    def assert_daemon_cleaned(self, prefix=''):
+        pid = int((self.repo / f'{prefix}daemon.pid').read_text())
         self.assertFalse(Path(f'/proc/{pid}').exists(), f'daemon {pid} survived')
-        self.assertFalse(Path((self.repo / 'environment-path').read_text()).exists())
+        self.assertFalse(Path((self.repo / f'{prefix}environment-path').read_text()).exists())
 
     def test_daemons_cleaned_on_success_failure_and_timeout(self):
         sentinel = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], env=self.env)
@@ -299,9 +300,161 @@ Path('environment-path').write_text(os.environ['HOME'])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(marker.exists())
 
+    def timed_fixture(self, name, delay=.35, code=0, group='fixture'):
+        return self.fixture(name, f'''import json, os, time
+from pathlib import Path
+print('BEGIN {name}', flush=True)
+Path('{name}.start').write_text(str(time.monotonic_ns()))
+keys = ('HOME','XDG_CONFIG_HOME','XDG_DATA_HOME','XDG_STATE_HOME','XDG_CACHE_HOME','XDG_RUNTIME_DIR','TMPDIR')
+Path('{name}.paths').write_text(json.dumps({{key: os.environ[key] for key in keys}}))
+time.sleep({delay!r})
+Path('{name}.end').write_text(str(time.monotonic_ns()))
+print('END {name}', flush=True)
+raise SystemExit({code!r})
+''', group)
+
+    def interval(self, test):
+        name = Path(test.path).name
+        return tuple(int((self.repo / f'{name}.{suffix}').read_text()) for suffix in ('start', 'end'))
+
+    def test_parallel_bound_default_serial_and_independent_environments(self):
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                tests = [self.timed_fixture(f'j{jobs}_{n}.py') for n in range(4)]
+                result = self.command(*self.supervisor(tests, jobs=jobs))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                events = sorted(event for test in tests for event in
+                                ((self.interval(test)[0], 1), (self.interval(test)[1], -1)))
+                running = maximum = 0
+                homes = []
+                for _, change in events:
+                    running += change
+                    maximum = max(maximum, running)
+                self.assertEqual(maximum, jobs)
+                for test in tests:
+                    name = Path(test.path).name
+                    self.assertIn(f'BEGIN {name}\nEND {name}\n', result.stdout)
+                    paths = json.loads((self.repo / f'{name}.paths').read_text())
+                    homes.append(paths['HOME'])
+                    self.assertTrue(all(not Path(path).exists() for path in paths.values()))
+                self.assertEqual(len(set(homes)), len(tests))
+                self.assertIn('4 OK, 0 fallidas', result.stdout)
+
+    def test_exclusive_benchmarks_and_experience_limit_with_synthetic_scripts(self):
+        tests = [self.timed_fixture('ordinary.py'),
+                 self.timed_fixture('animation.py', group='experience'),
+                 self.timed_fixture('audio.py', group='experience'),
+                 self.timed_fixture('other.py'),
+                 self.timed_fixture('benchmark.py', group='performance'),
+                 self.timed_fixture('settings.py', group='settings'),
+                 self.timed_fixture('last.py')]
+        result = self.command(*self.supervisor(tests, jobs=3))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        def overlaps(left, right):
+            a, b = self.interval(left), self.interval(right)
+            return max(a[0], b[0]) < min(a[1], b[1])
+        self.assertFalse(overlaps(tests[1], tests[2]))
+        for exclusive in tests[4:6]:
+            for other in tests:
+                if other != exclusive:
+                    self.assertFalse(overlaps(exclusive, other), (exclusive, other))
+        self.assertIn('7 OK, 0 fallidas', result.stdout)
+
+    def test_parallel_failures_keep_inventory_order_and_continue(self):
+        tests = [self.timed_fixture('slow_failure.py', delay=.4, code=7),
+                 self.timed_fixture('fast_failure.py', delay=.05, code=9),
+                 self.timed_fixture('success.py', delay=.05)]
+        result = self.command(*self.supervisor(tests, jobs=2))
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertIn('1 OK, 2 fallidas, 0 pendientes', result.stdout)
+        self.assertTrue((self.repo / 'success.py.end').exists())
+
+    def test_parallel_timeout_does_not_kill_peer(self):
+        slow = self.daemon_fixture('timeout.py', wait=True)
+        peer = self.timed_fixture('peer.py', delay=.25)
+        result = self.command(*self.supervisor([slow, peer], timeout=.6, jobs=2))
+        self.assertEqual(result.returncode, 124, result.stderr)
+        self.assert_daemon_cleaned()
+        self.assertTrue((self.repo / 'peer.py.end').exists())
+        self.assertIn('1 OK, 1 fallidas, 0 pendientes', result.stdout)
+
+    def test_parallel_cancellation_cleans_every_worker_and_stops_queue(self):
+        for number in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(signal=number):
+                for prefix in ('a-', 'b-'):
+                    (self.repo / f'{prefix}environment-path').unlink(missing_ok=True)
+                    (self.repo / f'{prefix}daemon.pid').unlink(missing_ok=True)
+                tests = [self.daemon_fixture('a.py', wait=True, prefix='a-'),
+                         self.daemon_fixture('b.py', wait=True, prefix='b-'),
+                         self.timed_fixture('queued.py')]
+                process = subprocess.Popen(self.supervisor(tests, jobs=2), env=self.env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    until = time.monotonic() + 5
+                    while not all((self.repo / f'{p}environment-path').exists() for p in ('a-', 'b-')):
+                        self.assertLess(time.monotonic(), until, 'workers did not start')
+                        time.sleep(.01)
+                    process.send_signal(number)
+                    stdout, stderr = process.communicate(timeout=15)
+                    self.assertEqual(process.returncode, 128 + number, stderr)
+                    for prefix in ('a-', 'b-'):
+                        self.assert_daemon_cleaned(prefix)
+                    self.assertFalse((self.repo / 'queued.py.start').exists())
+                    self.assertIn('1 pendientes', stdout)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.communicate()
+
+    def test_crashed_worker_adopts_orphan_and_cleans_environment(self):
+        broken = self.fixture('crash.py', '''import os, signal, time
+from pathlib import Path
+Path('orphan.pid').write_text(str(os.getpid()))
+Path('orphan.home').write_text(os.environ['HOME'])
+os.kill(os.getppid(), signal.SIGKILL)
+time.sleep(60)
+''')
+        peer = self.timed_fixture('peer.py')
+        result = self.command(*self.supervisor([broken, peer], jobs=2))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(Path('/proc/' + (self.repo / 'orphan.pid').read_text()).exists())
+        self.assertFalse(Path((self.repo / 'orphan.home').read_text()).exists())
+        self.assertIn('supervisor sin informe válido', result.stderr)
+
+    @unittest.skipUnless(shutil.which('tmux'), 'Tmux opcional ausente')
+    def test_parallel_tmux_servers_and_cleanup_are_independent(self):
+        unrelated = str(self.base / 'unrelated.sock')
+        started = self.command('tmux', '-S', unrelated, '-f', '/dev/null', 'new-session', '-d', 'sleep 60')
+        self.assertEqual(started.returncode, 0, started.stderr)
+        self.addCleanup(lambda: self.command('tmux', '-S', unrelated, 'kill-server'))
+        tests = []
+        for index in range(3):
+            tests.append(self.fixture(f'tmux{index}.py', f'''import os, subprocess, time
+from pathlib import Path
+socket = str(Path(os.environ['XDG_RUNTIME_DIR']) / 'owned.sock')
+subprocess.run(['tmux','-S',socket,'-f','/dev/null','new-session','-d','sleep 60'],check=True)
+pid = subprocess.check_output(['tmux','-S',socket,'display-message','-p','#{{pid}}'],text=True)
+Path('tmux{index}.pid').write_text(pid.strip())
+Path('tmux{index}.socket').write_text(socket)
+time.sleep({.2 + index * .2!r})
+subprocess.run(['tmux','-S',socket,'has-session'],check=True)
+Path('tmux{index}.done').touch()
+'''))
+        result = self.command(*self.supervisor(tests, jobs=3))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sockets = []
+        for index in range(3):
+            sockets.append((self.repo / f'tmux{index}.socket').read_text())
+            self.assertFalse(Path('/proc/' + (self.repo / f'tmux{index}.pid').read_text()).exists())
+            self.assertFalse(Path(sockets[-1]).exists())
+            self.assertTrue((self.repo / f'tmux{index}.done').exists())
+        self.assertEqual(len(set(sockets)), 3)
+        self.assertEqual(self.command('tmux', '-S', unrelated, 'has-session').returncode, 0)
+
     def test_workflow_keeps_two_full_checks_and_release_call(self):
         workflow = (ROOT / '.github/workflows/tests.yml').read_text()
         self.assertEqual(workflow.count('run: ./tests/run.sh --full'), 2)
+        self.assertEqual(workflow.count('run: ./tests/run.sh --full --jobs 2'), 2)
         self.assertIn('  debian-13:', workflow)
         self.assertIn('  arch-linux:', workflow)
         self.assertIn('  push:\n    branches: [main]\n  pull_request:', workflow)
