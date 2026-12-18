@@ -1,0 +1,167 @@
+[
+  {
+    "path": "tests/check-syntax.sh",
+    "group": "static",
+    "quick": true
+  },
+  {
+    "path": "tests/test-release.py",
+    "group": "release",
+    "quick": false
+  },
+  {
+    "path": "tests/test-package-locales.sh",
+    "group": "static",
+    "quick": true
+  },
+  {
+    "path": "tests/test-install.sh",
+    "group": "install",
+    "quick": true
+  },
+  {
+    "path": "tests/test-install-recovery.sh",
+    "group": "install",
+    "quick": false
+  },
+  {
+    "path": "tests/test-lifecycle-lock.py",
+    "group": "integrity",
+    "quick": false
+  },
+  {
+    "path": "tests/test-manifest.py",
+    "group": "integrity",
+    "quick": false
+  },
+  {
+    "path": "tests/test-config-schema.py",
+    "group": "integrity",
+    "quick": false
+  },
+  {
+    "path": "tests/test-state-atomic.py",
+    "group": "integrity",
+    "quick": true
+  },
+  {
+    "path": "tests/test-portable-recovery.py",
+    "group": "integrity",
+    "quick": false
+  },
+  {
+    "path": "tests/test-recovery-review.py",
+    "group": "integrity",
+    "quick": false
+  },
+  {
+    "path": "tests/test-modularity.sh",
+    "group": "install",
+    "quick": false
+  },
+  {
+    "path": "tests/test-shell.sh",
+    "group": "shell",
+    "quick": false
+  },
+  {
+    "path": "tests/test-settings.sh",
+    "group": "settings",
+    "quick": false
+  },
+  {
+    "path": "tests/test-portable.sh",
+    "group": "settings",
+    "quick": false
+  },
+  {
+    "path": "tests/test-preferences-bootstrap.sh",
+    "group": "install",
+    "quick": false
+  },
+  {
+    "path": "tests/test-migration.sh",
+    "group": "migration",
+    "quick": false
+  },
+  {
+    "path": "tests/test-migration-060.sh",
+    "group": "migration",
+    "quick": false
+  },
+  {
+    "path": "tests/test-migration-070.sh",
+    "group": "migration",
+    "quick": false
+  },
+  {
+    "path": "tests/test-migration-090.sh",
+    "group": "migration",
+    "quick": false
+  },
+  {
+    "path": "tests/test-relocated-upgrade.sh",
+    "group": "migration",
+    "quick": false
+  },
+  {
+    "path": "tests/test-doctor-xfce.py",
+    "group": "desktop",
+    "quick": false
+  },
+  {
+    "path": "tests/test-migration-010.sh",
+    "group": "migration",
+    "quick": false
+  },
+  {
+    "path": "tests/test-update.sh",
+    "group": "update",
+    "quick": false
+  },
+  {
+    "path": "tests/test-modules.sh",
+    "group": "modules",
+    "quick": false
+  },
+  {
+    "path": "tests/test-audit.sh",
+    "group": "integrity",
+    "quick": false
+  },
+  {
+    "path": "tests/test-ui.sh",
+    "group": "ui",
+    "quick": false
+  },
+  {
+    "path": "tests/test-konsole-shell.sh",
+    "group": "desktop",
+    "quick": false
+  },
+  {
+    "path": "tests/test-performance.py",
+    "group": "performance",
+    "quick": false
+  },
+  {
+    "path": "tests/test-experience.py",
+    "group": "experience",
+    "quick": false
+  },
+  {
+    "path": "tests/test-sound.py",
+    "group": "experience",
+    "quick": false
+  },
+  {
+    "path": "tests/test-workspace.py",
+    "group": "workspace",
+    "quick": false
+  },
+  {
+    "path": "tests/test-runner.py",
+    "group": "runner",
+    "quick": true
+  }
+]

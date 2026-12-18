@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_call:
     inputs:
@@ -12,6 +13,12 @@ on:
 
 permissions:
   contents: read
+
+# PRs cover feature branches; main pushes cover the merged commit. Tags are
+# verified by release.yml via workflow_call, without an extra push run.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('tests-pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('tests-push-{0}', github.ref) || format('tests-call-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   debian-13:
@@ -31,39 +38,7 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref || github.sha }}
       - name: Pruebas
-        run: |
-          ./tests/check-syntax.sh
-          python3 tests/test-release.py
-          ./tests/test-package-locales.sh
-          ./tests/test-install.sh
-          ./tests/test-install-recovery.sh
-          python3 tests/test-lifecycle-lock.py
-          python3 tests/test-manifest.py
-          python3 tests/test-config-schema.py
-          python3 tests/test-state-atomic.py
-          python3 tests/test-portable-recovery.py
-          python3 tests/test-recovery-review.py
-          ./tests/test-modularity.sh
-          ./tests/test-shell.sh
-          ./tests/test-settings.sh
-          ./tests/test-portable.sh
-          ./tests/test-preferences-bootstrap.sh
-          ./tests/test-migration.sh
-          ./tests/test-migration-060.sh
-          ./tests/test-migration-070.sh
-          ./tests/test-migration-090.sh
-          ./tests/test-relocated-upgrade.sh
-          python3 tests/test-doctor-xfce.py
-          ./tests/test-migration-010.sh
-          ./tests/test-update.sh
-          ./tests/test-modules.sh
-          ./tests/test-audit.sh
-          ./tests/test-ui.sh
-          ./tests/test-konsole-shell.sh
-          python3 tests/test-performance.py
-          python3 tests/test-experience.py
-          python3 tests/test-sound.py
-          python3 tests/test-workspace.py
+        run: ./tests/run.sh --full
 
   arch-linux:
     runs-on: ubuntu-latest
@@ -81,36 +56,4 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref || github.sha }}
       - name: Pruebas
-        run: |
-          ./tests/check-syntax.sh
-          python3 tests/test-release.py
-          ./tests/test-package-locales.sh
-          ./tests/test-install.sh
-          ./tests/test-install-recovery.sh
-          python3 tests/test-lifecycle-lock.py
-          python3 tests/test-manifest.py
-          python3 tests/test-config-schema.py
-          python3 tests/test-state-atomic.py
-          python3 tests/test-portable-recovery.py
-          python3 tests/test-recovery-review.py
-          ./tests/test-modularity.sh
-          ./tests/test-shell.sh
-          ./tests/test-settings.sh
-          ./tests/test-portable.sh
-          ./tests/test-preferences-bootstrap.sh
-          ./tests/test-migration.sh
-          ./tests/test-migration-060.sh
-          ./tests/test-migration-070.sh
-          ./tests/test-migration-090.sh
-          ./tests/test-relocated-upgrade.sh
-          python3 tests/test-doctor-xfce.py
-          ./tests/test-migration-010.sh
-          ./tests/test-update.sh
-          ./tests/test-modules.sh
-          ./tests/test-audit.sh
-          ./tests/test-ui.sh
-          ./tests/test-konsole-shell.sh
-          python3 tests/test-performance.py
-          python3 tests/test-experience.py
-          python3 tests/test-sound.py
-          python3 tests/test-workspace.py
+        run: ./tests/run.sh --full
